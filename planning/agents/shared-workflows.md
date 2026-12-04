@@ -226,13 +226,7 @@ Record commands, counts, denominator, warnings, skips and omissions. A green gat
 Keep TASK in progress until acceptance and required verification are complete; closure rolls eligible TICKET/EPIC
 parents up in the same operation, with refreshed views, not a separate closeout approval.
 
-Hosted CI is optional unless an accepted local requirement explicitly requires it; a workflow file alone adds no
-acceptance prerequisite. Preserve actual required hosted/merge checks and report them separately from local proof.
-Before acceptance, missing **required** hosted proof alone routes to authorized draft Land then focused independent
-Review, not empty repair commits. For accepted candidate A and permitted administrative closeout B, Land verifies
-the A → B bridge and required final-head delivery proof without rewriting Review or looping through status commits.
-An existing literal-final-head acceptance contradiction needs the requirement owner's amendment before completion;
-never reinterpret it silently or use A's run for B. Missing publication authority is a human handoff.
+Land marks the TASK `done`, refreshes planning, and publishes the subject PR ready for human review. Convert an existing draft to ready. Verify the published head and ready state, report hosted CI as observed, and remove eligible task resources and the worktree in the same session. Required hosted checks gate merge.
 
 ## Pi and optional harness capabilities
 
