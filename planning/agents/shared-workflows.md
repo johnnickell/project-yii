@@ -22,7 +22,7 @@ These are source locators relative to the resolved provider root, not paths insi
 | Implementation and readable next-step handoffs | `docs/engineering/EXECUTION.md`, `docs/engineering/HANDOFFS.md` |
 | Independent acceptance, behavioral QA and publication | `docs/engineering/REVIEW.md`, `docs/engineering/QA.md`, `docs/engineering/LANDING.md` |
 | Coordination, roles and evidence layout | `.pi/skills/build/SKILL.md`, `docs/engineering/TEAM.md`, `docs/engineering/SCRATCH.md` |
-| Native tools and optional discovery | `harness/pi/FILE_SCREENING_RULE.md` |
+| Native workflow selection and authority | `harness/pi/WORKFLOW_RULE.md` |
 
 Follow the owning skill's references on demand, not a mandatory preload of every checklist. A missing optional
 profile/CONTEXT alone is not a blocker. For a missing required skill, template or source, name the exact logical
@@ -211,8 +211,9 @@ never dispatches a stage.
   and affected QA. An explicit Land invocation authorizes its bounded publication, not approval, merge, force
   push, archive, release or deployment. Work/Review/QA alone never imply publication authority.
 - **Build coordination:** explicit invocation delegates those stages, owned commits, non-force push/PR and suitable
-  sanitized capture uploads for one TASK, not implementation by the coordinator or self-acceptance. Use the owning
-  provider monitor, fresh independent sessions and a private base-owned `.runs/build/<TASK-ID>/` ledger/active lock.
+  sanitized capture uploads for one TASK, not implementation by the coordinator or self-acceptance. Use the provider's
+  `fight_build_stage` for each fresh role, including repairs and cleanup-only Land. If unavailable, hold that stage.
+  Preserve the private base-owned `.runs/build/<TASK-ID>/` ledger/active lock.
   Record authority, checkout, exact pinned per-role models/thinking, sessions, reports, effects and continuation.
   Default allowance is five shared repair cycles (explicit positive allowance at most ten). Initial implementation
   is not a repair. Record consumption before repair; QA failure, fresh directories or resume never reset it.
@@ -237,14 +238,8 @@ configured resources or explicit operator paths. Consult the installed Pi docume
 Pi discovers context from its agent/working/parent directories, not arbitrary nested directories merely because
 an agent reads their files. Follow explicit local references such as `planning/agents/`; do not assume auto-load.
 
-Jev enrollment/setup is optional and independent of instruction adoption. Ordinary native read/write/edit/bash
-need no Jev setup, disclosure, screening receipt or per-command confirmation. Use concretely needed direct reads;
-prefer available optional relevance tools for unfamiliar discovery under the provider rule. Preserve actual
-operator-selected tool policy and OS denials; never change settings, credentials, models or executor to bypass
-one. Skills and role labels do not enforce native tool permissions.
-
-Fresh processes/roles separate context, not OS permissions, filesystem, credentials or network. Installed JSON mode,
-fresh session directories and notification-only `agent_settled` observation do not promise sandboxing, managed
-durability or an observer pane. A walkthrough proves instruction routing only, not live delegated execution,
-provider-reported model identity or independent Review/QA. No installation, enrollment, paid qualification child,
-source disclosure or model change follows merely from adopting or verifying these instructions.
+Check `fight_workflow_status` or `/fight-workflow` for the selected skill, effect, TASK, mode and bound checkout.
+Build requires the same TASK in default mode. When the checkout is unbound, pass the chosen registered checkout.
+Inspect the skill and effect because Build and Sync both report phase `qa`. Preserve the operator’s tool policy
+and OS permissions. A fresh role gets its own context. A workflow status or observer pane alone cannot establish
+a child’s execution, actual model identity or independent Review/QA verdict.
