@@ -23,6 +23,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
+| Needs Triage | [TASK-00015](00015-TASK.md) | Configure Yii persistence and delivery independently of the runtime name | needs-triage | — |
 
 No TASK is currently executable; unresolved work may remain.
 <!-- /planning:next -->
@@ -124,7 +125,9 @@ None.
 ## Needs Triage
 
 <!-- planning:triage -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | [TASK-00015](00015-TASK.md) | Configure Yii persistence and delivery independently of the runtime name | — | needs-triage | — | — |
 <!-- /planning:triage -->
 
 ## Recently Closed
