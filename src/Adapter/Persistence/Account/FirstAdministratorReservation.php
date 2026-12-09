@@ -139,7 +139,8 @@ final readonly class FirstAdministratorReservation
         );
         $expectedAssignments = (int) ($assignment !== null);
         if (
-            $roleUsers !== $expectedUsers || $user->getAuthorizationAssignmentRevision() !== $expectedAssignments
+            ($phase === 'reserved' && $assignment !== null)
+            || $roleUsers !== $expectedUsers || $user->getAuthorizationAssignmentRevision() !== $expectedAssignments
             || count($user->getRoleIds()) !== $expectedAssignments
         ) {
             throw new LogicException('The reserved Role assignment is inconsistent.');

@@ -140,7 +140,15 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
         $console = $this->console();
         self::assertSame(0, $this->runBootstrap($console, self::EMAIL));
         match ($defect) {
-            'reserved' => $this->tables['account_first_administrator'][0]['phase'] = 'reserved',
+            'reserved' => $this->tables['account_first_administrator'][0] = array_replace(
+                $this->tables['account_first_administrator'][0],
+                [
+                    'phase'               => 'reserved',
+                    'delivery_id'         => null,
+                    'invitation_audit_id' => null,
+                    'assignment_audit_id' => null
+                ]
+            ),
             'no reservation' => $this->tables['account_first_administrator'] = [],
             'mailbox' => $this->tables['account_activation_grant'][0]['email'] = 'different@example.test',
             'no Role' => $this->tables['account_user_role'] = [],
@@ -212,7 +220,7 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
     public static function evidenceDisagreements(): iterable
     {
         yield 'prior administrator without reservation' => ['no reservation'];
-        yield 'reserved stage with existing User' => ['reserved'];
+        yield 'reserved phase with committed Role assignment and audit' => ['reserved'];
         yield 'invitation email altered' => ['mailbox'];
         yield 'role membership lost' => ['no Role'];
         yield 'required audit absent' => ['no audit'];

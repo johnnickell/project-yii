@@ -111,6 +111,8 @@ only after both results match. It never prints an activation credential or sends
 If interrupted, rerun the command with the same confirmed mailbox. A different mailbox or competing bootstrap
 cannot open a second reservation. If the original User, invitation, Role reference or audit cannot be verified,
 stop and investigate; do not clear the reservation, backfill evidence, reissue, or infer rollback from an error.
+An interruption can leave a committed invitation before Yii acknowledges it, but a Role assignment cannot commit
+until that acknowledgement. Bootstrap stops if it finds assignment evidence before the invitation acknowledgement.
 Delivery state must still be unchanged from issuance before completion. After completion, normal delivery or
 expiry does not prevent the same operator command from verifying the original invitation and assignment.
 
