@@ -18,7 +18,7 @@
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00016](tasks/00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | needs-info | — |
-| Ready Frontier | [TASK-00019](tasks/00019-TASK.md) | Activate and Sign In Through the Yii Console | ready-for-agent | — |
+| Ready Frontier | [TASK-00035](tasks/00035-TASK.md) | Constrain Yii dependency checks to the agreed PHP layers | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.
