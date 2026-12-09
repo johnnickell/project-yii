@@ -18,7 +18,7 @@
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00016](tasks/00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | needs-info | — |
-| Active Work | [TASK-00017](tasks/00017-TASK.md) | Prepare Yii and Apply Managed Policy | in-progress | — |
+| Ready Frontier | [TASK-00018](tasks/00018-TASK.md) | Invite the First Administrator | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.
