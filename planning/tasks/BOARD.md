@@ -23,6 +23,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
+| Needs Info | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | needs-info | — |
 | Needs Triage | [TASK-00015](00015-TASK.md) | Configure Yii persistence and delivery independently of the runtime name | needs-triage | — |
 
 No TASK is currently executable; unresolved work may remain.
@@ -124,6 +125,7 @@ None.
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | needs-info | — | — |
+| — | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | — | needs-info | — | — |
 <!-- /planning:needs-info -->
 
 ## Human Action

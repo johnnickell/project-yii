@@ -17,6 +17,7 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
+| Needs Info | [TASK-00016](tasks/00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | needs-info | — |
 | Needs Triage | [TASK-00015](tasks/00015-TASK.md) | Configure Yii persistence and delivery independently of the runtime name | needs-triage | — |
 
 No TASK is currently executable; unresolved work may remain.
