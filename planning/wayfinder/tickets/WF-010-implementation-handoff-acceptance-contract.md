@@ -42,16 +42,14 @@ production-readiness assessment and any later release/deployment authorization s
 
 ## Planning order and remaining dependency
 
-- The owner approved EPIC-00004 and it is linked from the map. Next split its requirements into the smallest
-  coherent TICKET set, then split accepted TICKETs into independently verifiable vertical TASKs. Do not
-  create layer-only work or assign every operation a TASK merely to mirror the matrix. Keep approved prerequisites
-  explicit and sequence each workflow only behind what it uses.
+- The owner approved EPIC-00004, its four linked TICKETs, and all 18 TASKs. Planning is complete. Use the
+  [TASK Board](../../tasks/BOARD.md) to route implementation; each TASK retains its own prerequisites and evidence.
+  Do not add layer-only work or assign every operation a TASK merely to mirror the matrix.
 - [WF-006](WF-006-principal-and-authorization-mapping.md) still requires published and verified AccessControl
   v1.0.0 for stable authority adoption. Record that hold on affected work only; it does not block this handoff
   or other approved development. Do not substitute unpublished dependencies or add a Symfony dependency.
-- Future TICKETs and TASKs trace their scope and verification to the relevant closed decisions above. Keep the map
-  linked to the approved EPIC and remaining planning phase; do not mark its handoff complete simply because this
-  decision closes.
+- The linked TICKETs and TASKs trace their scope and verification to the relevant closed decisions. The map is
+  closed for planning, not accepted as implemented.
 
 ## Resolution boundary
 

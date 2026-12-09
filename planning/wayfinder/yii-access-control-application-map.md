@@ -1,7 +1,7 @@
 # Yii AccessControl Starter Application
 
 **Label:** `wayfinder:map`
-**Status:** Active
+**Status:** Closed
 
 > This map is an **index, not a store**. Each material decision lives in exactly one linked ticket under
 > `tickets/`; this map only summarizes the linked decision frontier and its blocking relationships.
@@ -102,13 +102,16 @@ WF-001 through WF-009 ──→ WF-010 ──→ EPIC + TICKETs + vertical imple
 
 ## Frontier
 
-WF-001 through WF-010 are Closed. The owner approved the [WF-010 handoff](tickets/WF-010-implementation-handoff-acceptance-contract.md)
-to [EPIC-00004 — Production-Ready Yii AccessControl Starter — Human Accounts and Administration](../epics/00004-EPIC.md).
-There are no remaining EPIC destinations. The next planning phase is TICKET decomposition for EPIC-00004.
-The map remains active while its TICKET/TASK handoff is unfinished. Yii API, realtime, and browser verification carry forward to implementation. WF-006's stable adoption
-still requires published and verified AccessControl v1.0.0. No implementation is authorized.
+None.
 
-## Not yet specified (fog)
+## Accepted implementation handoff
+
+WF-001 through WF-010 are Closed. The owner approved the [WF-010 handoff](tickets/WF-010-implementation-handoff-acceptance-contract.md)
+to [EPIC-00004 — Production-Ready Yii AccessControl Starter — Human Accounts and Administration](../epics/00004-EPIC.md),
+its four linked requirement TICKETs, and all 18 implementation TASKs. Planning is complete. Use the
+[TASK Board](../tasks/BOARD.md) for work routing. This does not establish product acceptance or start implementation.
+
+## Details and evidence carried into implementation
 
 - Implementation must select exact compatible pinned image/tool versions, service/environment names, and
   health probes within WF-002's accepted boundaries; these are not unresolved runtime-policy decisions.
@@ -120,9 +123,8 @@ still requires published and verified AccessControl v1.0.0. No implementation is
 - WF-001's [audit](research/wf-001-released-package-contract-audit.md) settles installed stable surface accounting,
   not real persistence/crypto/provider qualification. WF-006's provisional User wiring is approved, but its
   explicitly public release binding and protected Permission fix still need published v1.0.0 verification.
-- Evidence needed to establish production readiness beyond local contract and journey checks, without putting
-  production mail or deployment in the first slice. WF-010 owns the handoff after decisions close, including the
-  final EPIC/TICKET split and implementation-TASK granularity.
+- Yii API, configured-edge, realtime, and browser acceptance are implementation evidence under WF-010. Local
+  contract and journey checks alone do not prove a production deployment or authorize production mail.
 
 ## Out of scope
 

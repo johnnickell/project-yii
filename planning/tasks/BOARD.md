@@ -24,9 +24,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | needs-info | — |
-| Needs Triage | [TASK-00015](00015-TASK.md) | Configure Yii persistence and delivery independently of the runtime name | needs-triage | — |
-
-No TASK is currently executable; unresolved work may remain.
+| Ready Frontier | [TASK-00017](00017-TASK.md) | Prepare Yii and Apply Managed Policy | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
@@ -99,7 +97,8 @@ The map owner closed [WF-009 — Published React Foundation Adoption and Full AP
 accepting the Yii host, screen coverage and build-only assets.
 The map owner closed [WF-010 — Implementation Handoff Acceptance Contract](../wayfinder/tickets/WF-010-implementation-handoff-acceptance-contract.md)
 and approved [EPIC-00004 — Production-Ready Yii AccessControl Starter — Human Accounts and Administration](../epics/00004-EPIC.md).
-The EPIC is written; TICKET decomposition is next. No implementation is approved.
+All four TICKETs and their 18 TASKs are accepted. The map is closed for planning; use Current Execution for
+work routing. No implementation has started.
 
 ## Active Work
 
@@ -110,13 +109,33 @@ None.
 ## Ready Frontier
 
 <!-- planning:ready -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00017](00017-TASK.md) | Prepare Yii and Apply Managed Policy | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | — | — |
 <!-- /planning:ready -->
 
 ## Waiting
 
 <!-- planning:waiting -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | [TASK-00018](00018-TASK.md) | Invite the First Administrator | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00017](00017-TASK.md) | — |
+| 3 | [TASK-00019](00019-TASK.md) | Activate and Sign In Through the Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md) | — |
+| 4 | [TASK-00020](00020-TASK.md) | Change or Recover a Password | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
+| 5 | [TASK-00021](00021-TASK.md) | View and Revoke Own Sessions | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
+| 6 | [TASK-00022](00022-TASK.md) | Schedule Invitation and Reset Delivery | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00020](00020-TASK.md) | — |
+| 7 | [TASK-00023](00023-TASK.md) | Browse Roles and Permissions | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
+| 8 | [TASK-00024](00024-TASK.md) | Create, Rename, and Remove Custom Roles | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md) | — |
+| 9 | [TASK-00025](00025-TASK.md) | Manage Role–Permission Membership | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md) | — |
+| 10 | [TASK-00026](00026-TASK.md) | Browse and Inspect Users | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
+| 11 | [TASK-00027](00027-TASK.md) | Issue and Recover Invitations | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00026](00026-TASK.md) | — |
+| 12 | [TASK-00028](00028-TASK.md) | Disable, Enable, and Restore Users | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00026](00026-TASK.md) | — |
+| 13 | [TASK-00029](00029-TASK.md) | Assign and Remove a User’s Roles | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md), [TASK-00026](00026-TASK.md) | — |
+| 14 | [TASK-00030](00030-TASK.md) | Inspect and Revoke Another User’s Sessions | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00026](00026-TASK.md) | — |
+| 15 | [TASK-00031](00031-TASK.md) | Qualify Private Realtime Subscriptions | [TICKET-00009 — Refresh Authorized Views in Realtime](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
+| 16 | [TASK-00032](00032-TASK.md) | Refresh Roles After Committed Changes | [TICKET-00009 — Refresh Authorized Views in Realtime](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00031](00031-TASK.md), [TASK-00024](00024-TASK.md) | — |
+| 17 | [TASK-00033](00033-TASK.md) | Refresh Role–Permission Membership | [TICKET-00009 — Refresh Authorized Views in Realtime](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00025](00025-TASK.md), [TASK-00032](00032-TASK.md) | — |
+| 18 | [TASK-00034](00034-TASK.md) | Refresh Users and Their Role Membership | [TICKET-00009 — Refresh Authorized Views in Realtime](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00027](00027-TASK.md), [TASK-00028](00028-TASK.md), [TASK-00029](00029-TASK.md), [TASK-00032](00032-TASK.md) | — |
 <!-- /planning:waiting -->
 
 ## Needs Info

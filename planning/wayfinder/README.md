@@ -6,9 +6,13 @@ none is available, offer to chart a new feature.
 
 ## Active maps
 
+None.
+
+## Closed maps
+
 | Map | Status | Frontier | Outcome |
 |---|---|---|---|
-| [Yii AccessControl Starter Application](yii-access-control-application-map.md) | Active | Decisions closed; [EPIC-00004](../epics/00004-EPIC.md) approved and written; TICKET decomposition next | Implementation-ready planning handoff for a production-ready Yii AccessControl starter, starting with human accounts and administration. |
+| [Yii AccessControl Starter Application](yii-access-control-application-map.md) | Closed | None | [EPIC-00004](../epics/00004-EPIC.md): four accepted TICKETs and 18 implementation TASKs. Use the [Board](../tasks/BOARD.md) for work routing. |
 
 Use `_MAP_TEMPLATE.md` and `tickets/_WAYFINDER_TICKET_TEMPLATE.md` for new work. `research/` holds linked
 evidence, never a parallel decision record. Archive only through `../../bin/archive-planning` after a map is Closed,

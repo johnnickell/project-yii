@@ -18,9 +18,7 @@
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00016](tasks/00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | needs-info | — |
-| Needs Triage | [TASK-00015](tasks/00015-TASK.md) | Configure Yii persistence and delivery independently of the runtime name | needs-triage | — |
-
-No TASK is currently executable; unresolved work may remain.
+| Ready Frontier | [TASK-00017](tasks/00017-TASK.md) | Prepare Yii and Apply Managed Policy | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.
@@ -31,7 +29,7 @@ remain evidence, not current merge instructions.
 ## Planning Frontier
 
 <!-- planning:frontier -->
-- [EPIC-00004 — Production-Ready Yii AccessControl Starter — Human Accounts and Administration](epics/00004-EPIC.md): Needs decomposition.
+None.
 <!-- /planning:frontier -->
 
 ## Route to comprehensive adoption
@@ -88,8 +86,8 @@ PR #16 merged into `develop` on 2026-10-25 at `26f8ebb06fd07e9aebeb7fb51a33e32ca
 integrated; no human merge handoff remains. No new decomposition or second gate TASK is needed.
 The [broader starter map](wayfinder/yii-access-control-application-map.md) has closed all ten decisions. The owner
 approved and linked [EPIC-00004](epics/00004-EPIC.md) for the Yii human-account and administration slice.
-TICKET decomposition is next; there are no TICKETs or TASKs for this EPIC yet. This is planning approval, not
-implementation authority.
+The owner accepted all four TICKETs and their 18 implementation TASKs. Planning is complete; use the
+[Board](tasks/BOARD.md) for work routing. No implementation has started.
 
 ## Completed / Released
 
