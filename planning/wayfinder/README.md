@@ -6,9 +6,13 @@ none is available, offer to chart a new feature.
 
 ## Active maps
 
+None.
+
+## Closed maps
+
 | Map | Status | Frontier | Outcome |
 |---|---|---|---|
-| [Yii AccessControl Starter Application](yii-access-control-application-map.md) | Active | No available frontier: WF-001 and WF-002 are Closed; [WF-003](tickets/WF-003-yii-adr-and-shared-openapi-contract.md) is next but waits for the Symfony wire-contract owner's immutable accepted artifact (repository, revision, path and acceptance reference), then Yii map-owner gate verification | Implementation-ready EPIC, requirement TICKETs, vertical TASKs, journeys, and documentation for a complete local-development Yii AccessControl starter. |
+| [Yii AccessControl Starter Application](yii-access-control-application-map.md) | Closed | None | [EPIC-00004](../epics/00004-EPIC.md): four accepted TICKETs and 18 implementation TASKs. Use the [Board](../tasks/BOARD.md) for work routing. |
 
 Use `_MAP_TEMPLATE.md` and `tickets/_WAYFINDER_TICKET_TEMPLATE.md` for new work. `research/` holds linked
 evidence, never a parallel decision record. Archive only through `../../bin/archive-planning` after a map is Closed,

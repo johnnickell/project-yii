@@ -14,7 +14,7 @@ while leaving shared ingress and isolated TASK/worktree execution to Fight Agent
 
 ## Must decide
 
-- Compose topology for MySQL, Redis, Nginx, PHP-FPM, PHP-CLI Messenger workers, Cron scheduling, and Mercure SSE,
+- Compose topology for PostgreSQL, Redis, Nginx, PHP-FPM, PHP-CLI Messenger workers, Cron scheduling, and Mercure SSE,
   including which processes share an image and which require distinct service lifecycles.
 - Checked-in `.env.example` names and safe local defaults, required secrets, shared hostname ingress, and the
   ownership boundary between the project stack and upstream isolated TASK/worktree execution.
@@ -47,7 +47,9 @@ behavior. Package capability and Symfony wire-contract questions remain with the
 The maintainer confirmed the following contract after the decision interview. This closes a planning decision,
 not runtime implementation or verification. Two interview corrections are authoritative: the project owns one
 stack, not a stack per worktree; and `bin/up` stays a thin Compose wrapper, not a readiness orchestrator.
-The question and scope above have been reconciled to those corrections.
+The question and scope above have been reconciled to those corrections. The map owner later selected PostgreSQL
+in place of the originally planned MySQL. The service ownership and lifecycle rules below are unchanged;
+[WF-004](WF-004-yii-db-persistence-and-administrator-bootstrap.md) owns the persistence proof.
 
 ### Ownership and upstream contract
 
@@ -69,7 +71,7 @@ neither provisions upstream infrastructure nor requires Yii to implement Agent O
 
 ### Service, exposure, storage, and health matrix
 
-The normal Yii stack comprises Nginx, FPM, MySQL, Redis, Mercure, a Messenger worker, Cron, and Mailpit, with
+The normal Yii stack comprises Nginx, FPM, PostgreSQL, Redis, Mercure, a Messenger worker, Cron, and Mailpit, with
 separate container lifecycles. FPM, Messenger workers, and Cron share the PHP application image and configuration.
 CLI and Node operations run on demand, not as additional always-running services; shared ingress is external.
 
@@ -78,7 +80,7 @@ CLI and Node operations run on demand, not as additional always-running services
 | Shared proxy (Agent OS-owned prerequisite) | Shared 80/443; HTTPS hostname is canonical | Upstream-owned network, routing, and certificates | Explicit browser verification; Yii never starts/stops or replaces it |
 | Project Nginx | Only Yii service joining shared external ingress; no default published host port | Read-only public files; serves `public/` and built `public/dist/` | Compose service health; explicit application/HTTPS journey |
 | PHP-FPM | Project-private FastCGI | Required source/dependencies; scoped writable application runtime paths | Compose service health; separate configuration/application/schema checks |
-| MySQL | Project-private; no default host port | Project-owned durable named volume | Compose health/dependency conditions; explicit migrations and schema verification |
+| PostgreSQL | Project-private; no default host port | Project-owned durable named volume | Compose health/dependency conditions; explicit migrations and schema verification |
 | Redis | Project-private; no default host port | Persistence follows roles selected by WF-007, not an assumption that all state is disposable | Compose health; role-specific checks owned by later application work |
 | Mercure | Project-private hub, browser SSE through project ingress | Required local secret/configuration material; further state policy follows WF-007 | Compose health; authenticated publication/subscription verification follows WF-007 |
 | Messenger worker | Project-private; one process initially | Required application files/configuration and post-commit collaborators | Service health plus explicit consumption/failure verification; WF-007 owns semantics |
@@ -129,7 +131,7 @@ assets are committed. Use compatible host ownership for write-producing commands
 checkout files or apply blanket permission fixes. Each service receives only the mounts it requires; project
 Nginx needs read-only public files, not the entire source tree.
 
-MySQL and other service state whose loss is not permitted use project-owned durable named volumes. Application
+PostgreSQL and other service state whose loss is not permitted use project-owned durable named volumes. Application
 uploads and local secrets also survive normal shutdown and rebuild. Redis durability must be decided from its
 actual cache/queue/coordination roles in WF-007 before implementation of those roles. Normal teardown removes
 this project's containers and private network but retains data. Destructive reset is a separate explicit action
