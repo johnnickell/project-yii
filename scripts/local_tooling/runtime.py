@@ -51,7 +51,7 @@ def compose(root, selector=None, main=False):
     args = ['docker', 'compose', '--project-directory', str(checkout), '--project-name', project,
             '--env-file', str(checkout / '.env') if not isolated and (checkout / '.env').is_file() else '/dev/null',
             '--file', str(checkout / 'compose.yaml')]
-    model = query([*args, 'config', '--format=json'], checkout, env)
+    model = query([*args, '--profile', '*', 'config', '--format=json'], checkout, env)
     require(not any(value.get('external') for group in ('volumes', 'networks')
                     for value in model.get(group, {}).values()), 'Shared external resources require a separate operator')
     services = {}
@@ -70,7 +70,7 @@ def compose(root, selector=None, main=False):
                 source = Path(mount['source']).resolve()
                 require(source == checkout or checkout in source.parents,
                         'Source configuration references storage outside this checkout')
-        if configuration(root).get('mount_git', True) and (checkout / '.git').is_file():
+        if name == 'app' and configuration(root).get('mount_git', True) and (checkout / '.git').is_file():
             mounts.append({'type': 'bind', 'source': str(common), 'target': str(common), 'read_only': True})
         if mounts:
             settings['volumes'] = mounts

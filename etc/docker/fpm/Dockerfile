@@ -25,10 +25,11 @@ COPY --from=git-build /opt/git/usr/local/ /usr/local/
 COPY --from=composer /usr/bin/composer /usr/bin/composer
 
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends $PHPIZE_DEPS ca-certificates curl libexpat1 libpcre2-8-0 openssh-client perl zlib1g unzip python3 \
+    && apt-get install --yes --no-install-recommends $PHPIZE_DEPS ca-certificates curl libexpat1 libpcre2-8-0 libpq5 libpq-dev openssh-client perl zlib1g unzip python3 \
+    && docker-php-ext-install pdo_pgsql \
     && pecl install pcov-1.0.12 \
     && docker-php-ext-enable pcov \
-    && apt-get purge --yes --auto-remove $PHPIZE_DEPS \
+    && apt-get purge --yes --auto-remove $PHPIZE_DEPS libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
 ARG APP_UID=1000
@@ -39,7 +40,7 @@ RUN groupadd --non-unique --gid "$APP_GID" systemuser \
 
 RUN rm /usr/local/etc/php-fpm.d/www.conf
 
-COPY etc/docker/fpm/zz-project-yii.conf /usr/local/etc/php-fpm.d/zz-project-yii.conf
+COPY --chmod=0644 etc/docker/fpm/zz-project-yii.conf /usr/local/etc/php-fpm.d/zz-project-yii.conf
 COPY --chmod=0644 etc/docker/fpm/zz-project-yii.ini /usr/local/etc/php/conf.d/zz-project-yii.ini
 COPY etc/docker/fpm/entrypoint.sh /usr/local/bin/project-yii-fpm
 

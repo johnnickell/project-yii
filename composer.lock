@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ca95eb1fa166270d8e59d19c06d9184a",
+    "content-hash": "05770c304b254a08891db4437ea1a3f7",
     "packages": [
         {
             "name": "doctrine/lexer",
@@ -547,39 +547,70 @@
         },
         {
             "name": "johnnickell/fight-access-control",
-            "version": "v0.8.0",
+            "version": "v0.11.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/johnnickell/fight-access-control.git",
-                "reference": "319738255e682d587642b67856039f882b9588d6"
+                "reference": "2fd910c7d77be645f1f33b45cb2ebc265a89ffa3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/johnnickell/fight-access-control/zipball/319738255e682d587642b67856039f882b9588d6",
-                "reference": "319738255e682d587642b67856039f882b9588d6",
+                "url": "https://api.github.com/repos/johnnickell/fight-access-control/zipball/2fd910c7d77be645f1f33b45cb2ebc265a89ffa3",
+                "reference": "2fd910c7d77be645f1f33b45cb2ebc265a89ffa3",
                 "shasum": ""
             },
             "require": {
-                "johnnickell/fight-common": "^1.3",
-                "php": ">=8.5"
+                "johnnickell/fight-common": "^1.5.1",
+                "php": ">=8.5",
+                "psr/http-message": "^2.0",
+                "psr/http-server-middleware": "^1.0"
             },
             "require-dev": {
+                "codeigniter4/framework": "^4.7.6",
                 "deptrac/deptrac": "^4.7",
+                "doctrine/dbal": "^4.4",
+                "laravel/framework": "^13.40.0",
+                "nikic/php-parser": "^5.9",
+                "opis/json-schema": "^2.6",
                 "phpstan/phpstan": "^2.1",
                 "phpunit/phpunit": "^13.0",
                 "rector/rector": "^2.4",
                 "slevomat/coding-standard": "^8.27",
+                "slim/psr7": "^1.8",
+                "slim/slim": "^4.15.3",
                 "squizlabs/php_codesniffer": "^4.0",
+                "symfony/event-dispatcher": "^8.1.5",
+                "symfony/http-foundation": "^8.1.11",
+                "symfony/http-kernel": "^8.1.11",
+                "symfony/mercure": "^0.7",
                 "symfony/process": "^7.0",
+                "symfony/routing": "^8.1.11",
+                "symfony/security-http": "^8.1.11",
+                "yiisoft/di": "^1.4.1",
+                "yiisoft/injector": "^1.2.2",
+                "yiisoft/middleware-dispatcher": "^5.4",
+                "yiisoft/router": "^4.0.2",
+                "yiisoft/router-fastroute": "^4.0.3",
                 "zircote/swagger-php": "^6.5"
             },
             "suggest": {
+                "codeigniter4/framework": "Enable explicit native CodeIgniter 4 Permission or Feature admission and safe JSON errors (^4.7.6).",
+                "laravel/framework": "Enable explicit native Laravel Permission or Feature middleware and Common safe handler (^13.40.0).",
+                "slim/slim": "Enable the optional Slim permission target integration (^4.15.3).",
+                "symfony/event-dispatcher": "Enable explicit native Symfony Permission or Feature admission (^8.1.5).",
+                "symfony/http-foundation": "Enable native Symfony/Laravel requests and safe JSON responses (^8.1.11).",
+                "symfony/http-kernel": "Enable native Symfony admission and Laravel HTTP failures (^8.1.11).",
+                "symfony/mercure": "Enable explicitly composed Common public/private notice publishers (^0.7).",
+                "symfony/routing": "Enable trusted native Symfony Permission or Feature target matching (^8.1.11).",
+                "symfony/security-http": "Optionally compose native IsGranted attributes after permission admission (^8.1.11).",
+                "yiisoft/router": "Enable the optional Yii 3 permission target integration (^4.0.2).",
                 "zircote/swagger-php": "Generate a consumer-owned OpenAPI document from the opt-in openapi/ component catalog."
             },
             "type": "library",
             "autoload": {
                 "psr-4": {
                     "Fight\\AccessControl\\Domain\\": "src/Domain",
+                    "Fight\\AccessControl\\Adapter\\": "src/Adapter",
                     "Fight\\AccessControl\\Application\\": "src/Application"
                 }
             },
@@ -590,22 +621,23 @@
             "description": "Framework-neutral identity, credential, session, authorization, and account-lifecycle contracts",
             "support": {
                 "issues": "https://github.com/johnnickell/fight-access-control/issues",
-                "source": "https://github.com/johnnickell/fight-access-control/tree/v0.8.0"
+                "source": "https://github.com/johnnickell/fight-access-control/tree/v0.11.1"
             },
-            "time": "2026-10-21T17:59:41+00:00"
+            "time": "2026-11-28T02:34:01+00:00",
+            "published-time": "2026-11-28T03:18:29+00:00"
         },
         {
             "name": "johnnickell/fight-common",
-            "version": "v1.4.0",
+            "version": "v1.5.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/johnnickell/fight-common.git",
-                "reference": "87b9580c072f3149d574e09865daa79620c92118"
+                "reference": "86f304a674a8f8a1791b4a2ed739eb9733b0b5fc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/johnnickell/fight-common/zipball/87b9580c072f3149d574e09865daa79620c92118",
-                "reference": "87b9580c072f3149d574e09865daa79620c92118",
+                "url": "https://api.github.com/repos/johnnickell/fight-common/zipball/86f304a674a8f8a1791b4a2ed739eb9733b0b5fc",
+                "reference": "86f304a674a8f8a1791b4a2ed739eb9733b0b5fc",
                 "shasum": ""
             },
             "require": {
@@ -672,7 +704,7 @@
                 "doctrine/dbal": "Required by the custom doctrine data types",
                 "doctrine/orm": "Required by the canonical Doctrine transactional unit of work, legacy 1.x unit of work, audit repository, and base repository",
                 "dragonmantank/cron-expression": "Required by the Scheduler for cron expression parsing",
-                "ext-sodium": "Required by the optional Sodium MCP ordinary interaction state protector",
+                "ext-sodium": "Required by the optional Sodium MCP interaction and notice continuation protectors",
                 "guzzlehttp/guzzle": "Required by the guzzle http client adapter",
                 "guzzlehttp/promises": "Required by the guzzle http client adapter",
                 "guzzlehttp/psr7": "Required by the guzzle http client adapter",
@@ -709,7 +741,24 @@
             "type": "library",
             "autoload": {
                 "files": [
-                    "src/Domain/functions.php"
+                    "src/Domain/functions.php",
+                    "src/Application/Mcp/Capability/McpCapability.php",
+                    "src/Application/Mcp/Capability/McpMetadataAwareCapability.php",
+                    "src/Application/Mcp/Capability/McpCapabilityRegistry.php",
+                    "src/Application/Mcp/Protocol/McpRequest.php",
+                    "src/Application/Mcp/Protocol/McpRequestMetadata.php",
+                    "src/Application/Mcp/Protocol/McpRequestDecoder.php",
+                    "src/Application/Mcp/Protocol/McpRequestLimits.php",
+                    "src/Application/Mcp/Protocol/McpResult.php",
+                    "src/Application/Mcp/Protocol/McpJsonResponse.php",
+                    "src/Application/Mcp/Protocol/McpProtocolError.php",
+                    "src/Application/Mcp/Protocol/McpServerInfo.php",
+                    "src/Application/Mcp/Protocol/Exception/McpProtocolException.php",
+                    "src/Application/Mcp/Http/McpOriginPolicy.php",
+                    "src/Application/Mcp/Http/McpInvocationGuard.php",
+                    "src/Application/Mcp/Http/McpMirrorDeclaration.php",
+                    "src/Application/Mcp/Http/McpRequestMirrors.php",
+                    "src/Application/Mcp/Tool/McpProgressReporter.php"
                 ],
                 "psr-4": {
                     "Fight\\Common\\": "src",
@@ -723,9 +772,10 @@
             "description": "A shared PHP library for Hexagonal Architecture, CQRS, and reusable domain primitives",
             "support": {
                 "issues": "https://github.com/johnnickell/fight-common/issues",
-                "source": "https://github.com/johnnickell/fight-common/tree/v1.4.0"
+                "source": "https://github.com/johnnickell/fight-common/tree/v1.5.3"
             },
-            "time": "2026-10-12T02:51:09+00:00"
+            "time": "2026-12-03T00:07:19+00:00",
+            "published-time": "2026-12-03T01:42:31+00:00"
         },
         {
             "name": "lcobucci/jwt",
@@ -1163,7 +1213,8 @@
             "support": {
                 "source": "https://github.com/php-fig/cache/tree/3.0.0"
             },
-            "time": "2021-02-03T23:26:27+00:00"
+            "time": "2021-02-03T23:26:27+00:00",
+            "published-time": "2021-02-03T23:27:34+00:00"
         },
         {
             "name": "psr/clock",
@@ -1264,7 +1315,8 @@
                 "issues": "https://github.com/php-fig/container/issues",
                 "source": "https://github.com/php-fig/container/tree/2.0.2"
             },
-            "time": "2021-11-05T16:47:00+00:00"
+            "time": "2021-11-05T16:47:00+00:00",
+            "published-time": "2021-11-05T16:53:27+00:00"
         },
         {
             "name": "psr/event-dispatcher",
@@ -1366,7 +1418,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-client"
             },
-            "time": "2023-09-23T14:17:50+00:00"
+            "time": "2023-09-23T14:17:50+00:00",
+            "published-time": "2023-09-23T14:18:12+00:00"
         },
         {
             "name": "psr/http-factory",
@@ -1421,7 +1474,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-factory"
             },
-            "time": "2024-04-15T12:06:14+00:00"
+            "time": "2024-04-15T12:06:14+00:00",
+            "published-time": "2024-05-10T07:32:19+00:00"
         },
         {
             "name": "psr/http-message",
@@ -1474,7 +1528,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-message/tree/2.0"
             },
-            "time": "2023-04-04T09:54:51+00:00"
+            "time": "2023-04-04T09:54:51+00:00",
+            "published-time": "2023-04-04T09:55:35+00:00"
         },
         {
             "name": "psr/http-server-handler",
@@ -1530,7 +1585,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-server-handler/tree/1.0.2"
             },
-            "time": "2023-04-10T20:06:20+00:00"
+            "time": "2023-04-10T20:06:20+00:00",
+            "published-time": "2023-04-10T20:07:30+00:00"
         },
         {
             "name": "psr/http-server-middleware",
@@ -1587,7 +1643,8 @@
                 "issues": "https://github.com/php-fig/http-server-middleware/issues",
                 "source": "https://github.com/php-fig/http-server-middleware/tree/1.0.2"
             },
-            "time": "2023-04-11T06:14:47+00:00"
+            "time": "2023-04-11T06:14:47+00:00",
+            "published-time": "2023-04-11T06:15:22+00:00"
         },
         {
             "name": "psr/link",
@@ -1693,7 +1750,8 @@
             "support": {
                 "source": "https://github.com/php-fig/log/tree/3.0.2"
             },
-            "time": "2024-09-11T13:17:53+00:00"
+            "time": "2024-09-11T13:17:53+00:00",
+            "published-time": "2024-09-11T13:21:14+00:00"
         },
         {
             "name": "psr/simple-cache",
@@ -1744,7 +1802,8 @@
             "support": {
                 "source": "https://github.com/php-fig/simple-cache/tree/3.0.0"
             },
-            "time": "2021-10-29T13:26:27+00:00"
+            "time": "2021-10-29T13:26:27+00:00",
+            "published-time": "2021-10-29T13:27:19+00:00"
         },
         {
             "name": "ralouphie/getallheaders",
@@ -4447,46 +4506,52 @@
         },
         {
             "name": "yiisoft/db",
-            "version": "1.3.0",
+            "version": "2.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/yiisoft/db.git",
-                "reference": "71c9f37596da41a910dee440d38f5d1bb303a39b"
+                "reference": "f9cb0c835641b15f508bce932442647fe9f101ea"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yiisoft/db/zipball/71c9f37596da41a910dee440d38f5d1bb303a39b",
-                "reference": "71c9f37596da41a910dee440d38f5d1bb303a39b",
+                "url": "https://api.github.com/repos/yiisoft/db/zipball/f9cb0c835641b15f508bce932442647fe9f101ea",
+                "reference": "f9cb0c835641b15f508bce932442647fe9f101ea",
                 "shasum": ""
             },
             "require": {
-                "ext-ctype": "*",
-                "ext-json": "*",
-                "ext-mbstring": "*",
                 "ext-pdo": "*",
-                "php": "^8.0",
+                "php": "8.1 - 8.5",
                 "psr/log": "^2.0|^3.0",
-                "psr/simple-cache": "^2.0|^3.0"
+                "psr/simple-cache": "^2.0|^3.0",
+                "yiisoft/db-implementation": "1.0.0"
             },
             "require-dev": {
-                "maglnet/composer-require-checker": "^4.2",
-                "phpunit/phpunit": "^9.6|^10.0",
-                "rector/rector": "^1.0",
-                "roave/infection-static-analysis-plugin": "^1.16",
-                "spatie/phpunit-watcher": "^1.23",
-                "vimeo/psalm": "^4.30|^5.20",
+                "bamarni/composer-bin-plugin": "^1.8.3",
+                "ext-mbstring": "*",
+                "friendsofphp/php-cs-fixer": "^3.89.1",
+                "phpunit/phpunit": "^10.5.45",
+                "rector/rector": "^2.6.7",
+                "shipmonk/composer-dependency-analyser": "^1.8",
+                "spatie/phpunit-watcher": "^1.24",
                 "yiisoft/aliases": "^3.0",
-                "yiisoft/cache-file": "^3.1",
-                "yiisoft/di": "^1.0",
-                "yiisoft/event-dispatcher": "^1.0",
-                "yiisoft/json": "^1.0",
-                "yiisoft/log": "^2.0",
-                "yiisoft/var-dumper": "^1.5",
-                "yiisoft/yii-debug": "dev-master|dev-php80"
+                "yiisoft/di": "^1.3",
+                "yiisoft/dummy-provider": "^1.1",
+                "yiisoft/event-dispatcher": "^1.1",
+                "yiisoft/log": "^2.1",
+                "yiisoft/psr-dummy-provider": "^1.0",
+                "yiisoft/test-support": "^3.0",
+                "yiisoft/var-dumper": "^1.7",
+                "yiisoft/yii-debug": "dev-master"
             },
             "type": "library",
             "extra": {
+                "bamarni-bin": {
+                    "bin-links": true,
+                    "forward-command": true,
+                    "target-directory": "tools"
+                },
                 "config-plugin": {
+                    "di": "di.php",
                     "params": "params.php"
                 },
                 "config-plugin-options": {
@@ -4502,7 +4567,7 @@
             "license": [
                 "BSD-3-Clause"
             ],
-            "description": "Yii Database",
+            "description": "Database abstraction layer and query builder",
             "homepage": "https://www.yiiframework.com/",
             "keywords": [
                 "database",
@@ -4521,51 +4586,144 @@
             },
             "funding": [
                 {
-                    "url": "https://github.com/yiisoft",
+                    "url": "https://github.com/sponsors/yiisoft",
                     "type": "github"
                 },
                 {
                     "url": "https://opencollective.com/yiisoft",
-                    "type": "open_collective"
+                    "type": "opencollective"
                 }
             ],
-            "time": "2024-03-21T07:18:22+00:00"
+            "time": "2026-10-20T07:44:20+00:00",
+            "published-time": "2026-10-20T07:46:45+00:00"
         },
         {
-            "name": "yiisoft/db-sqlite",
-            "version": "1.2.0",
+            "name": "yiisoft/db-pgsql",
+            "version": "2.0.1",
             "source": {
                 "type": "git",
-                "url": "https://github.com/yiisoft/db-sqlite.git",
-                "reference": "d8222a0ccd0b2b431f253bfb13af1f79e6d341d9"
+                "url": "https://github.com/yiisoft/db-pgsql.git",
+                "reference": "4dae087d210f2833085c49e9bc7d8a2ef6e7dc60"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yiisoft/db-sqlite/zipball/d8222a0ccd0b2b431f253bfb13af1f79e6d341d9",
-                "reference": "d8222a0ccd0b2b431f253bfb13af1f79e6d341d9",
+                "url": "https://api.github.com/repos/yiisoft/db-pgsql/zipball/4dae087d210f2833085c49e9bc7d8a2ef6e7dc60",
+                "reference": "4dae087d210f2833085c49e9bc7d8a2ef6e7dc60",
+                "shasum": ""
+            },
+            "require": {
+                "ext-pdo": "*",
+                "ext-pdo_pgsql": "*",
+                "php": "8.1 - 8.5",
+                "yiisoft/db": "^2.0"
+            },
+            "provide": {
+                "yiisoft/db-implementation": "1.0.0"
+            },
+            "require-dev": {
+                "bamarni/composer-bin-plugin": "^1.8.3",
+                "friendsofphp/php-cs-fixer": "^3.89.1",
+                "maglnet/composer-require-checker": "^4.7.1",
+                "phpunit/phpunit": "^10.5.45",
+                "rector/rector": "^2.0.10",
+                "spatie/phpunit-watcher": "^1.24",
+                "vlucas/phpdotenv": "^5.6.1",
+                "yiisoft/aliases": "^2.0",
+                "yiisoft/psr-dummy-provider": "^1.0",
+                "yiisoft/test-support": "^3.0",
+                "yiisoft/var-dumper": "^1.7"
+            },
+            "type": "library",
+            "extra": {
+                "bamarni-bin": {
+                    "bin-links": true,
+                    "forward-command": true,
+                    "target-directory": "tools"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Yiisoft\\Db\\Pgsql\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "BSD-3-Clause"
+            ],
+            "description": "PostgreSQL driver for Yii Database",
+            "homepage": "https://www.yiiframework.com/",
+            "keywords": [
+                "database",
+                "dbal",
+                "pgsql",
+                "query-builder",
+                "sql",
+                "yii"
+            ],
+            "support": {
+                "chat": "https://t.me/yii3en",
+                "forum": "https://www.yiiframework.com/forum/",
+                "irc": "ircs://irc.libera.chat:6697/yii",
+                "issues": "https://github.com/yiisoft/db-pgsql/issues?state=open",
+                "source": "https://github.com/yiisoft/db-pgsql",
+                "wiki": "https://www.yiiframework.com/wiki/"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/sponsors/yiisoft",
+                    "type": "github"
+                },
+                {
+                    "url": "https://opencollective.com/yiisoft",
+                    "type": "opencollective"
+                }
+            ],
+            "time": "2026-02-07T06:51:27+00:00",
+            "published-time": "2026-02-07T06:52:07+00:00"
+        },
+        {
+            "name": "yiisoft/db-sqlite",
+            "version": "2.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/yiisoft/db-sqlite.git",
+                "reference": "b0158543abb378e4524777c8000e3a2180ff6363"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/yiisoft/db-sqlite/zipball/b0158543abb378e4524777c8000e3a2180ff6363",
+                "reference": "b0158543abb378e4524777c8000e3a2180ff6363",
                 "shasum": ""
             },
             "require": {
                 "ext-mbstring": "*",
                 "ext-pdo": "*",
-                "php": "^8.0",
-                "yiisoft/db": "^1.2",
-                "yiisoft/json": "^1.0"
+                "php": "8.1 - 8.5",
+                "yiisoft/db": "^2.0"
+            },
+            "provide": {
+                "yiisoft/db-implementation": "1.0.0"
             },
             "require-dev": {
-                "ext-json": "*",
-                "maglnet/composer-require-checker": "^4.2",
-                "phpunit/phpunit": "^9.6|^10.0",
-                "rector/rector": "^1.0",
-                "roave/infection-static-analysis-plugin": "^1.16",
-                "spatie/phpunit-watcher": "^1.23",
-                "vimeo/psalm": "^4.30|^5.20",
+                "bamarni/composer-bin-plugin": "^1.8.3",
+                "friendsofphp/php-cs-fixer": "^3.89.1",
+                "maglnet/composer-require-checker": "^4.7.1",
+                "phpunit/phpunit": "^10.5.45",
+                "rector/rector": "^2.0.10",
+                "spatie/phpunit-watcher": "^1.24",
                 "yiisoft/aliases": "^2.0",
-                "yiisoft/cache-file": "^3.1",
-                "yiisoft/json": "^1.0",
-                "yiisoft/var-dumper": "^1.5"
+                "yiisoft/psr-dummy-provider": "^1.0",
+                "yiisoft/test-support": "^3.0",
+                "yiisoft/var-dumper": "^1.7"
             },
             "type": "library",
+            "extra": {
+                "bamarni-bin": {
+                    "bin-links": true,
+                    "forward-command": true,
+                    "target-directory": "tools"
+                }
+            },
             "autoload": {
                 "psr-4": {
                     "Yiisoft\\Db\\Sqlite\\": "src"
@@ -4588,22 +4746,23 @@
             "support": {
                 "chat": "https://t.me/yii3en",
                 "forum": "https://www.yiiframework.com/forum/",
-                "irc": "irc://irc.freenode.net/yii",
-                "issues": "https://github.com/yiisoft/db-sqlite/issues",
+                "irc": "ircs://irc.libera.chat:6697/yii",
+                "issues": "https://github.com/yiisoft/db-sqlite/issues?state=open",
                 "source": "https://github.com/yiisoft/db-sqlite",
                 "wiki": "https://www.yiiframework.com/wiki/"
             },
             "funding": [
                 {
-                    "url": "https://github.com/yiisoft",
+                    "url": "https://github.com/sponsors/yiisoft",
                     "type": "github"
                 },
                 {
                     "url": "https://opencollective.com/yiisoft",
-                    "type": "open_collective"
+                    "type": "opencollective"
                 }
             ],
-            "time": "2024-03-21T07:30:14+00:00"
+            "time": "2025-12-05T14:55:48+00:00",
+            "published-time": "2025-12-05T14:56:05+00:00"
         },
         {
             "name": "yiisoft/definitions",
@@ -7289,7 +7448,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-09-03T20:38:19+00:00"
+            "time": "2026-09-03T20:38:19+00:00",
+            "published-time": "2026-09-03T20:38:35+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
@@ -9388,5 +9548,5 @@
     "platform-overrides": {
         "php": "8.5.4"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

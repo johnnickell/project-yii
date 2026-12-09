@@ -19,4 +19,27 @@ services:
     ports:
       - "${PROJECT_YII_HTTP_PORT:-8088}:80"
     volumes:
-      - .:/app:ro
+      - ./public:/app/public:ro
+
+  postgres:
+    image: postgres:17.12-bookworm
+    profiles: [account]
+    environment:
+      POSTGRES_DB: yii_account
+      POSTGRES_USER: yii_account
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgresql_password
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, yii_account, -d, yii_account]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    secrets: [postgresql_password]
+    volumes:
+      - account_data:/var/lib/postgresql/data
+
+secrets:
+  postgresql_password:
+    file: ./var/postgresql.password
+
+volumes:
+  account_data:

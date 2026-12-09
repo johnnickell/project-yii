@@ -1,0 +1,14 @@
+{
+    "permissions": [
+        {"id": "6955c053-c405-4572-8c38-81ab4f74c2e2", "name": "ASSIGN_ROLES", "tier": "SUPER_ADMIN_ONLY"},
+        {"id": "292c5ed9-cddb-428d-a49c-cc7bc119db5d", "name": "INVITE_USERS", "tier": "ADMIN_SAFE"}
+    ],
+    "roles": [
+        {
+            "id": "0de0f259-53a7-42ae-b30b-ff08fb001879",
+            "name": "ROLE_SUPER_ADMIN",
+            "permission_ids": ["6955c053-c405-4572-8c38-81ab4f74c2e2", "292c5ed9-cddb-428d-a49c-cc7bc119db5d"]
+        }
+    ],
+    "referenced_permission_ids": []
+}
