@@ -78,15 +78,6 @@ final readonly class FirstAdministratorBootstrap
     }
 
     /**
-     * Verifies reservation and policy inside the same fenced transaction as an owning write
-     */
-    public function admitWrite(): void
-    {
-        $row = $this->reservation->current() ?? throw new LogicException('The reservation is missing.');
-        $this->reservation->verify($row, EmailAddress::fromString((string) $row['email']), $this->reservedRole());
-    }
-
-    /**
      * Processes only the original confirmed identity and verifies durable package evidence
      */
     public function run(EmailAddress $email, SynchronousCommandBus $commands): void
@@ -121,7 +112,8 @@ final readonly class FirstAdministratorBootstrap
     {
         $role = $this->reservedRole();
         $row = $this->reservation->current() ?? throw new LogicException('The reservation is missing.');
-        $phase = $this->reservation->verify($row, $email, $role);
+        $verified = $this->reservation->verify($row, $email, $role);
+        $phase = $verified['phase'];
         $user = UserId::fromString((string) $row['user_id']);
         $actor = SystemId::fromString((string) $row['actor_id']);
 
@@ -130,11 +122,15 @@ final readonly class FirstAdministratorBootstrap
         }
 
         if ($phase === 'invited') {
+            if ($row['phase'] === 'reserved') {
+                $this->reservation->acknowledge($verified, 'invited');
+            }
+
             return new AssignRoleToUser($actor, $user, $role);
         }
 
         if ($phase === 'assigned') {
-            $this->reservation->complete($user);
+            $this->reservation->acknowledge($verified, 'complete');
         }
 
         return null;

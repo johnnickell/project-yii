@@ -181,6 +181,14 @@ final readonly class BootstrapInvitations implements ActivationGrantRepository
                 return $completeClaim ? $current->claimDelivery($token, $at, $lease) : null;
             }
 
+            if ($after->getStatus() === CredentialDeliveryStatus::EXPIRED) {
+                // Direct expiry preserves the predecessor's last outcome, not the cleanup timestamp.
+                $expired = $current->expireDeliveryAt($before->getExpiresAt());
+                if ($expired !== $current && $this->record($expired) === $this->record($replacement)) {
+                    return $expired;
+                }
+            }
+
             if ($claim === null || $outcomeAt === null) {
                 return null;
             }

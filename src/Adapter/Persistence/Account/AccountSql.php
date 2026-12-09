@@ -15,6 +15,8 @@ use Yiisoft\Db\Connection\ConnectionInterface;
  */
 final readonly class AccountSql
 {
+    private const string FENCE_KEY = '1868472403, 18';
+
     /**
      * Constructs AccountSql
      */
@@ -44,6 +46,7 @@ final readonly class AccountSql
             throw new LogicException('Account catalog writes require the shared transaction.');
         }
 
+        $this->db->createCommand('SELECT pg_advisory_xact_lock('.self::FENCE_KEY.')')->execute();
         $this->db->createCommand(
             <<<'SQL'
             LOCK TABLE account_permission, account_role, account_role_permission, account_user_role,
@@ -100,21 +103,21 @@ final readonly class AccountSql
     }
 
     /**
-     * Serializes bootstrap across the reservation and package-owned commits, without nested transactions
+     * Acquires the writer fence across independent package commits, without nesting transactions
      *
      * @param callable():void $operation
      */
     public function firstAdministratorLock(callable $operation): void
     {
-        $locked = $this->db->createCommand('SELECT pg_try_advisory_lock(1868472403, 18)')->queryScalar();
+        $locked = $this->db->createCommand('SELECT pg_try_advisory_lock('.self::FENCE_KEY.')')->queryScalar();
         if ($locked !== true) {
-            throw new LogicException('Another administrator bootstrap is in progress.');
+            throw new LogicException('Another account write is in progress.');
         }
 
         try {
             $operation();
         } finally {
-            $this->db->createCommand('SELECT pg_advisory_unlock(1868472403, 18)')->queryScalar();
+            $this->db->createCommand('SELECT pg_advisory_unlock('.self::FENCE_KEY.')')->queryScalar();
         }
     }
 

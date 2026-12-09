@@ -7,11 +7,11 @@ namespace App\Adapter\Persistence\Account;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
-use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditUserOutcome;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditUserRevisions;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditUserRoleOutcome;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -21,9 +21,9 @@ use LogicException;
 /**
  * Class FirstAdministratorReservation
  *
- * Advances the reservation with the owning audit write, not a later acknowledgment.
+ * Reads bootstrap progress from committed package writes and their restricted audit.
  */
-final readonly class FirstAdministratorReservation implements AuditEvidenceRepository
+final readonly class FirstAdministratorReservation
 {
     private const string TABLE = 'account_first_administrator';
 
@@ -33,8 +33,7 @@ final readonly class FirstAdministratorReservation implements AuditEvidenceRepos
     public function __construct(
         private AccountSql $sql,
         private PendingAccountUsers $users,
-        private BootstrapInvitations $invitations,
-        private AuditEvidenceRepository $audit
+        private BootstrapInvitations $invitations
     ) {
     }
 
@@ -68,11 +67,13 @@ final readonly class FirstAdministratorReservation implements AuditEvidenceRepos
     }
 
     /**
-     * Validates the reserved identity and each committed stage against its actual writes and audit
+     * Derives recoverable progress, including package commits that were not yet acknowledged
      *
      * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
      */
-    public function verify(array $row, EmailAddress $email, RoleId $role): string
+    public function verify(array $row, EmailAddress $email, RoleId $role): array
     {
         if ($row['email'] !== $email->canonical() || $row['role_id'] !== $role->toString()) {
             throw new LogicException('Only the original reservation may resume.');
@@ -81,44 +82,62 @@ final readonly class FirstAdministratorReservation implements AuditEvidenceRepos
         $id = UserId::fromString((string) $row['user_id']);
         $user = $this->users->getById($id);
         $grant = $this->invitations->getLatestByUserId($id);
-        $phase = (string) $row['phase'];
-        if ($phase === 'reserved') {
+        $phase = $row['phase'];
+        $invitation = $this->readAudit($row, 'invitation_audit_id', AuditAction::USER_INVITED);
+        $assignment = $this->readAudit($row, 'assignment_audit_id', AuditAction::USER_ROLE_ASSIGNED);
+        if ($invitation === null) {
             if (
-                $user !== null || $grant !== null || $this->users->hasRoleAssignment($role)
-                || $this->users->getByEmail($email) !== null
+                $phase !== 'reserved' || $user !== null || $grant !== null || $assignment !== null
+                || $this->users->hasRoleAssignment($role) || $this->users->getByEmail($email) !== null
             ) {
                 throw new LogicException('The reserved bootstrap has inconsistent issuance evidence.');
             }
 
-            return $phase;
+            return $row;
         }
 
+        $delivery = $grant?->getDelivery();
+        $deliveryId = $delivery?->getId()->toString();
         if (
-            $user === null || $grant === null || !$grant->isIssued() || $user->getEmail()->canonical() !== $row['email']
-            || $grant->getDelivery()->getEmail()->canonical() !== $row['email']
+            $user === null || $grant === null || $delivery === null || !$grant->isIssued()
+            || $user->getEmail()->canonical() !== $row['email'] || $delivery->getEmail()->canonical() !== $row['email']
             || $grant->getOrigin() !== ActivationOrigin::PRIVATE_INVITATION
-            || $grant->getDelivery()->getId()->toString() !== $row['delivery_id']
+            || ($phase !== 'reserved' && $deliveryId !== $row['delivery_id'])
+            || ($phase === 'reserved' && isset($row['delivery_id']))
         ) {
             throw new LogicException('The durable invitation does not match the reservation.');
         }
 
+        if (
+            $phase !== 'complete' && (
+                $grant->getRevision() !== 0 || $delivery->getStatus() !== CredentialDeliveryStatus::PENDING
+                || !$delivery->hasRecoverableMaterial() || $delivery->getDueAt() != $user->getCreatedAt()
+                || $delivery->getAttemptCount() !== 0 || $delivery->getLastAttemptAt() !== null
+                || $delivery->getClaimToken() !== null || $delivery->getClaimedAt() !== null
+                || $delivery->getLeaseUntil() !== null || $delivery->getLastOutcomeAt() !== null
+                || $delivery->getLastFailure() !== null
+            )
+        ) {
+            throw new LogicException('Delivery state advanced before the bootstrap was complete.');
+        }
+
         $initial = AuditUserRevisions::fromUser(User::invite($id, $email, $user->getCreatedAt()));
-        $invited = $this->readAudit($row, 'invitation_audit_id', AuditAction::USER_INVITED)->getFacts();
+        $invited = $invitation->getFacts();
         $issued = $invited instanceof AuditUserOutcome ? $invited->getGrantAfter()?->toArray() : null;
         if (
             !$invited instanceof AuditUserOutcome || $invited->getAfter()->toArray() !== $initial->toArray()
             || $issued === null || $issued['revision'] !== 0 || $issued['id'] !== $grant->getId()->toString()
-            || $issued['delivery_id'] !== $row['delivery_id']
+            || $issued['delivery_id'] !== $deliveryId
         ) {
             throw new LogicException('The original invitation audit cannot be verified.');
         }
 
-        $expectedUsers = $phase === 'invited' ? [] : [['user_id' => $id->toString()]];
+        $expectedUsers = $assignment === null ? [] : [['user_id' => $id->toString()]];
         $roleUsers = $this->sql->all(
             'SELECT user_id FROM account_user_role WHERE role_id = :id',
             ['id' => (string) $row['role_id']]
         );
-        $expectedAssignments = (int) ($phase !== 'invited');
+        $expectedAssignments = (int) ($assignment !== null);
         if (
             $roleUsers !== $expectedUsers || $user->getAuthorizationAssignmentRevision() !== $expectedAssignments
             || count($user->getRoleIds()) !== $expectedAssignments
@@ -126,8 +145,8 @@ final readonly class FirstAdministratorReservation implements AuditEvidenceRepos
             throw new LogicException('The reserved Role assignment is inconsistent.');
         }
 
-        if ($phase !== 'invited') {
-            $assigned = $this->readAudit($row, 'assignment_audit_id', AuditAction::USER_ROLE_ASSIGNED)->getFacts();
+        if ($assignment !== null) {
+            $assigned = $assignment->getFacts();
             if (
                 !$assigned instanceof AuditUserRoleOutcome || !$assigned->getRoleId()->equals($role)
                 || $assigned->getBefore()->toArray() !== $initial->toArray()
@@ -137,76 +156,64 @@ final readonly class FirstAdministratorReservation implements AuditEvidenceRepos
             }
         }
 
-        return $phase;
+        $row['phase'] = match (true) {
+            $phase === 'complete' => 'complete',
+            $assignment !== null => 'assigned',
+            default => 'invited'
+        };
+        $row['delivery_id'] = $deliveryId;
+        $row['invitation_audit_id'] = $invitation->getId()->toString();
+        $row['assignment_audit_id'] = $assignment?->getId()->toString();
+
+        return $row;
     }
 
     /**
-     * Records completion only after the owning transaction has verified all preceding stages
-     */
-    public function complete(UserId $user): void
-    {
-        $this->advance($user->toString(), ['phase' => 'complete']);
-    }
-
-    /** @inheritDoc */
-    public function add(AuditEvidence $evidence): void
-    {
-        $row = $this->current();
-        $facts = $evidence->getFacts();
-        if ($row === null || !$this->matches($evidence, $row)) {
-            throw new LogicException('The bootstrap audit does not belong to the confirmed reservation.');
-        }
-
-        if (
-            $row['phase'] === 'reserved' && $evidence->action() === AuditAction::USER_INVITED
-            && $facts instanceof AuditUserOutcome && $facts->getGrantAfter() !== null
-        ) {
-            $changes = [
-                'phase'               => 'invited',
-                'invitation_audit_id' => $evidence->getId()->toString(),
-                'delivery_id'         => $facts->getGrantAfter()->toArray()['delivery_id']
-            ];
-        } elseif (
-            $row['phase'] === 'invited' && $evidence->action() === AuditAction::USER_ROLE_ASSIGNED
-            && $facts instanceof AuditUserRoleOutcome && $facts->getRoleId()->toString() === $row['role_id']
-        ) {
-            $changes = ['phase' => 'assigned', 'assignment_audit_id' => $evidence->getId()->toString()];
-        } else {
-            throw new LogicException('The audit does not advance the expected bootstrap stage.');
-        }
-
-        $this->audit->add($evidence);
-        $this->advance((string) $row['user_id'], $changes);
-    }
-
-    /**
-     * Updates only the reservation for the known owning identity
+     * Records progress that bootstrap has verified under the shared fence
      *
-     * @phpstan-param array<string, string> $changes
+     * @param array<string, mixed> $verified
      */
-    private function advance(string $user, array $changes): void
+    public function acknowledge(array $verified, string $phase): void
     {
-        $this->sql->update(self::TABLE, $user, $changes, 'user_id');
+        $this->sql->update(self::TABLE, (string) $verified['user_id'], [
+            'phase'               => $phase,
+            'delivery_id'         => (string) $verified['delivery_id'],
+            'invitation_audit_id' => (string) $verified['invitation_audit_id'],
+            'assignment_audit_id' => $phase === 'complete' ? (string) $verified['assignment_audit_id'] : null
+        ], 'user_id');
     }
 
     /**
-     * Reads and validates the named audit from durable storage, never reconstructs missing audit
+     * Finds the unique committed outcome, even if the reservation never recorded its audit ID
      *
      * @param array<string, mixed> $row
      */
-    private function readAudit(array $row, string $column, AuditAction $action): AuditEvidence
+    private function readAudit(array $row, string $column, AuditAction $action): ?AuditEvidence
     {
-        $id = (string) $row[$column];
-        $record = $this->sql->all('SELECT evidence FROM account_audit WHERE id = :id', ['id' => $id])[0] ?? [];
+        $id = (string) ($row[$column] ?? '');
+        $records = $this->sql->all(
+            <<<'SQL'
+            SELECT id, evidence FROM account_audit
+            WHERE evidence->>'action' = :action
+              AND (evidence->'actor'->>'id' = :actor OR evidence->'subject'->>'id' = :subject)
+            LIMIT 2
+            SQL,
+            ['action' => $action->value, 'actor' => (string) $row['actor_id'], 'subject' => (string) $row['user_id']]
+        );
+        if ($records === [] && $id === '') {
+            return null;
+        }
+
+        $record = $records[0] ?? [];
         $payload = json_decode((string) ($record['evidence'] ?? 'null'), true, flags: JSON_THROW_ON_ERROR);
-        if (!is_array($payload)) {
-            throw new LogicException('Missing durable bootstrap audit.');
+        if (count($records) !== 1 || !is_array($payload)) {
+            throw new LogicException('Missing or ambiguous durable bootstrap audit.');
         }
 
         $evidence = AuditEvidence::fromArray($payload);
         if (
-            $evidence->getId()->toString() !== $id || $evidence->action() !== $action
-            || !$this->matches($evidence, $row)
+            $evidence->getId()->toString() !== $record['id'] || ($id !== '' && $record['id'] !== $id)
+            || $evidence->action() !== $action || !$this->matches($evidence, $row)
         ) {
             throw new LogicException('Unexpected durable bootstrap audit.');
         }

@@ -10,8 +10,10 @@ use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\ExpiredCredentialDelivery;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use LogicException;
 use Symfony\Component\Console\Command\Command;
@@ -42,7 +44,7 @@ final class DeliverInvitationsCommand extends Command
     /** @inheritDoc */
     protected function configure(): void
     {
-        $this->setDescription('Attempt one bounded batch of committed invitation deliveries to local Mailpit.');
+        $this->setDescription('Retire expired invitation work and attempt due deliveries to local Mailpit.');
     }
 
     /** @inheritDoc */
@@ -50,9 +52,12 @@ final class DeliverInvitationsCommand extends Command
     {
         try {
             $this->sql->requireSchema();
-            $work = $this->invitations->findDue($this->clock->now(), 25);
+            $at = $this->clock->now();
+            $expired = $this->invitations->findExpired($at, 25);
+            $due = $this->invitations->findDue($at, 25);
+            $retired = 0;
             $delivered = 0;
-            foreach ($work as $item) {
+            foreach ([...$expired, ...$due] as $item) {
                 $row = $this->reservation->current();
                 $id = $item->getDeliveryId();
                 if (
@@ -62,21 +67,27 @@ final class DeliverInvitationsCommand extends Command
                     throw new LogicException('Discovered work does not belong to the completed bootstrap.');
                 }
 
-                $this->commands->execute(new DeliverUserInvitation(
-                    SystemId::fromString((string) $row['actor_id']),
-                    $item->getUserId(),
-                    $id
-                ));
+                $actor = SystemId::fromString((string) $row['actor_id']);
+                $user = $item->getUserId();
+                $isExpiry = $item instanceof ExpiredCredentialDelivery;
+                $this->commands->execute(match ($isExpiry) {
+                    true => new ExpireInvitationDelivery($actor, $user, $id, $at),
+                    false => new DeliverUserInvitation($actor, $user, $id)
+                });
                 $status = $this->invitations->getByDeliveryId($id)?->getDelivery()->getStatus();
-                if ($status === CredentialDeliveryStatus::DELIVERED) {
-                    ++$delivered;
-                }
+                $retired += (int) ($isExpiry && $status === CredentialDeliveryStatus::EXPIRED);
+                $delivered += (int) (!$isExpiry && $status === CredentialDeliveryStatus::DELIVERED);
             }
 
-            $summary = sprintf('Invitation work: %d eligible, %d recorded as delivered.', count($work), $delivered);
-            $output->writeln($summary);
+            $output->writeln(sprintf(
+                'Invitation work: %d eligible, %d recorded as delivered; %d expired, %d recorded as retired.',
+                count($due),
+                $delivered,
+                count($expired),
+                $retired
+            ));
 
-            return $delivered === count($work) ? self::SUCCESS : self::FAILURE;
+            return $delivered === count($due) && $retired === count($expired) ? self::SUCCESS : self::FAILURE;
         } catch (Throwable) {
             $output->writeln('Invitation processing stopped. Check local storage and Mailpit before the next scan.');
 

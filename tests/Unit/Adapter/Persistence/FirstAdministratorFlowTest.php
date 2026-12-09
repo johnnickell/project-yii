@@ -18,8 +18,6 @@ use App\Adapter\Persistence\Account\PendingAccountUsers;
 use App\Adapter\Persistence\Account\PolicyTransaction;
 use App\Adapter\Persistence\Account\StoredInvitationDelivery;
 use App\Adapter\Persistence\Account\StoredInvitationGrant;
-use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
-use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyChangeAction;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyPlan;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedRoleDefinition;
@@ -82,6 +80,8 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
         self::assertArrayHasKey('account_first_administrator', $this->tables, $this->fixtureFault);
         $reservation = $this->tables['account_first_administrator'][0];
         self::assertSame($phase, $reservation['phase']);
+        self::assertCount((int) ($write !== 'account_user'), $this->tables['account_activation_grant'] ?? []);
+        self::assertCount((int) ($write === 'complete'), $this->tables['account_user_role'] ?? []);
         self::assertSame(1, $this->runBootstrap($console, 'different@example.test'));
         $this->interruptWrite = '';
         self::assertSame(0, $this->runBootstrap($console, self::EMAIL));
@@ -103,8 +103,8 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
     public static function interruptions(): iterable
     {
         yield 'reservation' => ['account_user', 'reserved'];
-        yield 'invitation' => ['account_user_role', 'invited'];
-        yield 'assignment' => ['complete', 'assigned'];
+        yield 'invitation committed, not acknowledged' => ['invited', 'reserved'];
+        yield 'assignment committed, not acknowledged' => ['complete', 'invited'];
     }
 
     /**
@@ -145,6 +145,8 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
             'mailbox' => $this->tables['account_activation_grant'][0]['email'] = 'different@example.test',
             'no Role' => $this->tables['account_user_role'] = [],
             'no audit' => $this->tables['account_audit'] = [],
+            'duplicate audit' => $this->tables['account_audit'][] = $this->tables['account_audit'][0],
+            'audit ID' => $this->tables['account_first_administrator'][0]['invitation_audit_id'] = self::ROLE,
             'grant fact' => $this->changeAudit(0, 'grant_after'),
             'role fact' => $this->changeAudit(1, 'role_id'),
             default => $this->changeAudit(0, 'actor')
@@ -153,6 +155,53 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
 
         self::assertSame(1, $this->runBootstrap($console, self::EMAIL));
         self::assertSame($before, $this->tables);
+    }
+
+    /**
+     * Refuses an unacknowledged invitation with missing owning audit rather than dispatching again
+     */
+    public function testMissingAuditBeforeAcknowledgementCannotResume(): void
+    {
+        $this->interruptWrite = 'invited';
+        $console = $this->console();
+        self::assertSame(1, $this->runBootstrap($console, self::EMAIL));
+        self::assertCount(1, $this->tables['account_activation_grant']);
+        $this->interruptWrite = '';
+        $this->tables['account_audit'] = [];
+        $before = $this->tables;
+
+        self::assertSame(1, $this->runBootstrap($console, self::EMAIL));
+        self::assertSame($before, $this->tables);
+    }
+
+    /**
+     * An advanced delivery can only belong to a completed bootstrap
+     */
+    #[DataProvider('deliveryAdvancePhases')]
+    public function testAdvancedDeliveryRequiresCompletion(string $write, int $expected): void
+    {
+        $this->interruptWrite = $write;
+        $console = $this->console();
+        self::assertSame((int) ($write !== ''), $this->runBootstrap($console, self::EMAIL));
+        $this->interruptWrite = '';
+        $row = &$this->tables['account_activation_grant'][0];
+        $row['status'] = 'expired';
+        $row['revision'] = 1;
+        $row['ciphertext'] = null;
+        $row['due_at'] = $row['expires_at'];
+        $before = $this->tables;
+
+        self::assertSame($expected, $this->runBootstrap($console, self::EMAIL));
+        self::assertSame($before, $this->tables);
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function deliveryAdvancePhases(): iterable
+    {
+        yield 'before invitation acknowledgement' => ['invited', 1];
+        yield 'before assignment' => ['account_user_role', 1];
+        yield 'before completion' => ['complete', 1];
+        yield 'after completion' => ['', 0];
     }
 
     /**
@@ -167,39 +216,11 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
         yield 'invitation email altered' => ['mailbox'];
         yield 'role membership lost' => ['no Role'];
         yield 'required audit absent' => ['no audit'];
+        yield 'ambiguous audit' => ['duplicate audit'];
+        yield 'wrong recorded audit ID' => ['audit ID'];
         yield 'audit does not describe grant' => ['grant fact'];
         yield 'audit does not describe role' => ['role fact'];
         yield 'audit is about another actor' => ['audit actor'];
-    }
-
-    /**
-     * Refuses an audit that is foreign to the reservation or cannot advance its current stage
-     */
-    #[DataProvider('incorrectAudit')]
-    public function testWillNotInsertInvalidBootstrapAudit(bool $foreign): void
-    {
-        self::assertSame(0, $this->runBootstrap($this->console(), self::EMAIL));
-        if ($foreign) {
-            $this->changeAudit(0, 'actor');
-        }
-
-        $record = json_decode((string) $this->tables['account_audit'][0]['evidence'], true, flags: JSON_THROW_ON_ERROR);
-        self::assertIsArray($record);
-        $audit = $this->createMock(AuditEvidenceRepository::class);
-        $audit->expects(self::never())->method('add');
-        $this->expectException(LogicException::class);
-        $this->reservation(new AccountSql($this->connection()), $audit)->add(AuditEvidence::fromArray($record));
-    }
-
-    /**
-     * Returns audit writes that cannot advance bootstrap
-     *
-     * @return iterable<string, array{bool}>
-     */
-    public static function incorrectAudit(): iterable
-    {
-        yield 'foreign actor' => [true];
-        yield 'already complete' => [false];
     }
 
     /**
@@ -321,22 +342,9 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
         return new FirstAdministratorBootstrap(
             $sql,
             new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql),
-            $this->reservation($sql, $this->createStub(AuditEvidenceRepository::class)),
+            new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), new BootstrapInvitations($sql)),
             $query,
             static fn (): string|false => $source
-        );
-    }
-
-    /**
-     * Configures the same aggregate and audit reads used by the console composition
-     */
-    private function reservation(AccountSql $sql, AuditEvidenceRepository $audit): FirstAdministratorReservation
-    {
-        return new FirstAdministratorReservation(
-            $sql,
-            new PendingAccountUsers($sql),
-            new BootstrapInvitations($sql),
-            $audit
         );
     }
 
@@ -474,7 +482,18 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
             ));
         }
 
-        if (str_contains($sql, ' AS eligible')) {
+        if (str_contains($sql, 'SELECT id, evidence FROM account_audit')) {
+            return array_values(array_filter($this->tables['account_audit'] ?? [], static function (array $row) use (
+                $bind
+            ): bool {
+                $payload = json_decode((string) $row['evidence'], true, flags: JSON_THROW_ON_ERROR);
+
+                return $payload['action'] === $bind['action']
+                    && ($payload['actor']['id'] === $bind['actor'] || $payload['subject']['id'] === $bind['subject']);
+            }));
+        }
+
+        if (str_contains($sql, 'JOIN account_first_administrator')) {
             return [];
         }
 

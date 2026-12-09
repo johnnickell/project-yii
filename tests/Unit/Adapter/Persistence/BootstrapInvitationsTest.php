@@ -67,6 +67,39 @@ final class BootstrapInvitationsTest extends AccountDatabaseTestCase
     }
 
     /**
+     * Persists the exact direct package expiry, including removal of any active claim
+     */
+    #[DataProvider('expiryPredecessors')]
+    public function testPersistsDirectExpiry(bool $leased): void
+    {
+        $repository = $this->repository();
+        $grant = $this->issue();
+        self::assertTrue($repository->add($grant));
+        $expiry = $grant->getExpiresAt();
+        if ($leased) {
+            $claim = $grant->claimDelivery(CredentialDeliveryClaimToken::generate(), self::time(), $expiry);
+            self::assertTrue($repository->replace($grant, $claim));
+            $grant = $claim;
+        }
+
+        self::assertTrue($repository->replace($grant, $grant->expireDeliveryAt($expiry)));
+
+        $delivery = $repository->getById($grant->getId())?->getDelivery();
+        self::assertNotNull($delivery);
+        self::assertSame(CredentialDeliveryStatus::EXPIRED, $delivery->getStatus());
+        self::assertFalse($delivery->hasRecoverableMaterial());
+        self::assertNull($delivery->getClaimToken());
+        self::assertNull($delivery->getLeaseUntil());
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function expiryPredecessors(): iterable
+    {
+        yield 'pending' => [false];
+        yield 'leased' => [true];
+    }
+
+    /**
      * Does not accept a no-op or a claim whose time was valid only for another generation
      */
     public function testRefusesSubstitutedUpdates(): void

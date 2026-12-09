@@ -25,6 +25,7 @@ use App\Adapter\Persistence\Account\RoleCatalog;
 use App\Adapter\Persistence\Account\UtcClock;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\Service\ManagedPolicyPlanner;
@@ -153,19 +154,18 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     {
         $users = new PendingAccountUsers($sql);
         $grants = new BootstrapInvitations($sql);
-        $audit = new FirstAdministratorReservation($sql, $users, $grants, new PolicyAuditRepository($sql));
+        $audit = new PolicyAuditRepository($sql);
         $permissions = new PermissionCatalog($sql);
         $roles = new RoleCatalog($sql, $permissions);
         $planner = new ManagedPolicyPlanner($permissions, $roles, $users, new PolicyAgentReferences($sql));
-        $unit = new YiiTransactionalUnitOfWork($db);
+        $transaction = new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql);
         $bootstrap = new FirstAdministratorBootstrap(
             $sql,
-            new PolicyTransaction($unit, $sql),
-            $audit,
+            $transaction,
+            new FirstAdministratorReservation($sql, $users, $grants),
             $this->policyQueries($planner),
             fn (): string|false => ($this->readFile)('config/account-policy.json')
         );
-        $transaction = new PolicyTransaction($unit, $sql, $bootstrap->admitWrite(...));
         $credentials = $this->credentials();
         $clock = new UtcClock();
         $events = new SimpleEventDispatcher();
@@ -202,16 +202,22 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
         $grants = new BootstrapInvitations($sql);
         $audit = new PolicyAuditRepository($sql);
         $clock = new UtcClock();
+        $events = new SimpleEventDispatcher();
+        $transaction = new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql);
         $router = new InMemoryCommandRouter();
+        $router->registerHandler(
+            ExpireInvitationDeliveryHandler::commandRegistration(),
+            new ExpireInvitationDeliveryHandler($grants, $transaction, $events, $audit)
+        );
         $router->registerHandler(
             DeliverUserInvitationHandler::commandRegistration(),
             new DeliverUserInvitationHandler(
                 $grants,
-                new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql),
+                $transaction,
                 $this->credentials(),
                 new MailpitInvitationProvider(new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false'))),
                 $clock,
-                new SimpleEventDispatcher(),
+                $events,
                 $audit
             )
         );
@@ -220,7 +226,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
             $sql,
             $clock,
             $grants,
-            new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), $grants, $audit),
+            new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), $grants),
             new RoutingCommandBus($router)
         );
     }

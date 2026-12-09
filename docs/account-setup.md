@@ -72,8 +72,8 @@ Yii Console -> configured Fight command/query buses -> released AccessControl ha
                                                            3. Commit catalog changes and restricted audit together
 ```
 
-Apply replans after acquiring the transaction-duration catalog/reference lock, checks expected state and live
-references, and commits changed records and audit together. Custom records are never purged. When nothing
+Apply takes the transaction-duration account writer fence and catalog/reference locks, then replans, checks
+expected state and live references, and commits changed records and audit together. Custom records are never purged. When nothing
 changed, no mutation audit is written. A refused or failed operation does not authorize new work. If the client
 did not receive a successful result, do not assume rollback. Restore connectivity and run read-only preview to
 compare the current policy with the versioned definition. In an authorized database session, compare the expected
@@ -103,14 +103,16 @@ PostgreSQL password. Do not overwrite it to fix a failed attempt. The app image 
 Use a synthetic mailbox in local verification. The two inputs must match exactly; recovery compares the
 package's canonical mailbox. The operator is admitted by access to the trusted shell and the private checkout
 and database, not by an actor ID or by the confirmation argument alone. The command commits a single reservation
-before calling the released invitation and Role assignment handlers. Each handler commits its write and required
-audit together. Only after reading those durable results back does bootstrap report success. It never prints
-an activation credential or sends mail.
+before calling the released invitation and Role assignment handlers. Bootstrap holds the shared writer fence
+across the separate commits. Each handler commits its own write and required audit together. Bootstrap reads
+those durable results, even if interrupted before acknowledging a handler's commit, and records completion
+only after both results match. It never prints an activation credential or sends mail.
 
 If interrupted, rerun the command with the same confirmed mailbox. A different mailbox or competing bootstrap
 cannot open a second reservation. If the original User, invitation, Role reference or audit cannot be verified,
 stop and investigate; do not clear the reservation, backfill evidence, reissue, or infer rollback from an error.
-Once authorized setup resumes, the same command verifies the original result without duplicating it.
+Delivery state must still be unchanged from issuance before completion. After completion, normal delivery or
+expiry does not prevent the same operator command from verifying the original invitation and assignment.
 
 ## Deliver committed invitation work to local Mailpit
 
@@ -120,15 +122,49 @@ Once authorized setup resumes, the same command verifies the original result wit
 ```
 
 Mailpit is a private service in this checkout's Compose project, with no published SMTP or inbox ports. This
-command uses only its local SMTP endpoint; production delivery is out of scope. The worker attempts one bounded
-page of eligible, committed work from a completed bootstrap. AccessControl owns claiming, retries and recording
-the outcome. Provider calls run outside account transactions. After a provider or database fault, check service
-readiness and the recorded outcome before another scan; the worker does not create a replacement invitation.
-A lost acknowledgement may lead to another attempt at the same delivery ID; do not rely on exactly-once mail.
+command uses only its local SMTP endpoint; production delivery is out of scope. The worker scans one bounded
+page each of expired and due work from completed bootstrap only. The released expiry handler clears encrypted
+material and any claim and records the expiry audit in the same transaction, without sending mail. An already
+retired item is skipped on later scans. AccessControl also owns claiming due work, retry rules and recording
+delivery outcomes. Provider calls run outside account transactions. After a provider or database fault, check
+service readiness and the recorded outcome before another scan; the worker does not create a replacement
+invitation. A lost acknowledgement may lead to another attempt at the same delivery ID; do not rely on
+exactly-once mail.
 
 Verify capture separately from the CLI. From `app`, the private Mailpit API is at
 `http://mailpit:8025/api/v1/messages`; check message count and the expected synthetic recipient and subject.
 Do not print the message body, credentials or restricted audit evidence in terminal logs or reports.
+
+## Bootstrap and delivery flow
+
+Existing implementation. Arrows show runtime steps; `COMMIT` marks the durable boundary. All account
+transactions use the same PostgreSQL connection per CLI process. The two CLI commands run separately.
+
+```text
+Yii account:first-admin (confirmed mailbox, shared writer fence held across steps)
+  1 -> Yii verifies policy, reserves the identity                                  COMMIT
+  2 -> Command bus -> AccessControl InvitePendingUser: User + invitation + audit    COMMIT
+  3 -> Yii verifies the committed invitation, acknowledges it before assignment    COMMIT
+  4 -> Command bus -> AccessControl AssignRoleToUser: Role reference + audit         COMMIT
+  5 -> Yii verifies both writes and records completion                             COMMIT
+
+Yii account:deliver-invitations (only committed, completed bootstrap)
+  Expired -> Command bus -> AccessControl ExpireInvitationDelivery
+             Clear material and claim + record expiry audit                        COMMIT
+  Due     -> Command bus -> AccessControl DeliverUserInvitation
+             Claim                                                                 COMMIT
+             Send -> private Mailpit                                                no DB transaction
+             Record outcome + required audit                                       COMMIT
+```
+
+| Steps | Source |
+| --- | --- |
+| Admission, verify, resume and complete | [FirstAdministratorCommand](../src/Adapter/Console/FirstAdministratorCommand.php), [FirstAdministratorBootstrap](../src/Adapter/Persistence/Account/FirstAdministratorBootstrap.php), [FirstAdministratorReservation](../src/Adapter/Persistence/Account/FirstAdministratorReservation.php) |
+| Shared fence and audit persistence | [AccountSql](../src/Adapter/Persistence/Account/AccountSql.php), [PolicyTransaction](../src/Adapter/Persistence/Account/PolicyTransaction.php), [PolicyAuditRepository](../src/Adapter/Persistence/Account/PolicyAuditRepository.php) |
+| Worker scans, handler registration and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [BootstrapInvitations](../src/Adapter/Persistence/Account/BootstrapInvitations.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [MailpitInvitationProvider](../src/Adapter/Persistence/Account/MailpitInvitationProvider.php) |
+
+The view omits setup, retry timing and failure events. On contradictory recovery evidence, bootstrap stops
+before the next command. It does not depict activation, sign-in, scheduling or production mail.
 
 ## Restart or stop
 
