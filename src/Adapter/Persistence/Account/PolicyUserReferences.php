@@ -19,12 +19,12 @@ use LogicException;
  *
  * Private planner dependency: authoritative Role references before User workflows are composed.
  */
-final readonly class PolicyUserReferences implements UserRepository
+readonly class PolicyUserReferences implements UserRepository
 {
     /**
      * Constructs PolicyUserReferences
      */
-    public function __construct(private AccountSql $sql)
+    public function __construct(protected AccountSql $sql)
     {
     }
 

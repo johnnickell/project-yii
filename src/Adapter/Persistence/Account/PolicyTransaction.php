@@ -16,8 +16,10 @@ final readonly class PolicyTransaction implements TransactionalUnitOfWork
     /**
      * Constructs PolicyTransaction
      */
-    public function __construct(private TransactionalUnitOfWork $transaction, private AccountSql $sql)
-    {
+    public function __construct(
+        private TransactionalUnitOfWork $transaction,
+        private AccountSql $sql
+    ) {
     }
 
     /** @inheritDoc */

@@ -94,7 +94,7 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
     public function testDispatchesOrRefuses(string $operation, string|false $policy, string $outcome, int $status): void
     {
         [$db, $sql] = $this->database();
-        $sql->method('queryScalar')->willReturnOnConsecutiveCalls(true, 2);
+        $sql->method('queryScalar')->willReturnOnConsecutiveCalls(true, AccountMigrations::LATEST);
         $queries = $this->createMock(QueryBus::class);
         $queries->expects($operation === 'preview' && $policy !== false ? self::once() : self::never())
             ->method('fetch')->with(self::isInstanceOf(PreviewManagedPolicy::class))
@@ -146,7 +146,7 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
         $container = new Container(ContainerConfig::create()->withProviders([$provider]));
         self::assertInstanceOf(Connection::class, $container->get(PdoConnectionInterface::class));
         [$db, $sql] = $this->database();
-        $sql->method('queryScalar')->willReturnOnConsecutiveCalls(null, 1, true, 2);
+        $sql->method('queryScalar')->willReturnOnConsecutiveCalls(null, 2, true, AccountMigrations::LATEST);
         $sql->method('queryAll')->willReturn([]);
         $pdo = $this->createMock(PDO::class);
         $pdo->expects(self::once())->method('exec')->with('fixture migration')->willReturn(0);
@@ -200,7 +200,7 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
     public static function migrationFailures(): iterable
     {
         yield 'not numeric' => ['x', 0, 'numeric', 2];
-        yield 'unsupported' => ['3', 0, 'Unsupported', 1];
+        yield 'unsupported' => ['4', 0, 'Unsupported', 1];
         yield 'downgrade' => ['1', 2, 'downgrades', 1];
         yield 'unreadable migration' => ['2', 1, 'Check the PostgreSQL service', 1];
     }

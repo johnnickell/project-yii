@@ -86,8 +86,10 @@ PR #16 merged into `develop` on 2026-10-25 at `26f8ebb06fd07e9aebeb7fb51a33e32ca
 integrated; no human merge handoff remains. No new decomposition or second gate TASK is needed.
 The [broader starter map](wayfinder/yii-access-control-application-map.md) has closed all ten decisions. The owner
 approved and linked [EPIC-00004](epics/00004-EPIC.md) for the Yii human-account and administration slice.
-The owner accepted all four TICKETs and their 18 implementation TASKs. Planning is complete; use the
-[Board](tasks/BOARD.md) for work routing.
+The owner accepted all four TICKETs and their 18 implementation TASKs. Planning is complete. The verified CLI
+foundation now covers PostgreSQL and managed policy in [TASK-00017](tasks/00017-TASK.md), and first-administrator
+invitation, recovery and manual local delivery in [TASK-00018](tasks/00018-TASK.md). Use the [Board](tasks/BOARD.md)
+for work routing.
 
 ## Completed / Released
 

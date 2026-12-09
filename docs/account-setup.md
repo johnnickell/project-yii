@@ -1,7 +1,8 @@
-# Prepare PostgreSQL and apply the managed account policy
+# Prepare PostgreSQL and invite the first administrator
 
-This local operator procedure prepares the account catalog and its audit history. It does not create users,
-issue invitations, expose account HTTP or Agent operations, or establish stable User authority.
+This local operator procedure prepares the account catalog, applies the managed policy, and invites the first
+administrator. It does not activate accounts, enable sign-in, expose account HTTP or Agent operations, or establish
+stable User authority.
 
 ## Prepare one checkout
 
@@ -51,9 +52,10 @@ never regenerate it to fix an existing database or import main data into a workt
 ./bin/console account:policy apply --confirm
 ```
 
-For a staged install, run `./bin/console account:migrate --to=1` for the catalog, then the default migration
-for reference tables, the membership constraint and audit. Version 1 alone is not ready for policy. Migrations
-are forward-only and a repeat at the current version makes no schema change.
+For a staged install, version 1 creates the catalog, version 2 adds references, the membership constraint and audit,
+and version 3 adds pending Users, recoverable invitation delivery and the first-administrator reservation.
+Run `./bin/console account:migrate` to reach the current schema before using these commands. Migrations are
+forward-only; running the current version again makes no schema change.
 
 Run the console only from a trusted operator shell with access to this checkout and its private database.
 `--confirm` is required for apply; it is not an identity or permission grant. The audit attributes the action to
@@ -70,8 +72,8 @@ Yii Console -> configured Fight command/query buses -> released AccessControl ha
                                                            3. Commit catalog changes and restricted audit together
 ```
 
-Apply replans after acquiring the transaction-duration catalog/reference lock, checks expected state and live
-references, and commits changed records and audit together. Custom records are never purged. When nothing
+Apply takes the transaction-duration account writer fence and catalog/reference locks, then replans, checks
+expected state and live references, and commits changed records and audit together. Custom records are never purged. When nothing
 changed, no mutation audit is written. A refused or failed operation does not authorize new work. If the client
 did not receive a successful result, do not assume rollback. Restore connectivity and run read-only preview to
 compare the current policy with the versioned definition. In an authorized database session, compare the expected
@@ -86,6 +88,85 @@ must use these same authoritative relationships and acquire `AccountSql::fence()
 transaction **before** reading state it will rely on; it must not write a separate assignment store. The database
 lock also conflicts with SQL writes to those tables. Foreign keys reject references to removed records; the
 membership constraint rejects protected Permission assignments outside the reserved managed Super Admin Role.
+
+## Invite the first administrator
+
+Use only a trusted local checkout and its private database. Apply the versioned reserved policy above first.
+Create the private invitation encryption key once; keep it with the matching database, separate from the
+PostgreSQL password. Do not overwrite it to fix a failed attempt. The app image includes Sodium.
+
+```sh
+(umask 077; python3 -c 'import secrets; open("var/invitation.key", "x").write(secrets.token_hex(32) + "\n")')
+./bin/console account:first-admin admin@example.test --confirm-email=admin@example.test
+```
+
+Use a synthetic mailbox in local verification. The two inputs must match exactly; recovery compares the
+package's canonical mailbox. The operator is admitted by access to the trusted shell and the private checkout
+and database, not by an actor ID or by the confirmation argument alone. The command commits a single reservation
+before calling the released invitation and Role assignment handlers. Bootstrap holds the shared writer fence
+across the separate commits. Each handler commits its own write and required audit together. Bootstrap reads
+those durable results, even if interrupted before acknowledging a handler's commit, and records completion
+only after both results match. It never prints an activation credential or sends mail.
+
+If interrupted, rerun the command with the same confirmed mailbox. A different mailbox or competing bootstrap
+cannot open a second reservation. If the original User, invitation, Role reference or audit cannot be verified,
+stop and investigate; do not clear the reservation, backfill evidence, reissue, or infer rollback from an error.
+An interruption can leave a committed invitation before Yii acknowledges it, but a Role assignment cannot commit
+until that acknowledgement. Bootstrap stops if it finds assignment evidence before the invitation acknowledgement.
+Delivery state must still be unchanged from issuance before completion. After completion, normal delivery or
+expiry does not prevent the same operator command from verifying the original invitation and assignment.
+
+## Deliver committed invitation work to local Mailpit
+
+```sh
+./bin/runtime docker compose up --detach --wait mailpit
+./bin/console account:deliver-invitations
+```
+
+Mailpit is a private service in this checkout's Compose project, with no published SMTP or inbox ports. This
+command uses only its local SMTP endpoint; production delivery is out of scope. The worker scans one bounded
+page each of expired and due work from completed bootstrap only. The released expiry handler clears encrypted
+material and any claim and records the expiry audit in the same transaction, without sending mail. An already
+retired item is skipped on later scans. AccessControl also owns claiming due work, retry rules and recording
+delivery outcomes. Provider calls run outside account transactions. After a provider or database fault, check
+service readiness and the recorded outcome before another scan; the worker does not create a replacement
+invitation. A lost acknowledgement may lead to another attempt at the same delivery ID; do not rely on
+exactly-once mail.
+
+Verify capture separately from the CLI. From `app`, the private Mailpit API is at
+`http://mailpit:8025/api/v1/messages`; check message count and the expected synthetic recipient and subject.
+Do not print the message body, credentials or restricted audit evidence in terminal logs or reports.
+
+## Bootstrap and delivery flow
+
+Existing implementation. Arrows show runtime steps; `COMMIT` marks the durable boundary. All account
+transactions use the same PostgreSQL connection per CLI process. The two CLI commands run separately.
+
+```text
+Yii account:first-admin (confirmed mailbox, shared writer fence held across steps)
+  1 -> Yii verifies policy, reserves the identity                                  COMMIT
+  2 -> Command bus -> AccessControl InvitePendingUser: User + invitation + audit    COMMIT
+  3 -> Yii verifies the committed invitation, acknowledges it before assignment    COMMIT
+  4 -> Command bus -> AccessControl AssignRoleToUser: Role reference + audit         COMMIT
+  5 -> Yii verifies both writes and records completion                             COMMIT
+
+Yii account:deliver-invitations (only committed, completed bootstrap)
+  Expired -> Command bus -> AccessControl ExpireInvitationDelivery
+             Clear material and claim + record expiry audit                        COMMIT
+  Due     -> Command bus -> AccessControl DeliverUserInvitation
+             Claim                                                                 COMMIT
+             Send -> private Mailpit                                                no DB transaction
+             Record outcome + required audit                                       COMMIT
+```
+
+| Steps | Source |
+| --- | --- |
+| Admission, verify, resume and complete | [FirstAdministratorCommand](../src/Adapter/Console/FirstAdministratorCommand.php), [FirstAdministratorBootstrap](../src/Adapter/Persistence/Account/FirstAdministratorBootstrap.php), [FirstAdministratorReservation](../src/Adapter/Persistence/Account/FirstAdministratorReservation.php) |
+| Shared fence and audit persistence | [AccountSql](../src/Adapter/Persistence/Account/AccountSql.php), [PolicyTransaction](../src/Adapter/Persistence/Account/PolicyTransaction.php), [PolicyAuditRepository](../src/Adapter/Persistence/Account/PolicyAuditRepository.php) |
+| Worker scans, handler registration and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [BootstrapInvitations](../src/Adapter/Persistence/Account/BootstrapInvitations.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [MailpitInvitationProvider](../src/Adapter/Persistence/Account/MailpitInvitationProvider.php) |
+
+The view omits setup, retry timing and failure events. On contradictory recovery evidence, bootstrap stops
+before the next command. It does not depict activation, sign-in, scheduling or production mail.
 
 ## Restart or stop
 
