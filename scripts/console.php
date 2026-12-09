@@ -2,17 +2,37 @@
 
 declare(strict_types=1);
 
+use App\Adapter\Console\AccountMigrateCommand;
+use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Container\AccountConsoleProvider;
+use Symfony\Component\Console\Command\LazyCommand;
 use Yiisoft\Di\Container;
 use Yiisoft\Di\ContainerConfig;
 use Yiisoft\Yii\Console\Application;
 use Yiisoft\Yii\Console\Command\Serve;
 use Yiisoft\Yii\Console\CommandLoader;
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+require dirname(__DIR__).'/vendor/autoload.php';
 
 $application = new Application();
-$application->setCommandLoader(new CommandLoader(
-    new Container(ContainerConfig::create()),
-    ['serve' => Serve::class],
+$container = new Container(ContainerConfig::create()->withProviders([
+    new AccountConsoleProvider(
+        static fn (string $path): string|false => @file_get_contents(dirname(__DIR__).'/'.$path)
+    )
+]));
+$application->setCommandLoader(new CommandLoader($container, ['serve' => Serve::class]));
+$application->addCommand(new LazyCommand(
+    'account:migrate',
+    [],
+    'Run forward account database migrations.',
+    false,
+    static fn (): AccountMigrateCommand => $container->get(AccountMigrateCommand::class)
+));
+$application->addCommand(new LazyCommand(
+    'account:policy',
+    [],
+    'Preview or apply the versioned managed account policy.',
+    false,
+    static fn (): AccountPolicyCommand => $container->get(AccountPolicyCommand::class)
 ));
 $application->run();

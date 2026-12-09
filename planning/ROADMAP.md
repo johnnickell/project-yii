@@ -18,7 +18,7 @@
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00016](tasks/00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | needs-info | — |
-| Ready Frontier | [TASK-00017](tasks/00017-TASK.md) | Prepare Yii and Apply Managed Policy | ready-for-agent | — |
+| Active Work | [TASK-00017](tasks/00017-TASK.md) | Prepare Yii and Apply Managed Policy | in-progress | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.
@@ -87,7 +87,7 @@ integrated; no human merge handoff remains. No new decomposition or second gate 
 The [broader starter map](wayfinder/yii-access-control-application-map.md) has closed all ten decisions. The owner
 approved and linked [EPIC-00004](epics/00004-EPIC.md) for the Yii human-account and administration slice.
 The owner accepted all four TICKETs and their 18 implementation TASKs. Planning is complete; use the
-[Board](tasks/BOARD.md) for work routing. No implementation has started.
+[Board](tasks/BOARD.md) for work routing.
 
 ## Completed / Released
 

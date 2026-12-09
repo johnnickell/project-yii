@@ -1,0 +1,207 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Adapter\Persistence;
+
+use App\Adapter\Console\AccountMigrateCommand;
+use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Container\AccountConsoleProvider;
+use App\Adapter\Persistence\Account\AccountMigrations;
+use App\Adapter\Persistence\Account\AccountSql;
+use App\Adapter\Persistence\Account\RoleCatalog;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyPlan;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Query\PreviewManagedPolicy;
+use Fight\Common\Application\Error\Exception\RuleViolation;
+use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
+use Fight\Common\Application\Messaging\Query\QueryBus;
+use LogicException;
+use PDO;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Console\Tester\CommandTester;
+use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
+use Yiisoft\Db\Pgsql\Connection;
+use Yiisoft\Di\Container;
+use Yiisoft\Di\ContainerConfig;
+
+/**
+ * Class AccountConsoleTest
+ */
+#[CoversClass(AccountConsoleProvider::class)]
+#[CoversClass(AccountPolicyCommand::class)]
+#[CoversClass(AccountMigrateCommand::class)]
+#[CoversClass(AccountSql::class)]
+#[CoversClass(AccountMigrations::class)]
+#[CoversClass(RoleCatalog::class)]
+final class AccountConsoleTest extends AccountDatabaseTestCase
+{
+    private const string EMPTY_POLICY = '{"permissions":[],"roles":[],"referenced_permission_ids":[]}';
+
+    /**
+     * Refuses writes before looking up the schema or dispatching the command
+     */
+    public function testApplyNeedsConfirmation(): void
+    {
+        $db = $this->createMock(PdoConnectionInterface::class);
+        $db->expects(self::never())->method('createCommand');
+        $command = new AccountPolicyCommand(
+            new AccountSql($db),
+            static fn (): string => self::EMPTY_POLICY,
+            $this->createStub(QueryBus::class),
+            $this->createStub(SynchronousCommandBus::class)
+        );
+
+        self::assertSame(2, new CommandTester($command)->execute(['operation' => 'apply']));
+    }
+
+    /**
+     * Reports the prerequisite without running operations on an old or missing schema
+     */
+    #[DataProvider('oldSchema')]
+    public function testChecksSchemaBeforePolicy(bool $exists, int $version): void
+    {
+        [$db, $sql] = $this->database();
+        $sql->method('queryScalar')->willReturnOnConsecutiveCalls($exists, $version);
+        $command = new AccountPolicyCommand(
+            new AccountSql($db),
+            static fn (): string => self::EMPTY_POLICY,
+            $this->createStub(QueryBus::class),
+            $this->createStub(SynchronousCommandBus::class)
+        );
+        $tester = new CommandTester($command);
+
+        self::assertSame(1, $tester->execute(['operation' => 'preview']));
+        self::assertStringContainsString('Run account:migrate', $tester->getDisplay());
+    }
+
+    /**
+     * Returns both prerequisite failures
+     *
+     * @return iterable<string, array{bool, int}>
+     */
+    public static function oldSchema(): iterable
+    {
+        yield 'absent schema' => [false, 0];
+        yield 'version one' => [true, 1];
+    }
+
+    /**
+     * Dispatches preview and apply only through their owned package operation buses
+     */
+    #[DataProvider('policyCalls')]
+    public function testDispatchesOrRefuses(string $operation, string|false $policy, string $outcome, int $status): void
+    {
+        [$db, $sql] = $this->database();
+        $sql->method('queryScalar')->willReturnOnConsecutiveCalls(true, 2);
+        $queries = $this->createMock(QueryBus::class);
+        $queries->expects($operation === 'preview' && $policy !== false ? self::once() : self::never())
+            ->method('fetch')->with(self::isInstanceOf(PreviewManagedPolicy::class))
+            ->willReturn($outcome === 'wrong view' ? null : new ManagedPolicyPlan([], []));
+        $commands = $this->createMock(SynchronousCommandBus::class);
+        $applies = $operation === 'apply';
+        $expectation = $commands->expects($applies ? self::once() : self::never())
+            ->method('execute')->with(self::isInstanceOf(ReconcileManagedPolicy::class));
+        if ($outcome === 'conflict') {
+            $expectation->willThrowException(new RuleViolation('Internal fixture detail'));
+        }
+
+        $command = new AccountPolicyCommand(
+            new AccountSql($db),
+            static fn (): string|false => $policy,
+            $queries,
+            $commands
+        );
+        $tester = new CommandTester($command);
+
+        self::assertSame($status, $tester->execute(['operation' => $operation, '--confirm' => $applies]));
+        self::assertStringNotContainsString('Internal fixture detail', $tester->getDisplay());
+    }
+
+    /**
+     * Returns meaningful console operation outcomes
+     *
+     * @return iterable<string, array{string, string|false, string, int}>
+     */
+    public static function policyCalls(): iterable
+    {
+        yield 'read-only plan' => ['preview', self::EMPTY_POLICY, 'preview', 0];
+        yield 'confirmed apply' => ['apply', self::EMPTY_POLICY, 'apply', 0];
+        yield 'denied by policy' => ['apply', self::EMPTY_POLICY, 'conflict', 1];
+        yield 'missing versioned source' => ['preview', false, 'missing', 1];
+        yield 'wrong view' => ['preview', self::EMPTY_POLICY, 'wrong view', 1];
+    }
+
+    /**
+     * Registers the released planner and the migration against the configured console database
+     */
+    public function testBindsSetupWithoutOpeningOtherConnections(): void
+    {
+        $provider = new AccountConsoleProvider(static fn (string $path): string => match ($path) {
+            'var/postgresql.password' => str_repeat('a', 64),
+            'config/account-policy.json' => self::EMPTY_POLICY,
+            default => 'fixture migration',
+        });
+        $container = new Container(ContainerConfig::create()->withProviders([$provider]));
+        self::assertInstanceOf(Connection::class, $container->get(PdoConnectionInterface::class));
+        [$db, $sql] = $this->database();
+        $sql->method('queryScalar')->willReturnOnConsecutiveCalls(null, 1, true, 2);
+        $sql->method('queryAll')->willReturn([]);
+        $pdo = $this->createMock(PDO::class);
+        $pdo->expects(self::once())->method('exec')->with('fixture migration')->willReturn(0);
+        $db->method('getPdo')->willReturn($pdo);
+        $definitions = $provider->getDefinitions();
+        $accountSql = $definitions[AccountSql::class];
+        $migration = $definitions[AccountMigrateCommand::class];
+        $policy = $definitions[AccountPolicyCommand::class];
+        self::assertIsCallable($accountSql);
+        self::assertIsCallable($migration);
+        self::assertIsCallable($policy);
+
+        self::assertSame(0, new CommandTester($migration($db))->execute([]));
+        self::assertSame(0, new CommandTester($policy($db, $accountSql($db)))->execute(['operation' => 'preview']));
+    }
+
+    /**
+     * Denies missing or unusable credentials before trying any database connection
+     */
+    public function testMissingSecretIsActionable(): void
+    {
+        $provider = new AccountConsoleProvider(static fn (): false => false);
+        $definition = $provider->getDefinitions()[PdoConnectionInterface::class];
+        self::assertIsCallable($definition);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Prepare var/postgresql.password');
+        $definition();
+    }
+
+    /**
+     * Refuses malformed, unsupported, downgrade and unreadable migration requests
+     */
+    #[DataProvider('migrationFailures')]
+    public function testRefusesUnusableMigration(string $target, int $current, string $hint, int $exit): void
+    {
+        [$db, $sql] = $this->database();
+        $sql->method('queryScalar')->willReturnOnConsecutiveCalls(null, $current);
+        $migrations = new AccountMigrations($db, static fn (): false => false);
+        $tester = new CommandTester(new AccountMigrateCommand($migrations));
+
+        self::assertSame($exit, $tester->execute(['--to' => $target]));
+        self::assertStringContainsString($hint, $tester->getDisplay());
+    }
+
+    /**
+     * Returns safe setup failure outcomes
+     *
+     * @return iterable<string, array{string, int, string, int}>
+     */
+    public static function migrationFailures(): iterable
+    {
+        yield 'not numeric' => ['x', 0, 'numeric', 2];
+        yield 'unsupported' => ['3', 0, 'Unsupported', 1];
+        yield 'downgrade' => ['1', 2, 'downgrades', 1];
+        yield 'unreadable migration' => ['2', 1, 'Check the PostgreSQL service', 1];
+    }
+}

@@ -24,7 +24,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | needs-info | — |
-| Ready Frontier | [TASK-00017](00017-TASK.md) | Prepare Yii and Apply Managed Policy | ready-for-agent | — |
+| Active Work | [TASK-00017](00017-TASK.md) | Prepare Yii and Apply Managed Policy | in-progress | — |
 <!-- /planning:next -->
 
 ## Now
@@ -98,20 +98,20 @@ accepting the Yii host, screen coverage and build-only assets.
 The map owner closed [WF-010 — Implementation Handoff Acceptance Contract](../wayfinder/tickets/WF-010-implementation-handoff-acceptance-contract.md)
 and approved [EPIC-00004 — Production-Ready Yii AccessControl Starter — Human Accounts and Administration](../epics/00004-EPIC.md).
 All four TICKETs and their 18 TASKs are accepted. The map is closed for planning; use Current Execution for
-work routing. No implementation has started.
+work routing.
 
 ## Active Work
 
 <!-- planning:active -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00017](00017-TASK.md) | Prepare Yii and Apply Managed Policy | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | in-progress | — | — |
 <!-- /planning:active -->
 
 ## Ready Frontier
 
 <!-- planning:ready -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00017](00017-TASK.md) | Prepare Yii and Apply Managed Policy | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | — | — |
+None.
 <!-- /planning:ready -->
 
 ## Waiting

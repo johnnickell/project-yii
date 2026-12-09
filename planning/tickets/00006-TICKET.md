@@ -60,7 +60,7 @@ this hold applies to affected adoption work only.
 <!-- planning:children -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00017](../tasks/00017-TASK.md) | Prepare Yii and Apply Managed Policy | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | ready-for-agent | — | — |
+| 1 | [TASK-00017](../tasks/00017-TASK.md) | Prepare Yii and Apply Managed Policy | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | in-progress | — | — |
 | 2 | [TASK-00018](../tasks/00018-TASK.md) | Invite the First Administrator | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | ready-for-agent | [TASK-00017](../tasks/00017-TASK.md) | — |
 | 3 | [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In Through the Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | ready-for-agent | [TASK-00018](../tasks/00018-TASK.md) | — |
 | 4 | [TASK-00020](../tasks/00020-TASK.md) | Change or Recover a Password | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — |
@@ -71,5 +71,6 @@ this hold applies to affected adoption work only.
 ## Progress
 
 The owner accepted the six-TASK decomposition, TASK-00017 through TASK-00022, under
-[EPIC-00004](../epics/00004-EPIC.md). No implementation has started. Continue planning at
-[TICKET-00007](00007-TICKET.md).
+[EPIC-00004](../epics/00004-EPIC.md). [TASK-00017](../tasks/00017-TASK.md) implements the PostgreSQL and
+managed-policy setup slice and awaits independent acceptance. First-administrator issuance and later account
+workflows remain separate.

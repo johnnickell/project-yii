@@ -2,8 +2,9 @@
 
 Public Yii 3 application composition for Fight libraries. The starter consumes Fight Common and Fight AccessControl
 only through their public Composer packages and keeps Yii configuration, dependency injection, HTTP, console, and
-presentation composition local. The [installed stable-package baseline](docs/stable-package-baseline.md) records
-exact artifacts, selected-contract compatibility and the limits of that verification.
+presentation composition local. [Account setup](docs/account-setup.md) records the current locked package versions, the
+PostgreSQL operator procedure and its scope. The [earlier stable-package baseline](docs/stable-package-baseline.md)
+records the historical starter qualification.
 
 Prepare a checkout explicitly, then verify it:
 
@@ -18,7 +19,8 @@ verification to `./bin/build` for pushes and pull requests targeting `develop`, 
 
 ## Commands
 
-- `./bin/console list` runs the Yii-native console.
+- `./bin/console list` runs the Yii-native console. See [account setup](docs/account-setup.md) for explicit
+  PostgreSQL migrations and managed policy preview and apply.
 - `./bin/phpunit` runs all configured PHPUnit suites in the running application container; pass `--testsuite Unit`
   for a focused run.
 - `./bin/build` is the complete noninteractive quality gate used locally and by GitHub Actions. It requires the

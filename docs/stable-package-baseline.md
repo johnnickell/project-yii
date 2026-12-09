@@ -1,7 +1,8 @@
 # Stable Fight package baseline
 
-TASK-00008 implementation snapshot, verified locally on 2026-10-24; independent acceptance is separate.
-Yii consumes published Composer archives, not neighboring checkouts or development aliases.
+Historical TASK-00008 implementation snapshot, verified locally on 2026-10-24. See [account setup](account-setup.md)
+for the newer TASK-00017 package pins and bounded PostgreSQL policy contract. Yii consumes published Composer
+archives, not neighboring checkouts or development aliases.
 
 ## Installed artifacts
 
