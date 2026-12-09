@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Adapter\Persistence;
+
+use App\Adapter\Console\DeliverInvitationsCommand;
+use App\Adapter\Persistence\Account\AccountMigrations;
+use App\Adapter\Persistence\Account\AccountSql;
+use App\Adapter\Persistence\Account\BootstrapInvitations;
+use App\Adapter\Persistence\Account\FirstAdministratorReservation;
+use App\Adapter\Persistence\Account\LocalInvitationCredentials;
+use App\Adapter\Persistence\Account\MailpitInvitationProvider;
+use App\Adapter\Persistence\Account\PendingAccountUsers;
+use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
+use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
+use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
+use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
+use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\DueCredentialDelivery;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\EncryptedCredentialMaterial;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
+use LogicException;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Email;
+
+/**
+ * Class InvitationDeliveryTest
+ */
+#[CoversClass(DeliverInvitationsCommand::class)]
+#[CoversClass(LocalInvitationCredentials::class)]
+#[CoversClass(MailpitInvitationProvider::class)]
+final class InvitationDeliveryTest extends AccountDatabaseTestCase
+{
+    /**
+     * A fresh cipher with the original key resumes work without exposing plaintext in storage
+     */
+    public function testCredentialSurvivesRestartWithSameKey(): void
+    {
+        $read = static fn (): string => str_repeat('a', 64)."\n";
+        $cipher = new LocalInvitationCredentials($read);
+        $credential = $cipher->generate()->toString();
+        $encrypted = $cipher->encrypt($credential);
+
+        self::assertNotSame($encrypted, $cipher->encrypt($credential));
+        self::assertSame($credential, new LocalInvitationCredentials($read)->decrypt(
+            EncryptedCredentialMaterial::fromString($encrypted)
+        ));
+    }
+
+    /**
+     * Refuses corrupted material or a missing/replaced key rather than returning a credential
+     */
+    #[DataProvider('badMaterials')]
+    public function testCipherRejectsUntrustedMaterial(string $case): void
+    {
+        $cipher = new LocalInvitationCredentials(static fn (): string => str_repeat('a', 64));
+        $this->expectException(LogicException::class);
+        if ($case === 'missing') {
+            new LocalInvitationCredentials(static fn (): false => false)->encrypt('synthetic');
+
+            return;
+        }
+
+        $value = match ($case) {
+            'malformed' => 'invalid',
+            'short' => 'abcd',
+            default => new LocalInvitationCredentials(static fn (): string => str_repeat('b', 64))->encrypt('synthetic')
+        };
+        $cipher->decrypt(EncryptedCredentialMaterial::fromString($value));
+    }
+
+    /**
+     * Returns invalid custody cases
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function badMaterials(): iterable
+    {
+        yield 'bad encoding' => ['malformed'];
+        yield 'too short' => ['short'];
+        yield 'missing key' => ['missing'];
+        yield 'different key' => ['different'];
+    }
+
+    /**
+     * Sends only the configured private-invitation origin with a generation-stable message ID
+     */
+    public function testLocalProviderDoesNotSendOtherOrigins(): void
+    {
+        $mailer = $this->createMock(MailerInterface::class);
+        $id = '<fixture-delivery@example.test>';
+        $matches = static fn (Email $mail): bool => $mail->getHeaders()->get('Message-ID')?->getBodyAsString() === $id
+            && $mail->getTo()[0]->getAddress() === 'admin@example.test';
+        $mailer->expects(self::once())->method('send')->with(self::callback($matches));
+        $provider = new MailpitInvitationProvider($mailer);
+        $email = EmailAddress::fromString('admin@example.test');
+
+        $registration = new CredentialDeliveryInvocation(
+            'activation',
+            'fixture-delivery',
+            $email,
+            'synthetic',
+            ActivationOrigin::REGISTRATION
+        );
+        $invitation = new CredentialDeliveryInvocation(
+            'activation',
+            'fixture-delivery',
+            $email,
+            'synthetic',
+            ActivationOrigin::PRIVATE_INVITATION
+        );
+        self::assertSame(CredentialDeliveryOutcome::PERMANENT_FAILURE, $provider->deliver($registration));
+        self::assertSame(CredentialDeliveryOutcome::DELIVERED, $provider->deliver($invitation));
+    }
+
+    /**
+     * Reports delivery only from the committed outcome and refuses a stale discovery before dispatch
+     */
+    #[DataProvider('scanOutcomes')]
+    public function testWorkerReportsDurableOutcome(string $phase, bool $delivered, int $exit): void
+    {
+        [$db, $command] = $this->database();
+        $sql = new AccountSql($db);
+        $command->method('queryScalar')->willReturnOnConsecutiveCalls(true, AccountMigrations::LATEST);
+        $time = self::time();
+        $expiry = $time->modify('+1 day');
+        $userId = UserId::generate();
+        $actorId = SystemId::generate();
+        $grant = ActivationGrant::issue(
+            ActivationOrigin::PRIVATE_INVITATION,
+            $userId,
+            ActivationCredential::fromString('synthetic'),
+            $time,
+            $expiry,
+            EmailAddress::fromString('admin@example.test'),
+            'synthetic ciphertext'
+        );
+        $id = $grant->getDelivery()->getId();
+        $command->method('queryAll')->willReturn([[
+            'phase'       => $phase,
+            'delivery_id' => $id->toString(),
+            'user_id'     => $userId->toString(),
+            'actor_id'    => $actorId->toString()
+        ]]);
+        $clock = $this->createStub(Clock::class);
+        $clock->method('now')->willReturn($time);
+        $grants = $this->createMock(ActivationGrantRepository::class);
+        $grants->expects(self::once())->method('findDue')->with($time, 25)->willReturn([
+            new DueCredentialDelivery('activation', $id, $userId, $time, 0, CredentialDeliveryStatus::PENDING)
+        ]);
+        $claim = CredentialDeliveryClaimToken::generate();
+        $result = $delivered ? $grant->claimDelivery($claim, $time, $expiry)->confirmDelivery($claim, $time) : $grant;
+        $complete = $phase === 'complete';
+        $grants->expects($complete ? self::once() : self::never())
+            ->method('getByDeliveryId')->with($id)->willReturn($result);
+        $bus = $this->createMock(SynchronousCommandBus::class);
+        $bus->expects($complete ? self::once() : self::never())
+            ->method('execute')->with(new DeliverUserInvitation($actorId, $userId, $id));
+        $reservation = new FirstAdministratorReservation(
+            $sql,
+            new PendingAccountUsers($sql),
+            new BootstrapInvitations($sql),
+            $this->createStub(AuditEvidenceRepository::class)
+        );
+        $worker = new CommandTester(new DeliverInvitationsCommand($sql, $clock, $grants, $reservation, $bus));
+
+        self::assertSame($exit, $worker->execute([]));
+    }
+
+    /**
+     * Returns delivery and disagreement scenarios
+     *
+     * @return iterable<string, array{string, bool, int}>
+     */
+    public static function scanOutcomes(): iterable
+    {
+        yield 'delivered' => ['complete', true, 0];
+        yield 'not yet delivered' => ['complete', false, 1];
+        yield 'bootstrap not complete' => ['invited', false, 1];
+    }
+}

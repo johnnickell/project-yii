@@ -6,8 +6,16 @@ namespace App\Adapter\Container;
 
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Console\DeliverInvitationsCommand;
+use App\Adapter\Console\FirstAdministratorCommand;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
+use App\Adapter\Persistence\Account\BootstrapInvitations;
+use App\Adapter\Persistence\Account\FirstAdministratorBootstrap;
+use App\Adapter\Persistence\Account\FirstAdministratorReservation;
+use App\Adapter\Persistence\Account\LocalInvitationCredentials;
+use App\Adapter\Persistence\Account\MailpitInvitationProvider;
+use App\Adapter\Persistence\Account\PendingAccountUsers;
 use App\Adapter\Persistence\Account\PermissionCatalog;
 use App\Adapter\Persistence\Account\PolicyAgentReferences;
 use App\Adapter\Persistence\Account\PolicyAuditRepository;
@@ -16,16 +24,22 @@ use App\Adapter\Persistence\Account\PolicyUserReferences;
 use App\Adapter\Persistence\Account\RoleCatalog;
 use App\Adapter\Persistence\Account\UtcClock;
 use Closure;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\Service\ManagedPolicyPlanner;
+use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
+use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\InMemoryCommandRouter;
 use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
 use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Adapter\Messaging\Query\Routing\InMemoryQueryRouter;
 use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
+use Symfony\Component\Mailer\Mailer;
+use Symfony\Component\Mailer\Transport;
 use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
 use Yiisoft\Db\Pgsql\Connection;
 use Yiisoft\Db\Pgsql\Driver;
@@ -34,7 +48,7 @@ use Yiisoft\Di\ServiceProviderInterface;
 /**
  * Class AccountConsoleProvider
  *
- * Registers only the account setup console commands, not User or Agent operations.
+ * Registers only local account policy, first-administrator and invitation delivery console commands.
  */
 final readonly class AccountConsoleProvider implements ServiceProviderInterface
 {
@@ -55,14 +69,17 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     public function getDefinitions(): array
     {
         return [
-            PdoConnectionInterface::class => $this->connect(...),
-            AccountSql::class             => static fn (PdoConnectionInterface $db): AccountSql => new AccountSql($db),
-            AccountMigrateCommand::class  => fn (PdoConnectionInterface $db): AccountMigrateCommand =>
+            PdoConnectionInterface::class    => $this->connect(...),
+            AccountSql::class                => static fn (PdoConnectionInterface $db): AccountSql =>
+                new AccountSql($db),
+            AccountMigrateCommand::class     => fn (PdoConnectionInterface $db): AccountMigrateCommand =>
                 new AccountMigrateCommand(new AccountMigrations(
                     $db,
                     fn (string $name): string|false => ($this->readFile)('config/account-migrations/'.$name)
                 )),
-            AccountPolicyCommand::class   => $this->policyCommand(...)
+            AccountPolicyCommand::class      => $this->policyCommand(...),
+            FirstAdministratorCommand::class => $this->bootstrapCommand(...),
+            DeliverInvitationsCommand::class => $this->deliveryCommand(...)
         ];
     }
 
@@ -106,12 +123,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
             new PolicyUserReferences($sql),
             new PolicyAgentReferences($sql)
         );
-        $queries = new InMemoryQueryRouter();
-        $queries->registerHandler(
-            PreviewManagedPolicyHandler::queryRegistration(),
-            new PreviewManagedPolicyHandler($planner)
-        );
-
+        $queries = $this->policyQueries($planner);
         $commands = new InMemoryCommandRouter();
         $commands->registerHandler(
             ReconcileManagedPolicyHandler::commandRegistration(),
@@ -129,8 +141,109 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
         return new AccountPolicyCommand(
             $sql,
             fn (): string|false => ($this->readFile)('config/account-policy.json'),
-            new RoutingQueryBus($queries),
+            $queries,
             new RoutingCommandBus($commands)
         );
+    }
+
+    /**
+     * Registers the exact package operations permitted by the reserved bootstrap
+     */
+    private function bootstrapCommand(PdoConnectionInterface $db, AccountSql $sql): FirstAdministratorCommand
+    {
+        $users = new PendingAccountUsers($sql);
+        $grants = new BootstrapInvitations($sql);
+        $audit = new FirstAdministratorReservation($sql, $users, $grants, new PolicyAuditRepository($sql));
+        $permissions = new PermissionCatalog($sql);
+        $roles = new RoleCatalog($sql, $permissions);
+        $planner = new ManagedPolicyPlanner($permissions, $roles, $users, new PolicyAgentReferences($sql));
+        $unit = new YiiTransactionalUnitOfWork($db);
+        $bootstrap = new FirstAdministratorBootstrap(
+            $sql,
+            new PolicyTransaction($unit, $sql),
+            $audit,
+            $this->policyQueries($planner),
+            fn (): string|false => ($this->readFile)('config/account-policy.json')
+        );
+        $transaction = new PolicyTransaction($unit, $sql, $bootstrap->admitWrite(...));
+        $credentials = $this->credentials();
+        $clock = new UtcClock();
+        $events = new SimpleEventDispatcher();
+        $router = new InMemoryCommandRouter();
+        $router->registerHandler(
+            InvitePendingUserHandler::commandRegistration(),
+            new InvitePendingUserHandler(
+                $users,
+                $grants,
+                $transaction,
+                $credentials,
+                $credentials,
+                $clock,
+                $events,
+                $audit
+            )
+        );
+        $router->registerHandler(
+            AssignRoleToUserHandler::commandRegistration(),
+            new AssignRoleToUserHandler($users, $roles, $clock, $transaction, $events, $audit)
+        );
+        $bus = new RoutingCommandBus($router);
+
+        return new FirstAdministratorCommand(static function (EmailAddress $email) use ($bootstrap, $bus): void {
+            $bootstrap->run($email, $bus);
+        });
+    }
+
+    /**
+     * Registers only the released invitation worker, with the paired private Mailpit service
+     */
+    private function deliveryCommand(PdoConnectionInterface $db, AccountSql $sql): DeliverInvitationsCommand
+    {
+        $grants = new BootstrapInvitations($sql);
+        $audit = new PolicyAuditRepository($sql);
+        $clock = new UtcClock();
+        $router = new InMemoryCommandRouter();
+        $router->registerHandler(
+            DeliverUserInvitationHandler::commandRegistration(),
+            new DeliverUserInvitationHandler(
+                $grants,
+                new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql),
+                $this->credentials(),
+                new MailpitInvitationProvider(new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false'))),
+                $clock,
+                new SimpleEventDispatcher(),
+                $audit
+            )
+        );
+
+        return new DeliverInvitationsCommand(
+            $sql,
+            $clock,
+            $grants,
+            new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), $grants, $audit),
+            new RoutingCommandBus($router)
+        );
+    }
+
+    /**
+     * Registers the same released preview for operator inspection and bootstrap admission
+     */
+    private function policyQueries(ManagedPolicyPlanner $planner): RoutingQueryBus
+    {
+        $queries = new InMemoryQueryRouter();
+        $queries->registerHandler(
+            PreviewManagedPolicyHandler::queryRegistration(),
+            new PreviewManagedPolicyHandler($planner)
+        );
+
+        return new RoutingQueryBus($queries);
+    }
+
+    /**
+     * Reads a separately prepared private delivery key only when needed
+     */
+    private function credentials(): LocalInvitationCredentials
+    {
+        return new LocalInvitationCredentials(fn (): string|false => ($this->readFile)('var/invitation.key'));
     }
 }

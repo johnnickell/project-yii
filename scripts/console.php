@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Console\DeliverInvitationsCommand;
+use App\Adapter\Console\FirstAdministratorCommand;
 use App\Adapter\Container\AccountConsoleProvider;
 use Symfony\Component\Console\Command\LazyCommand;
 use Yiisoft\Di\Container;
@@ -34,5 +36,19 @@ $application->addCommand(new LazyCommand(
     'Preview or apply the versioned managed account policy.',
     false,
     static fn (): AccountPolicyCommand => $container->get(AccountPolicyCommand::class)
+));
+$application->addCommand(new LazyCommand(
+    'account:first-admin',
+    [],
+    'Reserve and invite the first administrator; does not deliver mail.',
+    false,
+    static fn (): FirstAdministratorCommand => $container->get(FirstAdministratorCommand::class)
+));
+$application->addCommand(new LazyCommand(
+    'account:deliver-invitations',
+    [],
+    'Attempt one bounded batch of committed invitation deliveries to local Mailpit.',
+    false,
+    static fn (): DeliverInvitationsCommand => $container->get(DeliverInvitationsCommand::class)
 ));
 $application->run();

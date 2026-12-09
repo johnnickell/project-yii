@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Account;
 
+use Closure;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 
 /**
@@ -15,9 +16,14 @@ final readonly class PolicyTransaction implements TransactionalUnitOfWork
 {
     /**
      * Constructs PolicyTransaction
+     *
+     * @phpstan-param (Closure():void)|null $admit
      */
-    public function __construct(private TransactionalUnitOfWork $transaction, private AccountSql $sql)
-    {
+    public function __construct(
+        private TransactionalUnitOfWork $transaction,
+        private AccountSql $sql,
+        private ?Closure $admit = null
+    ) {
     }
 
     /** @inheritDoc */
@@ -25,6 +31,7 @@ final readonly class PolicyTransaction implements TransactionalUnitOfWork
     {
         return $this->transaction->commitTransactional(function () use ($operation): mixed {
             $this->sql->fence();
+            $this->admit?->__invoke();
 
             return $operation();
         });

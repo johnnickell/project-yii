@@ -16,7 +16,7 @@ use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
  */
 final readonly class AccountMigrations
 {
-    public const int LATEST = 2;
+    public const int LATEST = 3;
 
     /**
      * Constructs AccountMigrations
@@ -50,7 +50,12 @@ final readonly class AccountMigrations
                 throw new InvalidArgumentException('Account schema downgrades are not supported.');
             }
 
-            foreach ([1 => '001-catalog.sql', 2 => '002-references-and-audit.sql'] as $version => $migration) {
+            $migrations = [
+                1 => '001-catalog.sql',
+                2 => '002-references-and-audit.sql',
+                3 => '003-first-administrator.sql'
+            ];
+            foreach ($migrations as $version => $migration) {
                 if ($version <= $current || $version > $target) {
                     continue;
                 }

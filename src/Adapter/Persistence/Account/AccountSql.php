@@ -82,7 +82,7 @@ final readonly class AccountSql
     /**
      * Inserts one account record
      *
-     * @phpstan-param array<string, scalar> $values
+     * @phpstan-param array<string, scalar|null> $values
      */
     public function insert(string $table, array $values): void
     {
@@ -92,11 +92,30 @@ final readonly class AccountSql
     /**
      * Updates the selected account record
      *
-     * @phpstan-param array<string, scalar> $values
+     * @phpstan-param array<string, scalar|null> $values
      */
-    public function update(string $table, string $id, array $values): void
+    public function update(string $table, string $id, array $values, string $key = 'id'): void
     {
-        $this->db->createCommand()->update($table, $values, ['id' => $id])->execute();
+        $this->db->createCommand()->update($table, $values, [$key => $id])->execute();
+    }
+
+    /**
+     * Serializes bootstrap across the reservation and package-owned commits, without nested transactions
+     *
+     * @param callable():void $operation
+     */
+    public function firstAdministratorLock(callable $operation): void
+    {
+        $locked = $this->db->createCommand('SELECT pg_try_advisory_lock(1868472403, 18)')->queryScalar();
+        if ($locked !== true) {
+            throw new LogicException('Another administrator bootstrap is in progress.');
+        }
+
+        try {
+            $operation();
+        } finally {
+            $this->db->createCommand('SELECT pg_advisory_unlock(1868472403, 18)')->queryScalar();
+        }
     }
 
     /**

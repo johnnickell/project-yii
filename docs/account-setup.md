@@ -1,7 +1,8 @@
-# Prepare PostgreSQL and apply the managed account policy
+# Prepare PostgreSQL and invite the first administrator
 
-This local operator procedure prepares the account catalog and its audit history. It does not create users,
-issue invitations, expose account HTTP or Agent operations, or establish stable User authority.
+This local operator procedure prepares the account catalog, applies the managed policy, and invites the first
+administrator. It does not activate accounts, enable sign-in, expose account HTTP or Agent operations, or establish
+stable User authority.
 
 ## Prepare one checkout
 
@@ -51,9 +52,10 @@ never regenerate it to fix an existing database or import main data into a workt
 ./bin/console account:policy apply --confirm
 ```
 
-For a staged install, run `./bin/console account:migrate --to=1` for the catalog, then the default migration
-for reference tables, the membership constraint and audit. Version 1 alone is not ready for policy. Migrations
-are forward-only and a repeat at the current version makes no schema change.
+For a staged install, version 1 creates the catalog, version 2 adds references, the membership constraint and audit,
+and version 3 adds pending Users, recoverable invitation delivery and the first-administrator reservation.
+Run `./bin/console account:migrate` to reach the current schema before using these commands. Migrations are
+forward-only; running the current version again makes no schema change.
 
 Run the console only from a trusted operator shell with access to this checkout and its private database.
 `--confirm` is required for apply; it is not an identity or permission grant. The audit attributes the action to
@@ -86,6 +88,47 @@ must use these same authoritative relationships and acquire `AccountSql::fence()
 transaction **before** reading state it will rely on; it must not write a separate assignment store. The database
 lock also conflicts with SQL writes to those tables. Foreign keys reject references to removed records; the
 membership constraint rejects protected Permission assignments outside the reserved managed Super Admin Role.
+
+## Invite the first administrator
+
+Use only a trusted local checkout and its private database. Apply the versioned reserved policy above first.
+Create the private invitation encryption key once; keep it with the matching database, separate from the
+PostgreSQL password. Do not overwrite it to fix a failed attempt. The app image includes Sodium.
+
+```sh
+(umask 077; python3 -c 'import secrets; open("var/invitation.key", "x").write(secrets.token_hex(32) + "\n")')
+./bin/console account:first-admin admin@example.test --confirm-email=admin@example.test
+```
+
+Use a synthetic mailbox in local verification. The two inputs must match exactly; recovery compares the
+package's canonical mailbox. The operator is admitted by access to the trusted shell and the private checkout
+and database, not by an actor ID or by the confirmation argument alone. The command commits a single reservation
+before calling the released invitation and Role assignment handlers. Each handler commits its write and required
+audit together. Only after reading those durable results back does bootstrap report success. It never prints
+an activation credential or sends mail.
+
+If interrupted, rerun the command with the same confirmed mailbox. A different mailbox or competing bootstrap
+cannot open a second reservation. If the original User, invitation, Role reference or audit cannot be verified,
+stop and investigate; do not clear the reservation, backfill evidence, reissue, or infer rollback from an error.
+Once authorized setup resumes, the same command verifies the original result without duplicating it.
+
+## Deliver committed invitation work to local Mailpit
+
+```sh
+./bin/runtime docker compose up --detach --wait mailpit
+./bin/console account:deliver-invitations
+```
+
+Mailpit is a private service in this checkout's Compose project, with no published SMTP or inbox ports. This
+command uses only its local SMTP endpoint; production delivery is out of scope. The worker attempts one bounded
+page of eligible, committed work from a completed bootstrap. AccessControl owns claiming, retries and recording
+the outcome. Provider calls run outside account transactions. After a provider or database fault, check service
+readiness and the recorded outcome before another scan; the worker does not create a replacement invitation.
+A lost acknowledgement may lead to another attempt at the same delivery ID; do not rely on exactly-once mail.
+
+Verify capture separately from the CLI. From `app`, the private Mailpit API is at
+`http://mailpit:8025/api/v1/messages`; check message count and the expected synthetic recipient and subject.
+Do not print the message body, credentials or restricted audit evidence in terminal logs or reports.
 
 ## Restart or stop
 
