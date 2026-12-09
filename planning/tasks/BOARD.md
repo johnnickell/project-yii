@@ -84,11 +84,21 @@ maintainer confirmed and closed [WF-002 — Local Development Runtime Contract](
 [WF-001 — Released Package Contract Audit](../wayfinder/tickets/WF-001-released-package-contract-audit.md) is now
 Closed with the [complete source/workflow audit](../wayfinder/research/wf-001-released-package-contract-audit.md):
 1,124 unique declarations, 4,817 direct public members and 125 schema components have explicit dispositions.
-This is research, not implementation or consumer qualification. No Wayfinder decision is currently evidenced as
-available. [WF-003 — Yii ADR and Shared OpenAPI Contract](../wayfinder/tickets/WF-003-yii-adr-and-shared-openapi-contract.md)
-is next in map order but needs the Symfony wire-contract owner's immutable accepted artifact (repository, full
-revision, artifact path and acceptance reference), then Yii map-owner gate verification. Do not begin its prototype
-or decompose the broader application yet; the bounded adoption TASKs do not authorize that implementation.
+This is research, not implementation or consumer qualification.
+The map owner accepted and closed [WF-003 — Yii ADR and Shared OpenAPI Contract](../wayfinder/tickets/WF-003-yii-adr-and-shared-openapi-contract.md).
+The map owner accepted and closed [WF-004 — Yii DB Persistence and Administrator Bootstrap](../wayfinder/tickets/WF-004-yii-db-persistence-and-administrator-bootstrap.md).
+The map owner accepted and closed [WF-005 — Authentication and Account Security](../wayfinder/tickets/WF-005-authentication-and-account-security.md).
+The map owner closed [WF-006 — Principal and Authorization Mapping](../wayfinder/tickets/WF-006-principal-and-authorization-mapping.md)
+for planning; stable dependency adoption still waits for published and verified AccessControl v1.0.0.
+The map owner closed [WF-007 — Messenger, Scheduling, and Mercure Contract](../wayfinder/tickets/WF-007-messenger-scheduling-and-mercure-contract.md).
+General Messenger settings and Yii runtime verification carry forward to implementation.
+The map owner closed [WF-008 — Complete HTTP Operation Matrix](../wayfinder/tickets/WF-008-complete-http-operation-matrix.md),
+accepting the first slice's 36 HTTP operations and non-HTTP scope.
+The map owner closed [WF-009 — Published React Foundation Adoption and Full API Console](../wayfinder/tickets/WF-009-symfony-client-adoption-and-full-api-console.md),
+accepting the Yii host, screen coverage and build-only assets.
+The map owner closed [WF-010 — Implementation Handoff Acceptance Contract](../wayfinder/tickets/WF-010-implementation-handoff-acceptance-contract.md)
+and approved [EPIC-00004 — Production-Ready Yii AccessControl Starter — Human Accounts and Administration](../epics/00004-EPIC.md).
+The EPIC is written; TICKET decomposition is next. No implementation is approved.
 
 ## Active Work
 

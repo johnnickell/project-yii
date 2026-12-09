@@ -8,6 +8,7 @@
 | 1 | [EPIC-00003](epics/00003-EPIC.md) | Adopt Shared Standards and Current Stable Fight Packages | — | done | — | — |
 | — | [EPIC-00001](epics/00001-EPIC.md) | Governed Yii Starter Foundation | — | done | — | — |
 | — | [EPIC-00002](epics/00002-EPIC.md) | Maintained Yii Package Composition and Quality | — | needs-info | — | — |
+| — | [EPIC-00004](epics/00004-EPIC.md) | Production-Ready Yii AccessControl Starter — Human Accounts and Administration | — | ready-for-agent | — | — |
 <!-- /planning:epics -->
 
 ## Current Execution
@@ -29,7 +30,7 @@ remain evidence, not current merge instructions.
 ## Planning Frontier
 
 <!-- planning:frontier -->
-None.
+- [EPIC-00004 — Production-Ready Yii AccessControl Starter — Human Accounts and Administration](epics/00004-EPIC.md): Needs decomposition.
 <!-- /planning:frontier -->
 
 ## Route to comprehensive adoption
@@ -84,13 +85,10 @@ implementation behavior. Hosted CI remains optional and unobserved. With all thr
 EPIC-00003 completes automatically. [Current integration](tasks/00009-TASK.md#current-integration--pr-16) verifies
 PR #16 merged into `develop` on 2026-10-25 at `26f8ebb06fd07e9aebeb7fb51a33e32ca32509c8` and is locally
 integrated; no human merge handoff remains. No new decomposition or second gate TASK is needed.
-The broader application map remains in its decision phase. [WF-001](wayfinder/tickets/WF-001-released-package-contract-audit.md)
-now closes its separate [released-contract research](wayfinder/research/wf-001-released-package-contract-audit.md),
-with complete declaration/workflow dispositions and explicit consumer-proof limits; bounded adoption alone did not
-complete it. [WF-003](wayfinder/tickets/WF-003-yii-adr-and-shared-openapi-contract.md) is next after closed WF-001/WF-002,
-but no available decision frontier is evidenced until the Symfony wire-contract owner supplies the immutable accepted
-artifact (repository, full revision, path and acceptance reference) and the Yii map owner verifies that gate.
-No broader-application EPIC/TICKET/TASK decomposition or product implementation is authorized by this research.
+The [broader starter map](wayfinder/yii-access-control-application-map.md) has closed all ten decisions. The owner
+approved and linked [EPIC-00004](epics/00004-EPIC.md) for the Yii human-account and administration slice.
+TICKET decomposition is next; there are no TICKETs or TASKs for this EPIC yet. This is planning approval, not
+implementation authority.
 
 ## Completed / Released
 
