@@ -70,7 +70,7 @@ def compose(root, selector=None, main=False):
                 source = Path(mount['source']).resolve()
                 require(source == checkout or checkout in source.parents,
                         'Source configuration references storage outside this checkout')
-        if value.get('build') and configuration(root).get('mount_git', True) and (checkout / '.git').is_file():
+        if name == 'app' and configuration(root).get('mount_git', True) and (checkout / '.git').is_file():
             mounts.append({'type': 'bind', 'source': str(common), 'target': str(common), 'read_only': True})
         if mounts:
             settings['volumes'] = mounts

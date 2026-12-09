@@ -5,9 +5,24 @@ issue invitations, expose account HTTP or Agent operations, or establish stable 
 
 ## Prepare one checkout
 
-Start the app with the normal `./bin/up` for main, or `./bin/up --worktree "$PWD"` from the registered worktree.
-Install the lockfile explicitly with `./bin/composer install --no-interaction --prefer-dist --no-progress`.
-Container startup does not install packages, migrate, create policy or generate identities or credentials.
+Run these commands from the checkout you intend to prepare. For account CLI work, start only the app service
+and check that its PostgreSQL driver is available:
+
+```sh
+./bin/runtime docker compose up --detach --wait app
+./bin/runtime docker compose ps app
+./bin/exec php --ri pdo_pgsql
+```
+
+If the app image needs to be rebuilt, add `--build` to that `up` command. Install the lockfile explicitly with
+`./bin/composer install --no-interaction --prefer-dist --no-progress` if dependencies are not already prepared.
+Startup does not install packages, migrate, apply policy, or generate identities or credentials.
+
+For normal web startup, `./bin/up` selects main; `./bin/up --worktree "$PWD"` selects the registered worktree.
+If that command reports an HTTPS preview refusal, it does not tell you whether the account CLI is ready.
+Use the app commands above and the PostgreSQL checks below to continue CLI setup without changing ingress.
+Stop if the app or database is not ready, the driver or dependencies are missing, or migration or policy preview
+fails. A healthy app and database do not establish browser readiness.
 
 From that checkout, create the local database password once. The following command refuses to overwrite
 an existing file. Keep that file private and keep the password with the matching database volume.
@@ -20,8 +35,9 @@ mkdir -p var
 ```
 
 The optional `postgres` service uses PostgreSQL `17.12-bookworm`, the checkout's own private network and
-`account_data` volume, and no published host port. `var/postgresql.password` is ignored and must contain
-64 lowercase hex characters. Yii console connects to `postgres:5432`, database and local DB role
+`account_data` volume, and no published host port. Only the app checkout and PostgreSQL's scoped secret mount
+receive the password file; Nginx mounts only `public/` read-only. `var/postgresql.password` is ignored and
+must contain 64 lowercase hex characters. Yii console connects to `postgres:5432`, database and local DB role
 `yii_account`. This is a local administrative connection, not a production credential or least-privilege
 production database topology. Compose health checks server readiness; Yii still needs authenticated access
 and the current schema. If setup fails, inspect the service and verify the password file matches this volume;
@@ -48,15 +64,21 @@ generate IDs at start, edit it for one-off grants, or treat preview as a reserva
 ```text
 Yii Console -> configured Fight command/query buses -> released AccessControl handlers
                                                        |
-                         one PostgreSQL connection <---+-- catalog, references and restricted audit
-                                                       +-- Common Yii transaction (apply only)
+                         one PostgreSQL connection <---+-- Common Yii transaction (apply only)
+                                                           1. Lock catalog and reference tables
+                                                           2. Replan and check current references
+                                                           3. Commit catalog changes and restricted audit together
 ```
 
 Apply replans after acquiring the transaction-duration catalog/reference lock, checks expected state and live
 references, and commits changed records and audit together. Custom records are never purged. When nothing
-changed, no mutation audit is written. A refused or failed operation does not authorize new work. If the outcome
-is uncertain, restore connectivity, preview current state and inspect restricted evidence through an authorized
-database session before deciding whether to apply again. Do not blindly retry an unacknowledged commit.
+changed, no mutation audit is written. A refused or failed operation does not authorize new work. If the client
+did not receive a successful result, do not assume rollback. Restore connectivity and run read-only preview to
+compare the current policy with the versioned definition. In an authorized database session, compare the expected
+changes with the corresponding restricted audit records in `account_audit`. Do not print those records in shared
+logs. A no-change preview alone does not prove what the previous attempt did. If the records are missing,
+contradictory, or cannot be tied to the expected changes, stop for operator investigation. Do not retry or backfill
+an unacknowledged commit based on the error alone.
 
 User Role, Agent Permission and Feature Permission reference reads use dedicated tables with foreign keys. The
 Agent binding is private to the planner and cannot issue, retrieve, rename or manage Agents. A future writer
