@@ -97,4 +97,6 @@ decisions, requirement strength, domain names, code and quoted evidence. Make fa
 Check clarity before sending; no separate rewriting pipeline or rigid word limit is required. Agent-facing
 instructions still need precise conditions and boundaries.
 
-Follow the local [testing guidance](planning/agents/shared-workflows.md#test-quality-and-suite-balance) for coverage, useful tests and suite balance.
+For PHP changes and reviews, follow the [PHP standards checks](docs/engineering/PHP_CHECKS.md) for repeatable
+formatting, dependencies and coverage checks, and for the source review those tools cannot replace. Follow the
+local [testing guidance](planning/agents/shared-workflows.md#test-quality-and-suite-balance) for useful tests and suite balance.
