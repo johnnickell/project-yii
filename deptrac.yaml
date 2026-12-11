@@ -31,9 +31,16 @@ deptrac:
           collectors:
               # Deptrac does not parse vendor declarations here. Match the naming in the installed PSR packages.
               - &psr_contracts { type: classLike, value: '^Psr\\(?:.+Interface|(?:Cache|SimpleCache)\\(?:CacheException|InvalidArgumentException))$' }
+        - name: NativePhpValues
+          collectors:
+              - &native_php_values { type: php_internal, value: '^(?:DateInterval|DateTimeImmutable|DateTimeInterface|DateTimeZone)$' }
         - name: NativePhp
           collectors:
-              - &native_php { type: php_internal, value: '.*' }
+              - type: bool
+                must:
+                    - &native_php { type: php_internal, value: '.*' }
+                must_not:
+                    - *native_php_values
         - name: ThirdParty
           collectors:
               - type: bool
@@ -45,12 +52,12 @@ deptrac:
                     - *native_php
     ruleset:
         Domain:
-            - NativePhp
+            - NativePhpValues
             - FightCommon
             - AccessControlDomain
         Application:
             - Domain
-            - NativePhp
+            - NativePhpValues
             - FightCommon
             - AccessControlDomain
             - AccessControlApplication
@@ -58,6 +65,7 @@ deptrac:
         Adapter:
             - Application
             - Domain
+            - NativePhpValues
             - NativePhp
             - FightCommon
             - AccessControlDomain

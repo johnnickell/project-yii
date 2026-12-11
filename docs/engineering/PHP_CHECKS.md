@@ -10,7 +10,11 @@ For PHP changes, run the existing formatter, dependency and Unit coverage checks
 | Inward dependencies | `./bin/exec php vendor/bin/deptrac analyse --no-progress --fail-on-uncovered` reads [deptrac.yaml](../../deptrac.yaml) and analyzes static class-like references from `src/`. Pass means no disallowed or uncovered dependencies. No baseline is used. Tests, config/entry scripts and vendor source are not analyzed as dependers. Inspect dynamic wiring, namespaced helper calls and declarations outside the three App namespaces separately. |
 | Unit-only coverage | `./bin/build` runs PHPUnit once, with PCOV limited to `/app/src` and no exclusions within `src/`. Vendor, tests, and entry/tooling files outside `src/` are not in the coverage denominator. [phpunit.xml](../../phpunit.xml) includes unexecuted `src/` files and disables ignore metadata. Unit uses `CoversClass`; Integration and Functional use `CoversNothing`. The build rejects production ignore directives and applies the installed exact 100% threshold to `var/coverage/unit-clover.xml` (including method and element metrics). A failing gate, unmatched source file or class below 100% is not a pass. |
 
-Domain can use itself, Fight Common and AccessControl Domain. Application can additionally use its own Domain, AccessControl Application and PSR interfaces; it cannot use Adapter. Adapter can use those layers, AccessControl Adapter and needed third-party libraries. PHP built-in symbols are not a Composer dependency; reviewers still check for infrastructure leaking inward through PHP extensions. Deptrac matches namespaces rather than proving a symbol is a public package contract. For PSR it recognizes the installed packages' `*Interface` naming and the named Cache/SimpleCache exception interfaces; it does not treat helpers such as `Psr\Log\NullLogger` as inward contracts. Check the naming against installed PSR declarations when changing dependencies.
+Domain can use itself, Fight Common and AccessControl Domain. Application can additionally use its own Domain, AccessControl Application and PSR interfaces; it cannot use Adapter. Adapter can use those layers, AccessControl Adapter and needed third-party libraries.
+
+For the native PHP references it analyzes, Deptrac allows only `DateInterval`, `DateTimeImmutable`, `DateTimeInterface` and `DateTimeZone` in Domain and Application. Adapter can also use other built-ins, including `PDO`. Extend the inward list only for a needed pure PHP facility, not for filesystem, network or persistence access. The list restricts the referenced types, not what code does at runtime; review built-in function calls and dynamic access separately.
+
+Deptrac matches namespaces rather than proving a symbol is a public package contract. For PSR it recognizes the installed packages' `*Interface` naming and the named Cache/SimpleCache exception interfaces; it does not treat helpers such as `Psr\Log\NullLogger` as inward contracts. Check the naming against installed PSR declarations when changing dependencies.
 
 ### Probe the dependency boundary
 
@@ -37,10 +41,27 @@ p = Path(sys.argv[1])
   result=0
   check || result=$?
   test "$result" -eq 1
+
+  cat > "$probe/probe.php" <<'PHP'
+<?php
+namespace App\Domain;
+final class PdoProbe { public function __construct(private \PDO $dependency) {} }
+final class DateProbe { public function __construct(private \DateTimeImmutable $dependency) {} }
+
+namespace App\Application;
+final class PdoProbe { public function __construct(private \PDO $dependency) {} }
+final class DateProbe { public function __construct(private \DateTimeImmutable $dependency) {} }
+
+namespace App\Adapter;
+final class PdoProbe { public function __construct(private \PDO $dependency) {} }
+PHP
+  result=0
+  check || result=$?
+  test "$result" -eq 1
 )
 ```
 
-The first run must report an allowed dependency, exit 0 and no violations. The second must report one `DependsOnDisallowedLayer` violation from `App\Application\DependencyProbe` to `Yiisoft\Di\Container`, exit 1 and no tool errors. An installation error, missing fixture or generic nonzero exit is not evidence of rejection.
+The first run must allow the PSR interface (exit 0, one allowed dependency). The second must report one `DependsOnDisallowedLayer` violation from `App\Application\DependencyProbe` to `Yiisoft\Di\Container` (exit 1). The third must report exactly two violations, `App\Domain\PdoProbe` and `App\Application\PdoProbe` depending on `PDO` (exit 1). Its three allowed dependencies are both inward `DateTimeImmutable` references and Adapter's `PDO` reference. All runs should have zero uncovered dependencies, warnings and tool errors. An installation error, missing fixture or generic nonzero exit is not evidence of rejection.
 
 ### Read line coverage without rerunning suites
 
