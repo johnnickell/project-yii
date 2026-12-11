@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fight Yii Console</title>
+    {% for style in styles %}<link rel="stylesheet" href="{{ style }}">{% endfor %}
+    {% if entry %}<script type="module" src="{{ entry }}"></script>{% endif %}
+</head>
+<body>
+    <div id="account-app">
+        {% if entry %}
+            <noscript>Enable JavaScript to use the account console.</noscript>
+        {% else %}
+            <main><h1>Account console unavailable</h1><p>The application operator must prepare the console assets.</p></main>
+        {% endif %}
+    </div>
+</body>
+</html>

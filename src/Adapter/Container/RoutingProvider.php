@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Container;
 
+use App\Adapter\Http\Account\AccountShell;
 use App\Adapter\Http\Account\PublicAccountAction;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
 use Yiisoft\Di\ServiceProviderInterface;
@@ -47,6 +48,13 @@ final readonly class RoutingProvider implements ServiceProviderInterface
             ->action([PublicAccountAction::class, 'csrf']));
         $collector->addRoute(Route::get('/api/v1/validations/{formName}')->name('account_form_schema')
             ->action([PublicAccountAction::class, 'form']));
+        foreach (['login', 'activate', 'account'] as $page) {
+            $path = '/'.$page;
+            if ($path !== $this->context->parameters['app.route_path']) {
+                $collector->addRoute(Route::methods(['GET', 'HEAD'], $path)->name('console_'.$page)
+                    ->action([AccountShell::class, 'handle']));
+            }
+        }
         $routes = new RouteCollection($collector);
 
         return [

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Container;
 
 use App\Adapter\Http\Account\AccountApiBoundary;
+use App\Adapter\Http\Account\AccountShell;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\PublicAccountAction;
 use App\Adapter\Http\HomeHandler;
@@ -66,6 +67,20 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
             JSendResponseFactory::class     => JSendResponseFactory::class,
             JsonRequestMiddleware::class    => JsonRequestMiddleware::class,
             JSendErrorMiddleware::class     => JSendErrorMiddleware::class,
+            AccountShell::class             => fn (
+                WebView $view,
+                ResponseFactoryInterface $responses,
+                StreamFactoryInterface $streams
+            ): AccountShell => new AccountShell(
+                $view,
+                $responses,
+                $streams,
+                function (): string|false {
+                    $path = $this->context->root.'/public/dist/.vite/manifest.json';
+
+                    return is_file($path) ? file_get_contents($path) : false;
+                }
+            ),
             AccountTransport::class         => fn (): AccountTransport => new AccountTransport(
                 $this->context->parameters['app.account_origin'],
                 $this->context->parameters['app.account_csrf_key']

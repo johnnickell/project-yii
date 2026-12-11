@@ -10,13 +10,18 @@ selected local asynchronous fallback; stable Yii Queue integration is explicitly
 The [account setup console](docs/account-setup.md) migrates PostgreSQL and runs the released managed-policy,
 pending invitation and Role assignment operations with restricted atomic audit. A single durable reservation
 binds first-administrator recovery to the confirmed identity. A separate bounded console worker claims committed
-invitation work and sends only to local Mailpit, outside the account transaction. Activation, login, Agent
-operations, the account console and realtime are not established yet.
+invitation work and sends only to local Mailpit, outside the account transaction. Activation and session
+API operations, Agent operations and realtime are not established yet.
 
 Account API requests pass the redacted JSON and exact HTTPS origin boundary before Yii routing. Matched public
 reads then check browser request metadata: CSRF bootstrap issues a nonce-bound proof, and form metadata exposes
 only the supported fields. Neither operation loads account state. Missing routes stay `404`, and wrong methods
 keep Yii's `405` and `Allow` response. API requests do not use the legacy eager JSON parser.
+
+The Yii account shell reserves only `GET` and `HEAD` HTML documents at `/login`, `/activate` and `/account`.
+Twig reads the local asset manifest. The client host owns same-document navigation above the screens and keeps
+one React Foundation session owner for the workspace. This host needs the remaining account API and a verified
+HTTPS origin before it can support a full journey. See [client preparation](docs/account-setup.md#prepare-the-console-assets).
 
 The web entrypoint and behavioral tests share `ConfiguredApplicationFactory`. Project-owned bounded providers supply
 policy and collaborators; Fight Common's Yii providers remain directly registered from the Composer dependency.

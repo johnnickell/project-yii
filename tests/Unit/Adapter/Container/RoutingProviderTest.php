@@ -30,5 +30,6 @@ final class RoutingProviderTest extends TestCase
         $container = new ConfiguredApplicationFactory($root)
             ->createContainer(providerNames: ['routing-policy', 'fight-common-routing']);
         self::assertSame('/', $container->get(UrlGenerator::class)->generate('home'));
+        self::assertSame('/activate', $container->get(UrlGenerator::class)->generate('console_activate'));
     }
 }

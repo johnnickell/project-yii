@@ -174,6 +174,22 @@ Yii account:deliver-invitations (only committed, completed bootstrap)
 The view omits setup, retry timing and failure events. On contradictory recovery evidence, bootstrap stops
 before the next command. It does not depict activation, sign-in, scheduling or production mail.
 
+## Prepare the console assets
+
+From the selected checkout, install the locked client dependencies once using Node.js 22.12+ and npm,
+then explicitly build the client:
+
+```sh
+npm --prefix client ci
+./bin/client build
+```
+
+Twig reads `public/dist/.vite/manifest.json`. Deploy the whole generated `public/dist/` directory together;
+it is not checked into Git. The PHP build, tests and startup do not generate frontend assets. The starter
+reserves only `/login`, `/account` and `/activate` for HTML document requests. Do not use a Node development
+server or an alternate origin for account verification. The shell does not complete activation or sign-in
+until the corresponding Yii API and the verified HTTPS path are available.
+
 ## Restart or stop
 
 Restart only the optional database with `./bin/runtime docker compose up --detach --wait postgres`.
