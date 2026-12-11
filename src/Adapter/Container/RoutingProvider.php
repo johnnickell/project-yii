@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Container;
 
 use App\Adapter\Http\Account\AccountIdentityAction;
+use App\Adapter\Http\Account\AccountMutationAction;
 use App\Adapter\Http\Account\AccountShell;
 use App\Adapter\Http\Account\PublicAccountAction;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
@@ -51,6 +52,10 @@ final readonly class RoutingProvider implements ServiceProviderInterface
             ->action([PublicAccountAction::class, 'form']));
         $collector->addRoute(Route::get('/api/v1/me')->name('account_me')
             ->action([AccountIdentityAction::class, 'handle']));
+        foreach (['activate', 'login', 'refresh', 'logout'] as $operation) {
+            $collector->addRoute(Route::post('/api/v1/auth/'.$operation)->name('account_'.$operation)
+                ->action([AccountMutationAction::class, $operation]));
+        }
         foreach (['login', 'activate', 'account'] as $page) {
             $path = '/'.$page;
             if ($path !== $this->context->parameters['app.route_path']) {

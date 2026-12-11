@@ -1,8 +1,9 @@
 # Prepare PostgreSQL and invite the first administrator
 
 This local operator procedure prepares the account catalog, applies the managed policy, and invites the first
-administrator. It does not activate accounts, enable sign-in, expose Agent operations, or establish stable User
-authority. The account API currently provides CSRF bootstrap, public form metadata and bearer-only `/api/v1/me`.
+administrator. The invitation is consumed through the browser, not by an operator command. The account API provides
+CSRF bootstrap, public form metadata, activation, sign-in, bearer-only `/api/v1/me`, refresh and logout. It does not
+expose Agent operations or establish stable User authority.
 
 The account API stays closed unless `YII_ACCOUNT_ORIGIN` names the exact verified HTTPS origin seen by Yii.
 CSRF bootstrap separately requires `YII_ACCOUNT_CSRF_KEY`, a private 32-byte key encoded as 64 lowercase hex
@@ -13,7 +14,12 @@ for account verification. See [TASK-00016](../planning/tasks/00016-TASK.md).
 The bearer endpoint uses a separate `YII_ACCOUNT_JWT_KEY` for this installation (also 64 lowercase hex
 characters). Do not reuse another key. Replacing this signing key immediately refuses access tokens signed by
 the old key; it does not revoke persisted sessions. The endpoint reads current User and session authority, not
-Role or Permission claims from a token. The account API does not yet issue access tokens or refresh sessions.
+Role or Permission claims from a token. Access tokens expire after 15 minutes and stay in browser memory.
+Ordinary sessions allow 1 day idle and 2 days total. Remembered sessions allow 30 days idle and 1 calendar year
+from creation. The secure auth cookies are host-only and scoped to `/api/v1/auth`; only the remembered refresh
+cookie persists across browser restarts. Login and activation rotate both cookies. Refresh updates only the
+refresh cookie; a bounded conflict returns `409` with no token or cookie change. Do not replay the old request.
+A refresh `500` clears both cookies without proving that PostgreSQL revoked the session.
 
 ## Prepare one checkout
 
@@ -65,8 +71,9 @@ never regenerate it to fix an existing database or import main data into a workt
 
 For a staged install, version 1 creates the catalog. Version 2 adds references, the membership constraint and audit.
 Version 3 adds pending Users, recoverable invitation delivery and the first-administrator reservation. Version 4
-adds activation consumption, User authentication state and refresh session digest history. The HTTP session actions
-are not yet wired.
+adds activation consumption, User authentication state and refresh session digest history. Version 5 adds the
+rolling endpoint, peer and login email attempt limits. The budget stores keyed bucket identifiers, not raw emails
+or peer addresses.
 Run `./bin/console account:migrate` to reach the current schema before using these commands. Migrations are
 forward-only; running the current version again makes no schema change.
 
@@ -127,7 +134,9 @@ stop and investigate; do not clear the reservation, backfill evidence, reissue, 
 An interruption can leave a committed invitation before Yii acknowledges it, but a Role assignment cannot commit
 until that acknowledgement. Bootstrap stops if it finds assignment evidence before the invitation acknowledgement.
 Delivery state must still be unchanged from issuance before completion. After completion, normal delivery or
-expiry does not prevent the same operator command from verifying the original invitation and assignment.
+expiry does not prevent the same operator command from verifying the original invitation and assignment. Once the
+administrator activates, the invitation is consumed and the bootstrap command stops rather than issuing another.
+Use the account sign-in screen for an activated administrator.
 
 ## Deliver committed invitation work to local Mailpit
 
@@ -200,8 +209,11 @@ npm --prefix client ci
 Twig reads `public/dist/.vite/manifest.json`. Deploy the whole generated `public/dist/` directory together;
 it is not checked into Git. The PHP build, tests and startup do not generate frontend assets. The starter
 reserves only `/login`, `/account` and `/activate` for HTML document requests. Do not use a Node development
-server or an alternate origin for account verification. The shell does not complete activation or sign-in
-until the corresponding Yii API and the verified HTTPS path are available.
+server or an alternate origin for account verification. After preparing assets, verifying HTTPS and issuing the
+first invitation, open the captured link at that exact origin. Opening the link alone does not activate the account.
+Submit a confirmed replacement password, verify the account page, then sign out and sign in again. Do not copy
+invitation fragments, cookies, passwords or access tokens into logs or evidence. This browser journey still needs
+verification on the enrolled HTTPS path.
 
 ## Restart or stop
 

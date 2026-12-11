@@ -4,23 +4,37 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Adapter\Container;
 
+use App\Adapter\Account\RandomRefreshCredentials;
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Container\ProviderContext;
 use App\Adapter\Http\Account\AccountApiBoundary;
 use App\Adapter\Http\Account\AccountIdentityAction;
+use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Account\AccountShell;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BearerAccountContext;
+use App\Adapter\Persistence\Account\AccountSql;
 use DateTimeImmutable;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
+use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Application\AccessControl\User\Security\AuthenticationTokenPolicy;
 use Fight\Common\Adapter\Auth\Security\JwtEncoder;
+use Fight\Common\Adapter\Auth\Security\PhpPasswordHasher;
+use Fight\Common\Adapter\Auth\Security\PhpPasswordValidator;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Application\Auth\Security\PasswordHasher;
+use Fight\Common\Application\Auth\Security\PasswordValidator;
 use LogicException;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Yiisoft\Db\Pgsql\Connection;
+use Yiisoft\Di\Container;
+use Yiisoft\Di\ContainerConfig;
 use Yiisoft\Yii\Http\Application;
 
 /**
@@ -31,6 +45,7 @@ use Yiisoft\Yii\Http\Application;
 #[CoversClass(AccountIdentityAction::class)]
 #[CoversClass(BearerAccountContext::class)]
 #[CoversClass(AccountShell::class)]
+#[CoversClass(RandomRefreshCredentials::class)]
 final class HttpApplicationProviderTest extends TestCase
 {
     /**
@@ -87,6 +102,42 @@ final class HttpApplicationProviderTest extends TestCase
         yield 'no signing key' => [false, 'own private signing key'];
         yield 'reused CSRF key' => [str_repeat('ab', 32), 'own private signing key'];
         yield 'missing database setup' => [str_repeat('66', 32), 'Prepare var/postgresql.password'];
+    }
+
+    /**
+     * Resolves the released lifecycle services and explicit Yii lifetime policy without opening the database
+     */
+    public function testInstallsTheOwnedAccountMutationBindings(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $provider = new HttpApplicationProvider(new ProviderContext($root, [
+            ...require $root.'/config/project-runtime.php',
+            'app.account_jwt_key'  => str_repeat('66', 32),
+            'app.account_csrf_key' => str_repeat('ab', 32)
+        ]));
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(),
+            Connection::class        => AccountSql::connect(str_repeat('43', 32)),
+            PasswordHasher::class    => new PhpPasswordHasher(PASSWORD_ARGON2ID),
+            PasswordValidator::class => new PhpPasswordValidator(PASSWORD_ARGON2ID)
+        ]));
+        self::assertInstanceOf(UserAuthentication::class, $container->get(UserAuthentication::class));
+        self::assertInstanceOf(SessionLifecycle::class, $container->get(SessionLifecycle::class));
+        self::assertInstanceOf(AccountPasswordPolicy::class, $container->get(AccountPasswordPolicy::class));
+
+        $policy = $container->get(AuthenticationTokenPolicy::class);
+        $now = new DateTimeImmutable('2026-01-31T10:01:00+00:00');
+        self::assertEquals($now->modify('+15 minutes'), $policy->accessExpiresAt($now));
+        self::assertEquals($now->modify('+1 day'), $policy->refreshIdleExpiresAt($now, false));
+        self::assertEquals($now->modify('+2 days'), $policy->refreshAbsoluteExpiresAt($now, false));
+        self::assertEquals($now->modify('+30 days'), $policy->refreshIdleExpiresAt($now, true));
+        self::assertEquals($now->modify('+1 year'), $policy->refreshAbsoluteExpiresAt($now, true));
+        self::assertSame(5, $policy->refreshConflictWindow()->s);
+
+        $generator = $container->get(RefreshCredentialGenerator::class);
+        $credential = $generator->generate();
+        self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $credential->toString());
+        self::assertNotSame($credential->toString(), $generator->generate()->toString());
     }
 
     /**

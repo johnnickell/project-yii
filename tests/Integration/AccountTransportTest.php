@@ -77,11 +77,37 @@ final class AccountTransportTest extends TestCase
     }
 
     /**
+     * Proves that each configured mutation checks CSRF before parsing and keeps native method errors
+     */
+    public function testMutationRoutesAdmitBeforeParsing(): void
+    {
+        $csrf = $this->request('GET', '/api/v1/auth/csrf');
+        $headers = [
+            'Origin'       => self::ORIGIN,
+            'Content-Type' => 'application/json',
+            'Cookie'       => explode(';', $csrf->getHeaderLine('Set-Cookie'))[0]
+        ];
+        $data = json_decode((string) $csrf->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        foreach (['activate', 'login', 'refresh', 'logout'] as $operation) {
+            $path = '/api/v1/auth/'.$operation;
+            $wrongMethod = $this->request('GET', $path);
+            self::assertSame(405, $wrongMethod->getStatusCode(), $operation);
+            self::assertSame('POST', $wrongMethod->getHeaderLine('Allow'));
+            $denied = $this->request('POST', $path, $headers, '{');
+            self::assertSame(403, $denied->getStatusCode());
+            self::assertFalse($denied->hasHeader('Set-Cookie'));
+            $invalid = $this->request('POST', $path, $headers + ['X-CSRF-Proof' => $data['data']['proof']], '{');
+            self::assertSame(400, $invalid->getStatusCode());
+            self::assertFalse($invalid->hasHeader('Set-Cookie'));
+        }
+    }
+
+    /**
      * Sends a request through the configured Yii stack
      *
      * @phpstan-param array<string, string> $headers
      */
-    private function request(string $method, string $path, array $headers = []): ResponseInterface
+    private function request(string $method, string $path, array $headers = [], ?string $body = null): ResponseInterface
     {
         $application = new ConfiguredApplicationFactory(dirname(__DIR__, 2))->createApplication([
             'app.account_origin'   => self::ORIGIN,
@@ -91,6 +117,6 @@ final class AccountTransportTest extends TestCase
         return $application->handle(new ServerRequest($method, self::ORIGIN.$path, [
             'Host' => 'yii.example.test',
             ...$headers
-        ]));
+        ], $body));
     }
 }

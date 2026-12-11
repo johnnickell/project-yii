@@ -19,6 +19,7 @@ use SensitiveParameter;
 final readonly class AccountTransport
 {
     public const string NONCE_COOKIE = '__Secure-yii_account_csrf';
+    public const string COOKIE_SCOPE = '; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Strict';
 
     private const int PROOF_LIFETIME = 900;
 
@@ -29,6 +30,14 @@ final readonly class AccountTransport
      */
     public function __construct(private string|false $origin, #[SensitiveParameter] private string|false $key)
     {
+    }
+
+    /**
+     * Sends a browser-session nonce using the authentication cookie scope
+     */
+    public static function newNonceCookie(#[SensitiveParameter] string $nonce): string
+    {
+        return self::NONCE_COOKIE.'='.$nonce.self::COOKIE_SCOPE;
     }
 
     /**

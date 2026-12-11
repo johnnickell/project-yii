@@ -4,18 +4,43 @@ declare(strict_types=1);
 
 namespace App\Adapter\Container;
 
+use App\Adapter\Account\RandomRefreshCredentials;
 use App\Adapter\Http\Account\AccountApiBoundary;
 use App\Adapter\Http\Account\AccountIdentityAction;
+use App\Adapter\Http\Account\AccountMutationAction;
+use App\Adapter\Http\Account\AccountMutationInput;
+use App\Adapter\Http\Account\AccountPasswordPolicy;
+use App\Adapter\Http\Account\AccountSessionResponder;
 use App\Adapter\Http\Account\AccountShell;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\PublicAccountAction;
 use App\Adapter\Http\HomeHandler;
+use App\Adapter\Persistence\Account\AccountAttemptBudget;
+use App\Adapter\Persistence\Account\AccountRefreshSessions;
 use App\Adapter\Persistence\Account\AccountSql;
+use App\Adapter\Persistence\Account\BootstrapInvitations;
+use App\Adapter\Persistence\Account\PendingAccountUsers;
+use App\Adapter\Persistence\Account\PolicyAuditRepository;
+use App\Adapter\Persistence\Account\PolicyTransaction;
 use App\Adapter\Persistence\Account\UtcClock;
+use DateInterval;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionRevocationService;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
+use Fight\AccessControl\Application\AccessControl\User\Authentication\TokenIssuer;
+use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Application\AccessControl\User\Security\AuthenticationTokenPolicy;
+use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
+use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Adapter\Middleware\Psr15\JSendErrorMiddleware;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
+use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
+use Fight\Common\Application\Auth\Security\PasswordHasher;
+use Fight\Common\Application\Auth\Security\PasswordValidator;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use LogicException;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Container\ContainerInterface;
@@ -41,6 +66,10 @@ use Yiisoft\Yii\Http\Handler\NotFoundHandler;
  */
 final readonly class HttpApplicationProvider implements ServiceProviderInterface
 {
+    private const string DUMMY_PASSWORD_HASH = <<<'HASH'
+    $argon2id$v=19$m=65536,t=4,p=1$bC8ycFFROHJvZ0RoOTNuMA$FiDiHEgyRp21uATF2XFQ5FML6w2q3VhUbBxg/yTXGmw
+    HASH;
+
     /**
      * Constructs HttpApplicationProvider
      */
@@ -102,12 +131,9 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 $responses,
                 new UtcClock(),
                 fn (): JwtDecoder => new JwtDecoder($this->accountJwtKey()),
-                function (): Connection {
-                    $path = $this->context->root.'/var/postgresql.password';
-
-                    return AccountSql::connect(is_file($path) && is_readable($path) ? file_get_contents($path) : false);
-                }
+                $this->connection(...)
             ),
+            ...$this->accountMutationDefinitions(),
             AccountApiBoundary::class       => static fn (ContainerInterface $container): AccountApiBoundary =>
                 new AccountApiBoundary(
                     $container->get(AccountTransport::class),
@@ -140,6 +166,120 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
     public function getExtensions(): array
     {
         return [];
+    }
+
+    /**
+     * Composes the two released synchronous lifecycle entry points on one writer connection
+     *
+     * @return array<string, mixed>
+     */
+    private function accountMutationDefinitions(): array
+    {
+        return [
+            AccountMutationAction::class      => static fn (
+                AccountTransport $transport,
+                JSendResponseFactory $responses,
+                ContainerInterface $container
+            ): AccountMutationAction => new AccountMutationAction(
+                new AccountMutationInput($transport, new UtcClock()),
+                new AccountSessionResponder($responses),
+                static fn (): AccountAttemptBudget => $container->get(AccountAttemptBudget::class),
+                static fn (): AccountPasswordPolicy => $container->get(AccountPasswordPolicy::class),
+                static fn (): UserAuthentication => $container->get(UserAuthentication::class),
+                static fn (): SessionLifecycle => $container->get(SessionLifecycle::class)
+            ),
+            AccountPasswordPolicy::class      => fn (): AccountPasswordPolicy => new AccountPasswordPolicy(
+                $this->readFile('resources/passwords/common.sha256'),
+                '03e2cbdce73b1aac0d667fd2ba18899141c3456b1f7c82be333f39d3e939cc04'
+            ),
+            AccountAttemptBudget::class       => fn (): AccountAttemptBudget => new AccountAttemptBudget(
+                $this->connection(...),
+                new UtcClock(),
+                (string) $this->context->parameters['app.account_csrf_key']
+            ),
+            Connection::class                 => $this->connection(...),
+            AccountSql::class                 => static fn (Connection $db): AccountSql => new AccountSql($db),
+            PolicyTransaction::class          => static fn (Connection $db, AccountSql $sql): PolicyTransaction =>
+                new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql),
+            AuthenticationTokenPolicy::class  => static fn (): AuthenticationTokenPolicy =>
+                new AuthenticationTokenPolicy(
+                    new DateInterval('PT15M'),
+                    new DateInterval('P1D'),
+                    new DateInterval('P2D'),
+                    new DateInterval('P30D'),
+                    new DateInterval('P1Y'),
+                    new DateInterval('PT5S')
+                ),
+            TokenIssuer::class                => fn (AuthenticationTokenPolicy $policy): TokenIssuer =>
+                new TokenIssuer(new JwtEncoder($this->accountJwtKey()), $policy),
+            RefreshCredentialGenerator::class => RandomRefreshCredentials::class,
+            EventDispatcher::class            => SimpleEventDispatcher::class,
+            UserAuthentication::class         => static fn (
+                AccountSql $sql,
+                PolicyTransaction $transaction,
+                AccountAttemptBudget $budget,
+                RefreshCredentialGenerator $credentials,
+                PasswordHasher $hasher,
+                PasswordValidator $validator,
+                TokenIssuer $issuer,
+                EventDispatcher $events
+            ): UserAuthentication => new UserAuthentication(
+                new PendingAccountUsers($sql),
+                new BootstrapInvitations($sql),
+                $transaction,
+                new UtcClock(),
+                $budget,
+                $credentials,
+                $hasher,
+                $validator,
+                $issuer,
+                // Public dummy to match the Argon2id verification cost for a refused login.
+                PasswordHash::fromString(self::DUMMY_PASSWORD_HASH),
+                $events,
+                new PolicyAuditRepository($sql)
+            ),
+            SessionLifecycle::class           => static function (
+                AccountSql $sql,
+                PolicyTransaction $transaction,
+                RefreshCredentialGenerator $credentials,
+                TokenIssuer $issuer,
+                AuthenticationTokenPolicy $policy,
+                EventDispatcher $events
+            ): SessionLifecycle {
+                $sessions = new AccountRefreshSessions($sql);
+
+                return new SessionLifecycle(
+                    new PendingAccountUsers($sql),
+                    $sessions,
+                    new SessionRevocationService($sessions),
+                    $transaction,
+                    new UtcClock(),
+                    $credentials,
+                    $issuer,
+                    $policy,
+                    $events,
+                    new PolicyAuditRepository($sql)
+                );
+            }
+        ];
+    }
+
+    /**
+     * Creates one connection; callers can intentionally obtain an independent budget connection
+     */
+    private function connection(): Connection
+    {
+        return AccountSql::connect($this->readFile('var/postgresql.password'));
+    }
+
+    /**
+     * Reads an owned account input without relying on working-directory state
+     */
+    private function readFile(string $relative): string|false
+    {
+        $path = $this->context->root.'/'.$relative;
+
+        return is_file($path) && is_readable($path) ? file_get_contents($path) : false;
     }
 
     /**

@@ -39,8 +39,7 @@ final readonly class PublicAccountAction
         $headers = [];
         if ($nonce === null) {
             $nonce = bin2hex(random_bytes(32));
-            $attributes = '; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Strict';
-            $headers['Set-Cookie'] = AccountTransport::NONCE_COOKIE.'='.$nonce.$attributes;
+            $headers['Set-Cookie'] = AccountTransport::newNonceCookie($nonce);
         }
 
         $proof = $this->transport->proof($nonce, $this->clock->now()->getTimestamp());
