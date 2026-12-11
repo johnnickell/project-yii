@@ -2,8 +2,6 @@ deptrac:
     cache_file: ./var/cache/deptrac.cache
     paths:
         - ./src
-    exclude_files:
-        - '#.*tests.*#'
     layers:
         - name: Domain
           collectors:
@@ -17,18 +15,62 @@ deptrac:
           collectors:
               - type: classLike
                 value: '^App\\Adapter\\'
-        - name: Vendor
+        - name: FightCommon
           collectors:
-              - type: classLike
-                value: '^(?!App\\)'
+              - &fight_common { type: classLike, value: '^Fight\\Common\\' }
+        - name: AccessControlDomain
+          collectors:
+              - { type: classLike, value: '^Fight\\AccessControl\\Domain\\' }
+        - name: AccessControlApplication
+          collectors:
+              - { type: classLike, value: '^Fight\\AccessControl\\Application\\' }
+        - name: AccessControlAdapter
+          collectors:
+              - { type: classLike, value: '^Fight\\AccessControl\\Adapter\\' }
+        - name: PsrContracts
+          collectors:
+              # Deptrac does not parse vendor declarations here. Match the naming in the installed PSR packages.
+              - &psr_contracts { type: classLike, value: '^Psr\\(?:.+Interface|(?:Cache|SimpleCache)\\(?:CacheException|InvalidArgumentException))$' }
+        - name: NativePhpValues
+          collectors:
+              - &native_php_values { type: php_internal, value: '^(?:DateInterval|DateTimeImmutable|DateTimeInterface|DateTimeZone)$' }
+        - name: NativePhp
+          collectors:
+              - type: bool
+                must:
+                    - &native_php { type: php_internal, value: '.*' }
+                must_not:
+                    - *native_php_values
+        - name: ThirdParty
+          collectors:
+              - type: bool
+                must:
+                    - { type: classLike, value: '^(?!(?:App|Fight\\AccessControl)\\)' }
+                must_not:
+                    - *fight_common
+                    - *psr_contracts
+                    - *native_php
     ruleset:
         Domain:
-            - Vendor
+            - NativePhpValues
+            - FightCommon
+            - AccessControlDomain
         Application:
             - Domain
-            - Vendor
+            - NativePhpValues
+            - FightCommon
+            - AccessControlDomain
+            - AccessControlApplication
+            - PsrContracts
         Adapter:
             - Application
             - Domain
-            - Vendor
+            - NativePhpValues
+            - NativePhp
+            - FightCommon
+            - AccessControlDomain
+            - AccessControlApplication
+            - AccessControlAdapter
+            - PsrContracts
+            - ThirdParty
     skip_violations: {}
