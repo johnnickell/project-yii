@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
+use App\Adapter\Persistence\Account\PendingAccountUser;
 use App\Adapter\Persistence\Account\PendingAccountUsers;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
+use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
@@ -19,6 +24,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * Class PendingAccountUsersTest
  */
 #[CoversClass(PendingAccountUsers::class)]
+#[CoversClass(PendingAccountUser::class)]
 final class PendingAccountUsersTest extends AccountDatabaseTestCase
 {
     /**
@@ -93,6 +99,60 @@ final class PendingAccountUsersTest extends AccountDatabaseTestCase
     }
 
     /**
+     * Starts the initial session with the write that activated or authenticated its owner
+     */
+    #[DataProvider('authorityTransitions')]
+    public function testSessionStartUsesCurrentAuthority(string $case, bool $accepted): void
+    {
+        [$db, $sql] = $this->database();
+        $user = $this->pendingUser();
+        $password = PasswordHash::fromString(password_hash('synthetic-fixture', PASSWORD_BCRYPT, ['cost' => 4]));
+        $at = self::time();
+        if ($case !== 'activate') {
+            $user->activate($password, $at);
+        }
+
+        $before = clone $user;
+        $after = clone $user;
+        match ($case) {
+            'activate' => $after->activate($password, $at),
+            'disabled' => $before->disable($at),
+            'noop' => null,
+            default => $after->recordSuccessfulLogin($at)
+        };
+        $sessionUser = $case === 'unrelated' ? UserId::generate() : $user->getId();
+        $session = RefreshSession::start(
+            RefreshSessionId::generate(),
+            $sessionUser,
+            RefreshCredential::fromString(str_repeat('a', 64)),
+            $at,
+            $at->modify('+1 day'),
+            $at->modify('+2 days'),
+            $before->getAuthenticationVersion(),
+            false
+        );
+        $sql->method('queryAll')->willReturnOnConsecutiveCalls([$this->row($before)], []);
+        $update = $sql->expects($accepted ? self::once() : self::never())->method('update');
+        if ($accepted) {
+            $update->with('account_user', $this->row($after), ['id' => $user->getId()->toString()])->willReturnSelf();
+        }
+
+        $sql->expects($accepted ? self::exactly(2) : self::never())->method('insert')->willReturnSelf();
+        self::assertSame($accepted, new PendingAccountUsers(new AccountSql($db))
+            ->replaceAuthenticationAuthorityAndAddRefreshSession($before, $after, $session));
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function authorityTransitions(): iterable
+    {
+        yield 'enable invited User' => ['activate', true];
+        yield 'login at current revision' => ['login', true];
+        yield 'disabled User' => ['disabled', false];
+        yield 'replacement must advance' => ['noop', false];
+        yield 'session owner differs' => ['unrelated', false];
+    }
+
+    /**
      * Creates a pending fixture independently of SQL hydration
      */
     private function pendingUser(): User
@@ -103,18 +163,22 @@ final class PendingAccountUsersTest extends AccountDatabaseTestCase
     /**
      * Returns the fixture's authoritative row shape
      *
-     * @return array<string, scalar>
+     * @return array<string, scalar|null>
      */
     private function row(User $user): array
     {
         $at = '2026-01-01 10:10:10.123456+00:00';
 
         return [
-            'id'                  => $user->getId()->toString(),
-            'email'               => 'admin@example.test',
-            'created_at'          => $at,
-            'updated_at'          => $at,
-            'assignment_revision' => $user->getAuthorizationAssignmentRevision()
+            'id'                      => $user->getId()->toString(),
+            'email'                   => 'admin@example.test',
+            'created_at'              => $at,
+            'updated_at'              => $at,
+            'assignment_revision'     => $user->getAuthorizationAssignmentRevision(),
+            'state'                   => $user->getState()->value,
+            'password_hash'           => $user->getPasswordHash()?->toString(),
+            'authentication_version'  => $user->getAuthenticationVersion(),
+            'authentication_revision' => $user->getAuthenticationAuthorityRevision()
         ];
     }
 }

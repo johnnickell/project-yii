@@ -10,8 +10,11 @@ selected local asynchronous fallback; stable Yii Queue integration is explicitly
 The [account setup console](docs/account-setup.md) migrates PostgreSQL and runs the released managed-policy,
 pending invitation and Role assignment operations with restricted atomic audit. A single durable reservation
 binds first-administrator recovery to the confirmed identity. A separate bounded console worker claims committed
-invitation work and sends only to local Mailpit, outside the account transaction. Activation and session
-API operations, Agent operations and realtime are not established yet.
+invitation work and sends only to local Mailpit, outside the account transaction. The link uses the configured
+HTTPS origin and fragment data from the claimed invitation. PostgreSQL can persist activation consumption,
+User authentication state and refresh rotation or revocation on the shared writer transaction. The refresh
+store keeps an ordered one-way digest history, not the original credentials. Activation and session API operations,
+Agent operations and realtime are not established yet.
 
 Account API requests pass the redacted JSON and exact HTTPS origin boundary before Yii routing. Matched public
 reads then check browser request metadata: CSRF bootstrap issues a nonce-bound proof, and form metadata exposes

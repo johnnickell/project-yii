@@ -6,8 +6,10 @@ namespace App\Adapter\Persistence\Account;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
+use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
@@ -17,7 +19,7 @@ use LogicException;
 /**
  * Class PendingAccountUsers
  *
- * Persists pending Users and Role assignments; no activation or account lifecycle is composed.
+ * Persists bootstrap Role assignments and guarded activation or sign-in authority.
  */
 final readonly class PendingAccountUsers extends PolicyUserReferences
 {
@@ -94,8 +96,52 @@ final readonly class PendingAccountUsers extends PolicyUserReferences
         return true;
     }
 
+    /** @inheritDoc */
+    public function replaceAuthenticationAuthorityAndAddRefreshSession(
+        User $expected,
+        User $replacement,
+        RefreshSession $refreshSession
+    ): bool {
+        $this->sql->fence();
+        $current = $this->getById($expected->getId());
+        $hash = $replacement->getPasswordHash();
+        if (
+            $current === null || $hash === null || $this->record($current) !== $this->record($expected)
+            || $this->roles($current) !== $this->roles($expected)
+            || $current->getPendingEmailChange() !== $replacement->getPendingEmailChange()
+            || $replacement->getEmailChangeReservationRevision() !== 0
+            || $replacement->getCanonicalEmailRevision() !== 0
+            || !$refreshSession->getUserId()->equals($current->getId())
+            || $refreshSession->getAuthenticationVersion() !== $current->getAuthenticationVersion()
+        ) {
+            return false;
+        }
+
+        $next = clone $current;
+        $at = $refreshSession->getCreatedAt();
+        if ($current->getState() === UserState::PENDING_ACTIVATION) {
+            $next->activate($hash, $at);
+        } elseif ($current->getState() === UserState::ACTIVE && $current->getPasswordHash() !== null) {
+            $rehash = $current->getPasswordHash()->toString() === $hash->toString() ? null : $hash;
+            $next->recordSuccessfulLogin($at, $rehash);
+        } else {
+            return false;
+        }
+
+        if (
+            $this->record($next) !== $this->record($replacement) || $this->roles($next) !== $this->roles($replacement)
+        ) {
+            return false;
+        }
+
+        $this->sql->update('account_user', $current->getId()->toString(), $this->record($next));
+        new AccountRefreshSessions($this->sql)->add($refreshSession);
+
+        return true;
+    }
+
     /**
-     * Reads the pending User from the same connection and assignment table used by the writers
+     * Reads the User from the same connection and assignment table used by the writers
      */
     private function find(string $column, string $value): ?User
     {
@@ -116,7 +162,11 @@ final readonly class PendingAccountUsers extends PolicyUserReferences
             new DateTimeImmutable((string) $row['created_at']),
             new DateTimeImmutable((string) $row['updated_at']),
             array_map(static fn (array $record): RoleId => RoleId::fromString((string) $record['role_id']), $roles),
-            (int) $row['assignment_revision']
+            (int) $row['assignment_revision'],
+            UserState::from((string) $row['state']),
+            isset($row['password_hash']) ? PasswordHash::fromString((string) $row['password_hash']) : null,
+            (int) $row['authentication_version'],
+            (int) $row['authentication_revision']
         );
     }
 
@@ -134,18 +184,22 @@ final readonly class PendingAccountUsers extends PolicyUserReferences
     /**
      * Returns the canonical SQL record and its complete revision
      *
-     * @return array<string, scalar>
+     * @return array<string, scalar|null>
      */
     private function record(User $user): array
     {
         $utc = new DateTimeZone('UTC');
 
         return [
-            'id'                  => $user->getId()->toString(),
-            'email'               => $user->getEmail()->canonical(),
-            'created_at'          => $user->getCreatedAt()->setTimezone($utc)->format('Y-m-d H:i:s.uP'),
-            'updated_at'          => $user->getUpdatedAt()->setTimezone($utc)->format('Y-m-d H:i:s.uP'),
-            'assignment_revision' => $user->getAuthorizationAssignmentRevision()
+            'id'                      => $user->getId()->toString(),
+            'email'                   => $user->getEmail()->canonical(),
+            'created_at'              => $user->getCreatedAt()->setTimezone($utc)->format('Y-m-d H:i:s.uP'),
+            'updated_at'              => $user->getUpdatedAt()->setTimezone($utc)->format('Y-m-d H:i:s.uP'),
+            'assignment_revision'     => $user->getAuthorizationAssignmentRevision(),
+            'state'                   => $user->getState()->value,
+            'password_hash'           => $user->getPasswordHash()?->toString(),
+            'authentication_version'  => $user->getAuthenticationVersion(),
+            'authentication_revision' => $user->getAuthenticationAuthorityRevision()
         ];
     }
 

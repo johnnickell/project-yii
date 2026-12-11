@@ -58,7 +58,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
      *
      * @phpstan-param Closure(string): (string|false) $readFile
      */
-    public function __construct(private Closure $readFile)
+    public function __construct(private Closure $readFile, private string|false $accountOrigin = false)
     {
     }
 
@@ -215,7 +215,11 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 $grants,
                 $transaction,
                 $this->credentials(),
-                new MailpitInvitationProvider(new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false'))),
+                new MailpitInvitationProvider(
+                    new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false')),
+                    $grants,
+                    $this->accountOrigin
+                ),
                 $clock,
                 $events,
                 $audit

@@ -32,6 +32,7 @@ final class StoredInvitationGrant extends ActivationGrant
             (string) $row['credential_hash'],
             $expiry,
             StoredInvitationDelivery::restore($row, $user, $expiry),
+            consumedAt: isset($row['consumed_at']) ? new DateTimeImmutable((string) $row['consumed_at']) : null,
             revision: (int) $row['revision']
         );
     }

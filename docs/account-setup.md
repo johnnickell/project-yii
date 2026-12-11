@@ -58,8 +58,10 @@ never regenerate it to fix an existing database or import main data into a workt
 ./bin/console account:policy apply --confirm
 ```
 
-For a staged install, version 1 creates the catalog, version 2 adds references, the membership constraint and audit,
-and version 3 adds pending Users, recoverable invitation delivery and the first-administrator reservation.
+For a staged install, version 1 creates the catalog. Version 2 adds references, the membership constraint and audit.
+Version 3 adds pending Users, recoverable invitation delivery and the first-administrator reservation. Version 4
+adds activation consumption, User authentication state and refresh session digest history. The HTTP session actions
+are not yet wired.
 Run `./bin/console account:migrate` to reach the current schema before using these commands. Migrations are
 forward-only; running the current version again makes no schema change.
 
@@ -126,8 +128,14 @@ expiry does not prevent the same operator command from verifying the original in
 
 ```sh
 ./bin/runtime docker compose up --detach --wait mailpit
-./bin/console account:deliver-invitations
+./bin/runtime docker compose exec -T -e YII_ACCOUNT_ORIGIN app php scripts/console.php account:deliver-invitations
 ```
+
+Export `YII_ACCOUNT_ORIGIN` in the invoking shell first. Use the exact verified HTTPS origin configured for this
+checkout's web app. The worker refuses to claim work without a valid HTTPS origin, and never takes the origin
+from a request or the recipient. The message uses an `/activate` link with the invitation data in the fragment,
+which the browser does not send in the initial page request. The link is not usable for activation until the HTTP
+operation is wired. Do not issue a new invitation for an already-delivered generation just to get the new link.
 
 Mailpit is a private service in this checkout's Compose project, with no published SMTP or inbox ports. This
 command uses only its local SMTP endpoint; production delivery is out of scope. The worker scans one bounded

@@ -6,6 +6,7 @@ namespace App\Adapter\Persistence\Account;
 
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
@@ -14,12 +15,12 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 /**
  * Class PendingAccountUser
  *
- * Hydrates the only User state this slice persists.
+ * Hydrates the User states stored by the account adapter.
  */
 final class PendingAccountUser extends User
 {
     /**
-     * Restores a reserved pending User and its authoritative Role references
+     * Restores User authority and its Role references
      *
      * @phpstan-param list<RoleId> $roles
      */
@@ -29,14 +30,21 @@ final class PendingAccountUser extends User
         DateTimeImmutable $created,
         DateTimeImmutable $updated,
         array $roles,
-        int $revision
+        int $revision,
+        UserState $state,
+        ?PasswordHash $passwordHash,
+        int $authenticationVersion,
+        int $authenticationRevision
     ): self {
         return new self(
             $id,
             $email,
-            UserState::PENDING_ACTIVATION,
+            $state,
             $created,
             $updated,
+            $passwordHash,
+            $authenticationVersion,
+            $authenticationRevision,
             roleIds: $roles,
             authorizationAssignmentRevision: $revision
         );

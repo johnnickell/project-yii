@@ -130,7 +130,7 @@ final readonly class BootstrapInvitations implements ActivationGrantRepository
         $this->sql->fence();
         $current = $this->getLatestByUserId($predecessor->getUserId());
         if (
-            $current === null || !$predecessor->isIssued() || !$replacement->isIssued()
+            $current === null || !$predecessor->isIssued() || $replacement->isRevoked()
             || $this->record($current) !== $this->record($predecessor)
         ) {
             return false;
@@ -170,6 +170,11 @@ final readonly class BootstrapInvitations implements ActivationGrantRepository
         $after = $replacement->getDelivery();
         $claim = $before->getClaimToken();
         $outcomeAt = $after->getLastOutcomeAt();
+        $consumedAt = $replacement->getConsumedAt();
+        if ($consumedAt !== null) {
+            return $current->isUsableAt($consumedAt) ? $current->consume($consumedAt) : null;
+        }
+
         try {
             if ($after->getStatus() === CredentialDeliveryStatus::CLAIMED) {
                 $token = $after->getClaimToken();
@@ -248,6 +253,7 @@ final readonly class BootstrapInvitations implements ActivationGrantRepository
             'origin'          => $grant->getOrigin()->value,
             'credential_hash' => $grant->getCredentialHash(),
             'expires_at'      => $this->time($grant->getExpiresAt()),
+            'consumed_at'     => $this->optionalTime($grant->getConsumedAt()),
             'revision'        => $grant->getRevision(),
             'delivery_id'     => $delivery->getId()->toString(),
             'email'           => $delivery->getEmail()->canonical(),

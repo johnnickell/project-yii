@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Account;
 
+use App\Adapter\Account\AccountOrigin;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use LogicException;
@@ -35,8 +36,7 @@ final readonly class AccountTransport
     {
         $uri = $request->getUri();
         if (
-            $this->origin === false
-            || preg_match('/\Ahttps:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[1-9][0-9]{0,4})?\z/D', $this->origin) !== 1
+            !AccountOrigin::isValid($this->origin)
             || $uri->getScheme() !== 'https'
             || 'https://'.$uri->getAuthority() !== $this->origin
             || $request->getHeader('Host') !== [$uri->getAuthority()]
