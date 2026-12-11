@@ -39,10 +39,10 @@ export.
 
 `check` first verifies that the local artifact is current, then compares seven operations with the
 [digest-pinned WF-003 snapshot](../planning/wayfinder/tickets/WF-003-yii-adr-and-shared-openapi-contract.md#accepted-symfony-evidence).
-It compares structured wire metadata, not prose or live responses. It allows Yii's cookie names and the
-approved refresh `500` cookie clearing. The retained snapshot omits `Set-Cookie` on logout `409` and `500`,
-but Yii clears both cookies on those post-admission failures. `check` reports both differences and exits
-nonzero until the wire-contract owner resolves them.
+It compares structured wire metadata, not prose or live responses. It accounts for Yii's cookie names and
+requires `Set-Cookie` on refresh `500`. It also requires the two approved logout exceptions: Yii documents
+`Set-Cookie` on `409` and `500` because it clears both cookies on those post-admission failures. The pinned
+snapshot omits those two logout headers; all other wire comparisons are unchanged.
 
 ## Prepare one checkout
 

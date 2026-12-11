@@ -68,6 +68,9 @@ def main():
     actual = read_operations(current, False)
     # WF-005: admitted unexpected refresh failure must clear credentials without asserting revocation.
     expected["account_refresh"]["responses"]["500"]["headers"]["Set-Cookie"] = {"schema": {"type": "string"}}
+    # TASK-00019: Yii clears both cookies on admitted logout 409 and 500 responses.
+    for status in ("409", "500"):
+        expected["account_logout"]["responses"][status]["headers"]["Set-Cookie"] = {"schema": {"type": "string"}}
     schemes = wire(baseline["components"]["securitySchemes"], baseline, named=True)
     schemes["NonceCookie"]["name"] = "__Secure-yii_account_csrf"
     schemes["RefreshCookie"]["name"] = "__Secure-yii_account_refresh"
@@ -81,7 +84,8 @@ def main():
             print(failure, file=sys.stderr)
         print(f"WF-003 comparison found {len(failures)} structured difference(s); not accepted as equivalent.", file=sys.stderr)
         return 1
-    print("WF-003 comparison passed for seven operations (including the approved Yii refresh 500 header and cookie names).")
+    print("WF-003 comparison passed for seven operations (with approved Yii cookie names and "
+          "Set-Cookie on refresh 500 and logout 409 and 500).")
     return 0
 
 
