@@ -21,6 +21,29 @@ cookie persists across browser restarts. Login and activation rotate both cookie
 refresh cookie; a bounded conflict returns `409` with no token or cookie change. Do not replay the old request.
 A refresh `500` clears both cookies without proving that PostgreSQL revoked the session.
 
+## Export the private account API contract
+
+With this checkout's Compose `app` service running and its application dependencies installed, install the
+locked Swagger-PHP development tool separately, then export:
+
+```sh
+./bin/composer --working-dir=scripts/openapi install --no-interaction --prefer-dist --no-progress --no-scripts
+./bin/openapi export
+./bin/openapi check /absolute/path/to/retained/symfony/openapi.json
+```
+
+The command uses the configured Yii route collection and scans the installed public AccessControl schema
+carriers once. It writes `var/reports/account-openapi.json` outside the web root. Do not commit, publish or
+serve the artifact. The application install, `./bin/build`, and CI neither install the tool nor generate the
+export.
+
+`check` first verifies that the local artifact is current, then compares seven operations with the
+[digest-pinned WF-003 snapshot](../planning/wayfinder/tickets/WF-003-yii-adr-and-shared-openapi-contract.md#accepted-symfony-evidence).
+It compares structured wire metadata, not prose or live responses. It allows Yii's cookie names and the
+approved refresh `500` cookie clearing. The retained snapshot omits `Set-Cookie` on logout `409` and `500`,
+but Yii clears both cookies on those post-admission failures. `check` reports both differences and exits
+nonzero until the wire-contract owner resolves them.
+
 ## Prepare one checkout
 
 Run these commands from the checkout you intend to prepare. For account CLI work, start only the app service
