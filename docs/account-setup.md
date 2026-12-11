@@ -1,8 +1,14 @@
 # Prepare PostgreSQL and invite the first administrator
 
 This local operator procedure prepares the account catalog, applies the managed policy, and invites the first
-administrator. It does not activate accounts, enable sign-in, expose account HTTP or Agent operations, or establish
-stable User authority.
+administrator. It does not activate accounts, enable sign-in, expose Agent operations, or establish stable User
+authority. The account API currently provides only CSRF bootstrap and public form metadata.
+
+The account API stays closed unless `YII_ACCOUNT_ORIGIN` names the exact verified HTTPS origin seen by Yii.
+CSRF bootstrap separately requires `YII_ACCOUNT_CSRF_KEY`, a private 32-byte key encoded as 64 lowercase hex
+characters. Keep it out of source, logs and the browser. Forwarded headers do not establish the HTTPS origin;
+if the preview terminates HTTPS upstream without conveying that origin through a qualified path, do not use it
+for account verification. See [TASK-00016](../planning/tasks/00016-TASK.md).
 
 ## Prepare one checkout
 

@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Adapter\Container;
 
+use App\Adapter\Http\Account\AccountApiBoundary;
+use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Account\PublicAccountAction;
 use App\Adapter\Http\HomeHandler;
+use App\Adapter\Persistence\Account\UtcClock;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Adapter\Middleware\Psr15\JSendErrorMiddleware;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
@@ -12,6 +16,8 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Yiisoft\Di\ServiceProviderInterface;
 use Yiisoft\Middleware\Dispatcher\MiddlewareDispatcher;
 use Yiisoft\Middleware\Dispatcher\MiddlewareFactory;
@@ -60,13 +66,27 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
             JSendResponseFactory::class     => JSendResponseFactory::class,
             JsonRequestMiddleware::class    => JsonRequestMiddleware::class,
             JSendErrorMiddleware::class     => JSendErrorMiddleware::class,
+            AccountTransport::class         => fn (): AccountTransport => new AccountTransport(
+                $this->context->parameters['app.account_origin'],
+                $this->context->parameters['app.account_csrf_key']
+            ),
+            PublicAccountAction::class      => static fn (
+                AccountTransport $transport,
+                JSendResponseFactory $responses
+            ): PublicAccountAction => new PublicAccountAction($transport, $responses, new UtcClock()),
+            AccountApiBoundary::class       => static fn (ContainerInterface $container): AccountApiBoundary =>
+                new AccountApiBoundary(
+                    $container->get(AccountTransport::class),
+                    $container->get(JSendResponseFactory::class),
+                    $container->has(LoggerInterface::class) ? $container->get(LoggerInterface::class) : new NullLogger()
+                ),
             UrlMatcherInterface::class      => fn (RouteCollection $routes): UrlMatcherInterface =>
                 new NativeUrlMatcher($routes),
             CurrentRoute::class             => CurrentRoute::class,
             MiddlewareDispatcher::class     => fn (ContainerInterface $container): MiddlewareDispatcher =>
                 new MiddlewareDispatcher(new MiddlewareFactory($container))->withMiddlewares([
                     JSendErrorMiddleware::class,
-                    JsonRequestMiddleware::class,
+                    AccountApiBoundary::class,
                     Router::class
                 ]),
             Application::class              => fn (ContainerInterface $container): Application =>

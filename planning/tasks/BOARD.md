@@ -24,7 +24,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | needs-info | — |
-| Ready Frontier | [TASK-00019](00019-TASK.md) | Activate and Sign In Through the Yii Console | ready-for-agent | — |
+| Active Work | [TASK-00019](00019-TASK.md) | Activate and Sign In Through the Yii Console | in-progress | — |
 <!-- /planning:next -->
 
 ## Now
@@ -103,15 +103,15 @@ work routing.
 ## Active Work
 
 <!-- planning:active -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 3 | [TASK-00019](00019-TASK.md) | Activate and Sign In Through the Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | in-progress | [TASK-00018](00018-TASK.md) | — |
 <!-- /planning:active -->
 
 ## Ready Frontier
 
 <!-- planning:ready -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 3 | [TASK-00019](00019-TASK.md) | Activate and Sign In Through the Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md) | — |
+None.
 <!-- /planning:ready -->
 
 ## Waiting

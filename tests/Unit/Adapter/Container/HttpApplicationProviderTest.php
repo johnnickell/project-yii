@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Adapter\Container;
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Container\ProviderContext;
+use App\Adapter\Http\Account\AccountApiBoundary;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -16,6 +17,7 @@ use Yiisoft\Yii\Http\Application;
  * Class HttpApplicationProviderTest
  */
 #[CoversClass(HttpApplicationProvider::class)]
+#[CoversClass(AccountApiBoundary::class)]
 final class HttpApplicationProviderTest extends TestCase
 {
     /**
@@ -35,7 +37,9 @@ final class HttpApplicationProviderTest extends TestCase
             'routing-policy', 'view-policy', 'http-application', 'fight-common-routing', 'fight-common-view'
         ]);
         $application = $container->get(Application::class);
-        self::assertSame(200, $application->handle(new ServerRequest('GET', '/'))->getStatusCode());
+        $home = $application->handle(new ServerRequest('GET', '/'));
+        self::assertSame(200, $home->getStatusCode());
+        self::assertFalse($home->hasHeader('Cache-Control'));
         self::assertSame(500, $application->handle(new ServerRequest('GET', '/missing'))->getStatusCode());
     }
 }

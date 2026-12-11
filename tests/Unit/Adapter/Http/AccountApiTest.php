@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Adapter\Http;
+
+use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
+use App\Adapter\Container\HttpApplicationProvider;
+use App\Adapter\Http\Account\AccountApiBoundary;
+use App\Adapter\Http\Account\AccountResponse;
+use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Account\PublicAccountAction;
+use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
+
+/**
+ * Class AccountApiTest
+ */
+#[CoversClass(AccountApiBoundary::class)]
+#[CoversClass(AccountResponse::class)]
+#[CoversClass(AccountTransport::class)]
+#[CoversClass(PublicAccountAction::class)]
+#[CoversClass(HttpApplicationProvider::class)]
+final class AccountApiTest extends TestCase
+{
+    private const string HOST = 'yii.example.test';
+    private const string ORIGIN = 'https://'.self::HOST;
+    private const string CSRF = '/api/v1/auth/csrf';
+    private const string FORM = '/api/v1/validations/';
+
+    /**
+     * Tests each public form shape without account or credential lookup
+     */
+    #[DataProvider('forms')]
+    public function testFormMetadata(string $name, string $expectedFields): void
+    {
+        $response = $this->send(new ServerRequest('GET', self::ORIGIN.self::FORM.$name));
+        self::assertSame(200, $response->getStatusCode());
+        $schema = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
+        self::assertSame($name, $schema['form_name']);
+        self::assertSame($expectedFields, implode(',', array_keys($schema['fields'])));
+        self::assertMatchesRegularExpression('/\A[a-f0-9]{64}\z/', $schema['revision']);
+    }
+
+    /**
+     * Lists each allowlisted form and its expected public fields
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function forms(): iterable
+    {
+        yield 'login' => ['login', 'email,password'];
+        yield 'invite' => ['invitation_activation', 'password,password_confirmation'];
+        yield 'reset request' => ['password_reset_request', 'email'];
+        yield 'reset completion' => ['password_reset_completion', 'password,password_confirmation'];
+        yield 'password change' => ['password_change', 'current_password,password,password_confirmation'];
+    }
+
+    /**
+     * Tests that valid nonce reuse does not overwrite the cookie and binds the proof to the nonce
+     */
+    public function testProofUsesTheExistingNonce(): void
+    {
+        $nonce = str_repeat('12', 32);
+        $key = str_repeat('ab', 32);
+        $request = new ServerRequest('GET', self::ORIGIN.self::CSRF, [
+            'Cookie' => AccountTransport::NONCE_COOKIE.'='.$nonce
+        ]);
+        $response = $this->send($request);
+        $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
+        $expires = $data['expires_at'];
+        self::assertFalse($response->hasHeader('Set-Cookie'));
+        self::assertSame(
+            $expires.'.'.hash_hmac('sha256', 'yii-csrf-v1|'.self::ORIGIN.'|'.$nonce.'|'.$expires, $key),
+            $data['proof']
+        );
+    }
+
+    /**
+     * Tests transport denial and native route outcomes without returning sensitive request data
+     */
+    #[DataProvider('denials')]
+    public function testDeniedReadsAreNotCacheable(ServerRequest $request, int $status): void
+    {
+        $response = $this->send($request);
+        self::assertSame($status, $response->getStatusCode());
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        self::assertFalse($response->hasHeader('Set-Cookie'));
+        self::assertStringNotContainsString('private-fixture', (string) $response->getBody());
+    }
+
+    /**
+     * Lists separate reasons a public read can be denied
+     *
+     * @return iterable<string, array{ServerRequest, int}>
+     */
+    public static function denials(): iterable
+    {
+        yield 'not HTTPS' => [new ServerRequest('GET', 'http://'.self::HOST.self::CSRF), 403];
+        yield 'forwarding context' => [new ServerRequest('GET', self::ORIGIN.self::CSRF, [
+            'X-Forwarded-Proto' => 'https'
+        ]), 403];
+        yield 'fetch metadata' => [new ServerRequest('GET', self::ORIGIN.self::CSRF, [
+            'Sec-Fetch-Site' => 'cross-site'
+        ]), 403];
+        yield 'document navigation' => [new ServerRequest('GET', self::ORIGIN.self::CSRF, [
+            'Sec-Fetch-User' => '?1'
+        ]), 403];
+        yield 'request body' => [new ServerRequest('GET', self::ORIGIN.self::CSRF, [], 'private-fixture'), 400];
+        $cookie = AccountTransport::NONCE_COOKIE.'='.str_repeat('12', 32);
+        yield 'duplicate nonce' => [new ServerRequest('GET', self::ORIGIN.self::CSRF, ['Cookie' => "$cookie; $cookie"]),
+            400];
+        yield 'oversize cookie' => [
+            new ServerRequest('GET', self::ORIGIN.self::CSRF, ['Cookie' => str_repeat('a', 4097)]), 400
+        ];
+        yield 'unknown form' => [new ServerRequest('GET', self::ORIGIN.self::FORM.'private-fixture'), 404];
+        yield 'missing path' => [new ServerRequest('GET', self::ORIGIN.'/api/private-fixture'), 404];
+        yield 'wrong method' => [new ServerRequest('POST', self::ORIGIN.self::CSRF), 405];
+    }
+
+    /**
+     * Tests that missing CSRF configuration returns a redacted operational failure with no cookie
+     */
+    public function testMissingCsrfKeyFailsClosed(): void
+    {
+        $response = $this->send(new ServerRequest('GET', self::ORIGIN.self::CSRF), ['app.account_csrf_key' => false]);
+        self::assertSame(500, $response->getStatusCode());
+        self::assertSame('{"status":"error","message":"Internal server error."}', (string) $response->getBody());
+        self::assertFalse($response->hasHeader('Set-Cookie'));
+    }
+
+    /**
+     * Tests that a failed logging sink does not expose an exception or bypass no-store
+     */
+    public function testFailedDiagnosticsStillReturnTheRedactedResponse(): void
+    {
+        $target = new ConfiguredApplicationFactory(dirname(__DIR__, 4));
+        $container = $target->createContainer(['app.account_origin' => self::ORIGIN]);
+        $logger = $this->createMock(\Psr\Log\LoggerInterface::class);
+        $logger->expects(self::once())->method('error')->with('Account API request failed.')
+            ->willThrowException(new RuntimeException('private-fixture'));
+        $middleware = new AccountApiBoundary(
+            $container->get(AccountTransport::class),
+            $container->get(\Fight\Common\Adapter\Http\Psr17\JSendResponseFactory::class),
+            $logger
+        );
+        $handler = $this->createMock(\Psr\Http\Server\RequestHandlerInterface::class);
+        $handler->expects(self::once())->method('handle')->willThrowException(new RuntimeException('private-fixture'));
+
+        $response = $middleware->process(new ServerRequest('GET', self::ORIGIN.self::CSRF), $handler);
+        self::assertSame(500, $response->getStatusCode());
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        self::assertStringNotContainsString('private-fixture', (string) $response->getBody());
+    }
+
+    /**
+     * Sends the request with the test application's configured trusted origin
+     *
+     * @phpstan-param array<string, mixed> $overrides
+     */
+    private function send(ServerRequest $request, array $overrides = []): ResponseInterface
+    {
+        $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
+            'app.account_origin'   => self::ORIGIN,
+            'app.account_csrf_key' => str_repeat('ab', 32),
+            ...$overrides
+        ]);
+
+        return $application->handle($request);
+    }
+}

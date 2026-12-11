@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration;
+
+use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
+use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+
+/**
+ * Class AccountTransportTest
+ *
+ * Exercises the API's admission and routing through the configured Yii application.
+ */
+#[CoversNothing]
+final class AccountTransportTest extends TestCase
+{
+    private const string ORIGIN = 'https://yii.example.test';
+
+    /**
+     * Tests that the same-origin client receives only the proof in the response body
+     */
+    public function testCsrfBootstrapKeepsTheNonceOutOfTheResponseBody(): void
+    {
+        $response = $this->request('GET', '/api/v1/auth/csrf');
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        self::assertMatchesRegularExpression(
+            '/^__Secure-yii_account_csrf=[a-f0-9]{64}; Path=\/api\/v1\/auth; Secure; HttpOnly; SameSite=Strict$/',
+            $response->getHeaderLine('Set-Cookie')
+        );
+        self::assertMatchesRegularExpression('/"proof":"[0-9]+\.[a-f0-9]{64}"/', (string) $response->getBody());
+    }
+
+    /**
+     * Tests that another origin cannot bootstrap a nonce or see route-specific errors
+     */
+    public function testForeignOriginCannotReachTheEndpoint(): void
+    {
+        $response = $this->request('GET', '/api/v1/auth/csrf', ['Origin' => 'https://elsewhere.example.test']);
+        self::assertSame(403, $response->getStatusCode());
+        self::assertFalse($response->hasHeader('Set-Cookie'));
+    }
+
+    /**
+     * Tests that router errors retain their protocol even when a client asks for HTML
+     */
+    public function testRouteAndMethodErrorsKeepTheirStatusAndAllow(): void
+    {
+        $headers = ['Accept' => 'text/html'];
+        $missing = $this->request('GET', '/api/v1/missing', $headers);
+        $method = $this->request('POST', '/api/v1/auth/csrf', $headers);
+        self::assertSame(404, $missing->getStatusCode());
+        self::assertSame(405, $method->getStatusCode());
+        self::assertSame('GET', $method->getHeaderLine('Allow'));
+        self::assertSame('application/json', $missing->getHeaderLine('Content-Type'));
+        self::assertSame('application/json', $method->getHeaderLine('Content-Type'));
+    }
+
+    /**
+     * Sends a request through the configured Yii stack
+     *
+     * @phpstan-param array<string, string> $headers
+     */
+    private function request(string $method, string $path, array $headers = []): ResponseInterface
+    {
+        $application = new ConfiguredApplicationFactory(dirname(__DIR__, 2))->createApplication([
+            'app.account_origin'   => self::ORIGIN,
+            'app.account_csrf_key' => str_repeat('ab', 32)
+        ]);
+
+        return $application->handle(new ServerRequest($method, self::ORIGIN.$path, [
+            'Host' => 'yii.example.test',
+            ...$headers
+        ]));
+    }
+}
