@@ -13,13 +13,15 @@ binds first-administrator recovery to the confirmed identity. A separate bounded
 invitation work and sends only to local Mailpit, outside the account transaction. The link uses the configured
 HTTPS origin and fragment data from the claimed invitation. PostgreSQL can persist activation consumption,
 User authentication state and refresh rotation or revocation on the shared writer transaction. The refresh
-store keeps an ordered one-way digest history, not the original credentials. Activation and session API operations,
-Agent operations and realtime are not established yet.
+store keeps an ordered one-way digest history, not the original credentials. Account mutations, Agent operations
+and realtime are not established yet.
 
 Account API requests pass the redacted JSON and exact HTTPS origin boundary before Yii routing. Matched public
 reads then check browser request metadata: CSRF bootstrap issues a nonce-bound proof, and form metadata exposes
-only the supported fields. Neither operation loads account state. Missing routes stay `404`, and wrong methods
-keep Yii's `405` and `Allow` response. API requests do not use the legacy eager JSON parser.
+only the supported fields. Neither operation loads account state. `GET /api/v1/me` reads the live User, session,
+and current Role and Permission names through a request-local AccessControl provider. It uses the provisional
+WF-006 constructor binding and does not qualify stable protected User Permission checks. Missing routes stay
+`404`, and wrong methods keep Yii's `405` and `Allow` response. API requests do not use the legacy eager JSON parser.
 
 The Yii account shell reserves only `GET` and `HEAD` HTML documents at `/login`, `/activate` and `/account`.
 Twig reads the local asset manifest. The client host owns same-document navigation above the screens and keeps

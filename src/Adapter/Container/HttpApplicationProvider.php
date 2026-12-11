@@ -5,20 +5,25 @@ declare(strict_types=1);
 namespace App\Adapter\Container;
 
 use App\Adapter\Http\Account\AccountApiBoundary;
+use App\Adapter\Http\Account\AccountIdentityAction;
 use App\Adapter\Http\Account\AccountShell;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\PublicAccountAction;
 use App\Adapter\Http\HomeHandler;
+use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\UtcClock;
+use Fight\Common\Adapter\Auth\Security\JwtDecoder;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Adapter\Middleware\Psr15\JSendErrorMiddleware;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
+use LogicException;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Yiisoft\Db\Pgsql\Connection;
 use Yiisoft\Di\ServiceProviderInterface;
 use Yiisoft\Middleware\Dispatcher\MiddlewareDispatcher;
 use Yiisoft\Middleware\Dispatcher\MiddlewareFactory;
@@ -89,6 +94,20 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 AccountTransport $transport,
                 JSendResponseFactory $responses
             ): PublicAccountAction => new PublicAccountAction($transport, $responses, new UtcClock()),
+            AccountIdentityAction::class    => fn (
+                AccountTransport $transport,
+                JSendResponseFactory $responses
+            ): AccountIdentityAction => new AccountIdentityAction(
+                $transport,
+                $responses,
+                new UtcClock(),
+                fn (): JwtDecoder => new JwtDecoder($this->accountJwtKey()),
+                function (): Connection {
+                    $path = $this->context->root.'/var/postgresql.password';
+
+                    return AccountSql::connect(is_file($path) && is_readable($path) ? file_get_contents($path) : false);
+                }
+            ),
             AccountApiBoundary::class       => static fn (ContainerInterface $container): AccountApiBoundary =>
                 new AccountApiBoundary(
                     $container->get(AccountTransport::class),
@@ -121,5 +140,24 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
     public function getExtensions(): array
     {
         return [];
+    }
+
+    /**
+     * Resolves the installation-specific signing key without using another credential's key
+     */
+    private function accountJwtKey(): string
+    {
+        $parameters = $this->context->parameters;
+        $key = $parameters['app.account_jwt_key'];
+        if (
+            !is_string($key) || preg_match('/\A[a-f0-9]{64}\z/', $key) !== 1
+            || $key === $parameters['app.account_csrf_key']
+            || $key === strtolower((string) $parameters['app.jwt_secret_hex'])
+            || $key === strtolower((string) $parameters['app.hmac_private_hex'])
+        ) {
+            throw new LogicException('Account access requires its own private signing key.');
+        }
+
+        return $key;
     }
 }

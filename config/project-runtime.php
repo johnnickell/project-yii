@@ -8,6 +8,7 @@ return [
     'app.jwt_secret_hex'     => getenv('FIGHT_JWT_SECRET'),
     'app.account_origin'     => getenv('YII_ACCOUNT_ORIGIN'),
     'app.account_csrf_key'   => getenv('YII_ACCOUNT_CSRF_KEY'),
+    'app.account_jwt_key'    => getenv('YII_ACCOUNT_JWT_KEY'),
     'app.storage_path'       => 'var/storage/flysystem',
     'app.scheduler_path'     => 'var/runtime/scheduler',
     'app.route_path'         => '/',

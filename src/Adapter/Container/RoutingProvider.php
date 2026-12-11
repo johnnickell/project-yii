@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Container;
 
+use App\Adapter\Http\Account\AccountIdentityAction;
 use App\Adapter\Http\Account\AccountShell;
 use App\Adapter\Http\Account\PublicAccountAction;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
@@ -48,6 +49,8 @@ final readonly class RoutingProvider implements ServiceProviderInterface
             ->action([PublicAccountAction::class, 'csrf']));
         $collector->addRoute(Route::get('/api/v1/validations/{formName}')->name('account_form_schema')
             ->action([PublicAccountAction::class, 'form']));
+        $collector->addRoute(Route::get('/api/v1/me')->name('account_me')
+            ->action([AccountIdentityAction::class, 'handle']));
         foreach (['login', 'activate', 'account'] as $page) {
             $path = '/'.$page;
             if ($path !== $this->context->parameters['app.route_path']) {

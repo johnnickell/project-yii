@@ -2,13 +2,18 @@
 
 This local operator procedure prepares the account catalog, applies the managed policy, and invites the first
 administrator. It does not activate accounts, enable sign-in, expose Agent operations, or establish stable User
-authority. The account API currently provides only CSRF bootstrap and public form metadata.
+authority. The account API currently provides CSRF bootstrap, public form metadata and bearer-only `/api/v1/me`.
 
 The account API stays closed unless `YII_ACCOUNT_ORIGIN` names the exact verified HTTPS origin seen by Yii.
 CSRF bootstrap separately requires `YII_ACCOUNT_CSRF_KEY`, a private 32-byte key encoded as 64 lowercase hex
 characters. Keep it out of source, logs and the browser. Forwarded headers do not establish the HTTPS origin;
 if the preview terminates HTTPS upstream without conveying that origin through a qualified path, do not use it
 for account verification. See [TASK-00016](../planning/tasks/00016-TASK.md).
+
+The bearer endpoint uses a separate `YII_ACCOUNT_JWT_KEY` for this installation (also 64 lowercase hex
+characters). Do not reuse another key. Replacing this signing key immediately refuses access tokens signed by
+the old key; it does not revoke persisted sessions. The endpoint reads current User and session authority, not
+Role or Permission claims from a token. The account API does not yet issue access tokens or refresh sessions.
 
 ## Prepare one checkout
 

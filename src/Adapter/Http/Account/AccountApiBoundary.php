@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Account;
 
 use Fight\Common\Adapter\Http\Error\SafeHttpErrorPolicy;
+use Fight\Common\Adapter\Http\Error\SafeHttpMetadata;
+use Fight\Common\Adapter\Http\Error\SafeHttpPresentation;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Psr\Http\Message\ResponseInterface;
@@ -58,11 +60,14 @@ final readonly class AccountApiBoundary implements MiddlewareInterface
             }
         } catch (Throwable $failure) {
             try {
-                if ($policy->status($failure) >= 500) {
+                $status = $policy->status($failure);
+                if ($status >= 500) {
                     $this->logger->error('Account API request failed.');
                 }
 
-                [$status, $envelope, $headers] = $policy->present($failure);
+                $challenge = new SafeHttpMetadata(challenge: 'Bearer');
+                $presentation = $status === 401 ? new SafeHttpPresentation(metadata: $challenge) : null;
+                [$status, $envelope, $headers] = $policy->present($failure, $presentation);
             } catch (Throwable) {
                 [$status, $envelope, $headers] = $policy->fallback();
             }

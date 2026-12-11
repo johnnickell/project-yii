@@ -61,6 +61,22 @@ final class AccountTransportTest extends TestCase
     }
 
     /**
+     * Requires bearer authority only after the router has accepted the exact method
+     */
+    public function testCurrentIdentityKeepsNativeRoutingAndBearerChallenge(): void
+    {
+        $anonymous = $this->request('GET', '/api/v1/me');
+        self::assertSame(401, $anonymous->getStatusCode());
+        self::assertSame('Bearer', $anonymous->getHeaderLine('WWW-Authenticate'));
+        self::assertSame('no-store', $anonymous->getHeaderLine('Cache-Control'));
+        self::assertFalse($anonymous->hasHeader('Set-Cookie'));
+
+        $wrongMethod = $this->request('POST', '/api/v1/me');
+        self::assertSame(405, $wrongMethod->getStatusCode());
+        self::assertSame('GET', $wrongMethod->getHeaderLine('Allow'));
+    }
+
+    /**
      * Sends a request through the configured Yii stack
      *
      * @phpstan-param array<string, string> $headers

@@ -20,6 +20,8 @@ final readonly class AccountTransport
 {
     public const string NONCE_COOKIE = '__Secure-yii_account_csrf';
 
+    private const int PROOF_LIFETIME = 900;
+
     /**
      * Constructs AccountTransport
      *
@@ -59,19 +61,8 @@ final readonly class AccountTransport
      */
     public function assertRead(ServerRequestInterface $request): void
     {
-        $allowed = [
-            'Sec-Fetch-Site' => ['same-origin'],
-            'Sec-Fetch-Mode' => ['cors', 'same-origin'],
-            'Sec-Fetch-Dest' => ['empty']
-        ];
-        foreach ($allowed as $name => $values) {
-            $header = $request->getHeader($name);
-            if ($header !== [] && (count($header) !== 1 || !in_array($header[0], $values, true))) {
-                throw new PermissionDenied();
-            }
-        }
-
-        if ($request->getMethod() !== 'GET' || $request->hasHeader('Sec-Fetch-User')) {
+        $this->assertFetchMetadata($request);
+        if ($request->getMethod() !== 'GET') {
             throw new PermissionDenied();
         }
 
@@ -81,6 +72,39 @@ final readonly class AccountTransport
             || $request->getBody()->read(1) !== ''
         ) {
             throw new InvalidInput();
+        }
+    }
+
+    /**
+     * Checks a cookie mutation without touching the body or account state
+     */
+    public function assertMutation(#[SensitiveParameter] ServerRequestInterface $request, int $now): void
+    {
+        $this->assertFetchMetadata($request);
+        $types = $request->getHeader('Content-Type');
+        $proofs = $request->getHeader('X-CSRF-Proof');
+        if (
+            $request->getMethod() !== 'POST' || $request->getHeader('Origin') !== [$this->origin]
+            || str_contains($request->getRequestTarget(), '?') || $request->hasHeader('Content-Encoding')
+            || $request->hasHeader('Authorization') || count($types) !== 1
+            || preg_match('/\Aapplication\/json(?:[ \t]*;[ \t]*charset=utf-8)?\z/i', $types[0]) !== 1
+            || count($proofs) !== 1 || preg_match('/\A([1-9][0-9]{0,9})\.[a-f0-9]{64}\z/', $proofs[0], $parts) !== 1
+        ) {
+            throw new PermissionDenied();
+        }
+
+        try {
+            $nonce = $this->nonce($request);
+        } catch (InvalidInput) {
+            throw new PermissionDenied();
+        }
+
+        $expires = (int) $parts[1];
+        if (
+            $nonce === null || $expires <= $now || $expires > $now + self::PROOF_LIFETIME
+            || !hash_equals($this->proof($nonce, $expires - self::PROOF_LIFETIME)['proof'], $proofs[0])
+        ) {
+            throw new PermissionDenied();
         }
     }
 
@@ -96,8 +120,9 @@ final readonly class AccountTransport
         }
 
         $name = preg_quote(self::NONCE_COOKIE, '/');
-        $count = preg_match_all('/(?:\A|;)[ \t]*'.$name.'(?:[ \t]*=([^;]*))?(?=;|\z)/', $raw, $values);
-        if ($count > 1) {
+        $pattern = '/(?:\A|;)[ \t]*'.$name.'(?:[ \t]*=([^;]*))?(?=;|\z)/';
+        $count = preg_match_all($pattern, $raw, $values, PREG_UNMATCHED_AS_NULL);
+        if ($count > 1 || ($count === 1 && $values[1][0] === null)) {
             throw new InvalidInput();
         }
 
@@ -117,10 +142,32 @@ final readonly class AccountTransport
             throw new LogicException('Account CSRF requires a separate private key.');
         }
 
-        $expires = $now + 900;
+        $expires = $now + self::PROOF_LIFETIME;
 
         $mac = hash_hmac('sha256', 'yii-csrf-v1|'.$this->origin.'|'.$nonce.'|'.$expires, $this->key);
 
         return ['proof' => $expires.'.'.$mac, 'expires_at' => $expires];
+    }
+
+    /**
+     * Checks optional browser provenance without treating missing metadata as proof
+     */
+    private function assertFetchMetadata(ServerRequestInterface $request): void
+    {
+        $allowed = [
+            'Sec-Fetch-Site' => ['same-origin'],
+            'Sec-Fetch-Mode' => ['cors', 'same-origin'],
+            'Sec-Fetch-Dest' => ['empty']
+        ];
+        foreach ($allowed as $name => $values) {
+            $header = $request->getHeader($name);
+            if ($header !== [] && (count($header) !== 1 || !in_array($header[0], $values, true))) {
+                throw new PermissionDenied();
+            }
+        }
+
+        if ($request->hasHeader('Sec-Fetch-User')) {
+            throw new PermissionDenied();
+        }
     }
 }

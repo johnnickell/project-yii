@@ -123,6 +123,16 @@ final class AccountApiTest extends TestCase
     }
 
     /**
+     * Refuses a non-GET method even if the router selected the read handler
+     */
+    public function testReadAdmissionRequiresGet(): void
+    {
+        $transport = new AccountTransport(self::ORIGIN, false);
+        $this->expectException(\Fight\Common\Application\Error\Exception\PermissionDenied::class);
+        $transport->assertRead(new ServerRequest('HEAD', self::ORIGIN.self::CSRF));
+    }
+
+    /**
      * Tests that missing CSRF configuration returns a redacted operational failure with no cookie
      */
     public function testMissingCsrfKeyFailsClosed(): void
