@@ -1,0 +1,71 @@
+# Yii account routing and first-administrator bootstrap
+
+**Existing implementation:** `5886a5bbdd9984c1abaf7b6633708db162f28693`. These views show the changed boundaries, not the entire application. See [account setup](../account-setup.md) for operator steps and the [historical session sequence](account-console-flow.md) for sign-in and recovery at its own revision.
+
+## Native route decisions and React page selection
+
+Arrows show request flow or the selected outcome. The browser selects a page only after it receives the shell or follows an in-shell link.
+
+```mermaid
+flowchart TD
+    Router["Yii Router"] -->|Matched account API| Admit["AccountApiBoundary: check origin"]
+    Admit -->|Admitted read| Read["PublicAccountAction or AccountIdentityAction"]
+    Admit -->|Admitted mutation| Map["AccountMutationInput: check CSRF before reading and validating body"]
+    Map -->|Checked input| Mutate["AccountMutationAction"]
+    Router -->|Matched account document| Document["ConsoleDocumentAction.document: explicit HTML eligibility"]
+    Router -->|Wrong method on known route| Method["Native 405 with Allow"]
+    Router -->|True miss| Miss["ConsoleDocumentAction.handle: reserve paths, rank Accept"]
+    Miss -->|Non-reserved JSON preference| Json["JSON 404"]
+    Miss -->|Reserved or no eligible representation| Other["Other server 404"]
+    Document -->|Ineligible document| Doc404["Document 404"]
+    Miss -->|Eligible HTML GET or HEAD| Shell
+    Document -->|Eligible HTML GET or HEAD| Shell["AccountShellResponder: TemplateEngine with Twig"]
+    Shell -->|GET shell 200| Pages["React Router: matched page or Not Found"]
+    Link["Same-origin in-shell navigation"] --> Pages
+```
+
+| Decision | Source at the named revision |
+| --- | --- |
+| Native matching and terminal fallback | [`RoutingProvider::getDefinitions()`](../../src/Adapter/Container/RoutingProvider.php) declares the routes and matched middleware. [`HttpApplicationProvider::getDefinitions()`](../../src/Adapter/Container/HttpApplicationProvider.php) places the native router before the terminal `ConsoleDocumentAction` handler. |
+| Mutations stop before dispatch on refusal | [`AccountApiBoundary::admit()`](../../src/Adapter/Http/Middleware/Account/AccountApiBoundary.php) checks origin. [`AccountMutationInput::prepare()`](../../src/Adapter/Http/Middleware/Account/AccountMutationInput.php) selects the declared form and verifies CSRF before reading the body. |
+| Shell versus server 404 | [`ConsoleDocumentAction::handle()` and `document()`](../../src/Adapter/Http/Action/Web/ConsoleDocumentAction.php) use different HTML selection rules. HEAD is bodyless for both the shell and JSON response. [`AccountShellResponder::respond()`](../../src/Adapter/Http/Responder/Web/AccountShellResponder.php) uses the published template contract. |
+| Page selection | [`client/app.tsx`](../../client/app.tsx) defines the React Router catch-all and the single workspace session owner. An HTML miss can show Not Found without changing the original document's `200` status. |
+
+This view omits other matched routes, denied-response details and individual account service calls. Stable named Permission enforcement is not applicable to the seven account operations shown by the two matched API branches.
+
+## First-administrator responsibility split
+
+Solid arrows show static references to types used or constructed. The dashed arrow denotes interface implementation, not a call or a commit.
+
+```mermaid
+flowchart TD
+    subgraph Adapter["Adapter"]
+        Wire["AccountConsoleProvider: compose callbacks and released handlers"]
+        CLI["FirstAdministratorCommand: admit operator and confirm identity"]
+        Repo["FirstAdministratorReservation: map facts and hold PostgreSQL fence"]
+    end
+    subgraph Application["Application"]
+        Bootstrap["FirstAdministratorBootstrap: orchestrate recoverable steps"]
+    end
+    subgraph Domain["Domain"]
+        Recovery["FirstAdministratorRecovery: verify identity and progress"]
+        Store["FirstAdministratorReservationStore: typed reservation and evidence"]
+    end
+    Bus["Fight Common synchronous command bus"]
+    Wire -->|Construct| CLI
+    Wire -->|Construct and invoke through callback| Bootstrap
+    Wire -->|Construct and inject| Repo
+    Bootstrap -->|Check evidence| Recovery
+    Bootstrap -->|Read and acknowledge reservation| Store
+    Recovery -->|Read typed evidence| Store
+    Repo -.->|Implements| Store
+    Bootstrap -->|Dispatch released invitation or Role command| Bus
+```
+
+| Responsibility | Source at the named revision |
+| --- | --- |
+| Operator admission and assembly | [`FirstAdministratorCommand::execute()`](../../src/Adapter/Console/FirstAdministratorCommand.php) requires the operator's exact confirmation. [`AccountConsoleProvider::bootstrapCommand()`](../../src/Adapter/Container/AccountConsoleProvider.php) supplies the callback, store and two registered package handlers. |
+| Ordering | [`FirstAdministratorBootstrap::run()` and `next()`](../../src/Application/AccessControl/Bootstrap/FirstAdministratorBootstrap.php) commit the reservation before dispatch, verify durable evidence before acknowledging progress, and dispatch invitation and Role assignment as separately recoverable writes. |
+| Domain policy and adapter storage | [`FirstAdministratorRecovery`](../../src/Domain/AccessControl/Bootstrap/FirstAdministratorRecovery.php) checks typed facts from [`FirstAdministratorReservationStore`](../../src/Domain/AccessControl/Bootstrap/FirstAdministratorReservationStore.php). [`FirstAdministratorReservation`](../../src/Adapter/Persistence/Account/Repository/FirstAdministratorReservation.php) implements the contract and owns PostgreSQL mapping and locking. |
+
+This dependency view omits the policy preview query, package handler internals and the separate mail delivery worker. It does not demonstrate runtime transaction behavior or lock contention.

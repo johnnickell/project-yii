@@ -43,6 +43,8 @@ adapter that admits a trusted console operator. The PostgreSQL repository holds 
 typed reservation and package evidence. Domain checks the confirmed identity and verifies progress before
 Application acknowledges it or dispatches the next package command. Private Mailpit transport stays separate
 from the invitation repository. Other account use cases continue to use the published package services directly.
+See [native route decisions and bootstrap responsibilities](docs/engineering/account-routing-and-bootstrap.md)
+for the source-pinned views.
 
 The web entrypoint and behavioral tests share `ConfiguredApplicationFactory`. Project-owned bounded providers supply
 policy and collaborators; Fight Common's Yii providers remain directly registered from the Composer dependency.
