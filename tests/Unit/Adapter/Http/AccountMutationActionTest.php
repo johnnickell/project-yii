@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Adapter\Http;
 
 use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Container\ProviderContext;
+use App\Adapter\Http\Account\AccountApiBoundary;
 use App\Adapter\Http\Account\AccountMutationAction;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Account\AccountSessionResponder;
@@ -49,12 +50,16 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
+use Stringable;
 use Throwable;
 
 /**
  * Class AccountMutationActionTest
  */
+#[CoversClass(AccountApiBoundary::class)]
 #[CoversClass(AccountMutationAction::class)]
 #[CoversClass(AccountPasswordPolicy::class)]
 #[CoversClass(AccountSessionResponder::class)]
@@ -204,6 +209,45 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
         yield 'inactive' => ['refused', 200];
         yield 'concurrent write' => ['state changed', 409];
         yield 'uncertain' => ['unexpected', 500];
+    }
+
+    /**
+     * Reports a failed lifecycle resolution without leaking request or exception details
+     */
+    #[DataProvider('cookieOnlyOperations')]
+    public function testUnexpectedSessionFailureIsLoggedWithNoContext(string $operation): void
+    {
+        $action = $this->action();
+        $request = $this->request($operation, [], withRefresh: true);
+        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler->expects(self::once())->method('handle')->willReturnCallback($action->$operation(...));
+        $logged = [];
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->method('error')->willReturnCallback(
+            static function (string | Stringable $message, array $context = []) use (&$logged): void {
+                $logged[] = [$message, $context];
+                throw new RuntimeException('private logging sink detail');
+            }
+        );
+        $psr = new Psr17Factory();
+        $boundary = new AccountApiBoundary(
+            new AccountTransport(self::ORIGIN, self::KEY),
+            new JSendResponseFactory($psr, $psr),
+            $logger
+        );
+
+        $response = $boundary->process($request, $handler);
+
+        self::assertSame(500, $response->getStatusCode());
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        self::assertSame(['status' => 'error', 'message' => 'Internal server error.'], self::data($response));
+        $scope = '; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Strict';
+        $clearing = '=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0'.$scope;
+        self::assertSame([
+            '__Secure-yii_account_refresh'.$clearing,
+            '__Secure-yii_account_csrf'.$clearing
+        ], $response->getHeader('Set-Cookie'));
+        self::assertSame([['Account API request failed.', []]], $logged);
     }
 
     /**

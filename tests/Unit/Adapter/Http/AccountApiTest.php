@@ -10,6 +10,7 @@ use App\Adapter\Http\Account\AccountApiBoundary;
 use App\Adapter\Http\Account\AccountResponse;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\PublicAccountAction;
+use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -144,9 +145,9 @@ final class AccountApiTest extends TestCase
     }
 
     /**
-     * Tests that a failed logging sink does not expose an exception or bypass no-store
+     * Falls back to a redacted error when an adapter omits required method metadata and diagnostics fail
      */
-    public function testFailedDiagnosticsStillReturnTheRedactedResponse(): void
+    public function testInvalidErrorPresentationStillReturnsARedactedFailureWhenLoggingFails(): void
     {
         $target = new ConfiguredApplicationFactory(dirname(__DIR__, 4));
         $container = $target->createContainer(['app.account_origin' => self::ORIGIN]);
@@ -159,12 +160,13 @@ final class AccountApiTest extends TestCase
             $logger
         );
         $handler = $this->createMock(\Psr\Http\Server\RequestHandlerInterface::class);
-        $handler->expects(self::once())->method('handle')->willThrowException(new RuntimeException('private-fixture'));
+        $handler->expects(self::once())->method('handle')->willThrowException(SafeHttpFailure::fromNative(405));
 
         $response = $middleware->process(new ServerRequest('GET', self::ORIGIN.self::CSRF), $handler);
         self::assertSame(500, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
-        self::assertStringNotContainsString('private-fixture', (string) $response->getBody());
+        self::assertFalse($response->hasHeader('Allow'));
+        self::assertSame('{"status":"error","message":"Internal server error."}', (string) $response->getBody());
     }
 
     /**

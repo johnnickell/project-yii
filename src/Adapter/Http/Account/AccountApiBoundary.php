@@ -61,10 +61,6 @@ final readonly class AccountApiBoundary implements MiddlewareInterface
         } catch (Throwable $failure) {
             try {
                 $status = $policy->status($failure);
-                if ($status >= 500) {
-                    $this->logger->error('Account API request failed.');
-                }
-
                 $challenge = new SafeHttpMetadata(challenge: 'Bearer');
                 $presentation = $status === 401 ? new SafeHttpPresentation(metadata: $challenge) : null;
                 [$status, $envelope, $headers] = $policy->present($failure, $presentation);
@@ -73,6 +69,14 @@ final readonly class AccountApiBoundary implements MiddlewareInterface
             }
 
             $response = $this->responses->fromEnvelope($envelope, $status, $headers);
+        }
+
+        if ($response->getStatusCode() >= 500) {
+            try {
+                $this->logger->error('Account API request failed.');
+            } catch (Throwable) {
+                // A failed diagnostic must not replace the safe response or discard its cookies.
+            }
         }
 
         return $response->withHeader('Cache-Control', 'no-store');
