@@ -3,11 +3,12 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 from .preparation import resolve
-from .resources import Hold, native_ids, query, registrations, require, run, text, write_private
+from .resources import Hold, native_ids, query, require, run, text, write_private
 
 
 def configuration(root):
@@ -231,15 +232,36 @@ def main(root):
                 options += ['--mount', 'type=bind,source=' + common + ',target=' + common + ',readonly']
             argv = ['run', *options, *argv[1:]]
         return subprocess.run(['docker', *argv], cwd=root).returncode
+    provider, binding = None, None
+    if args.action == 'up':
+        from .ingress_client import ensure, preview, require_unbound, supplier
+
+        require(not argv, 'Unexpected up arguments')
+        safe, checkout, project, entry, isolated = selected(root, args.worktree, main=True)
+        if args.worktree is None:
+            require(root == safe, 'Linked checkout startup requires --worktree ' + str(root))
+        else:
+            require(isolated and str(checkout) == args.worktree, 'Select an exact registered --worktree path')
+        if args.task is not None:
+            require(isolated and re.fullmatch(r'TASK-[0-9]{5}', args.task),
+                    '--task TASK-NNNNN requires an isolated worktree')
+            branch_task = re.match(r'feature/(task-[0-9]{5})(?:-|$)', entry['branch'])
+            require(branch_task is None or branch_task[1].upper() == args.task,
+                    '--task conflicts with the selected worktree branch')
+        if configuration(root).get('https_preview'):
+            provider = supplier()
+            if provider is None:
+                require_unbound(checkout, supplier_discovered=False)
+        guard(safe, checkout, project)
+        if provider is not None:
+            binding = ensure(provider, safe, checkout, args.task)
+            if binding is None:
+                require_unbound(checkout)
     command, env, selection = compose(root, args.worktree, main=args.action == 'up')
     safe, checkout, project, entry, isolated = selection
-    guard(safe, checkout, project)
+    if args.action != 'up':
+        guard(safe, checkout, project)
     if args.action == 'up':
-        require(not argv, 'Unexpected up arguments')
-        provider, registered = None, None
-        if configuration(root).get('https_preview'):
-            from .ingress_client import ensure
-            provider, registered = ensure(safe, checkout, args.task)
         prepare = configuration(root).get('startup', [])
         for directory in configuration(root).get('directories', []):
             (checkout / directory).mkdir(parents=True, exist_ok=True)
@@ -254,9 +276,8 @@ def main(root):
             run(setup, checkout, env=env)
         if not args.build_only:
             run([*command, 'up', '--detach', '--no-build', '--wait', '--wait-timeout', '120'], checkout, env=env)
-            if registered is not None:
-                from .ingress_client import preview
-                preview(provider, safe, checkout)
+            if binding is not None:
+                preview(provider, safe, checkout, project, binding)
             print('Compose ready: ' + project + '; inspect published ports with ./bin/runtime docker compose ps', flush=True)
     elif args.action == 'inspect':
         print(json.dumps({'checkout': str(checkout), 'project': project,

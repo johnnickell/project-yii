@@ -6,10 +6,11 @@ only for guarded source removal and must support `remove --foreground --format=j
 
 ## Select the checkout
 
-`bin/up` and `bin/down` without a selector always operate on the canonical main checkout. From an isolated
-registered worktree, explicitly select it for lifecycle commands. Tooling, Composer and focused wrappers inside
-that worktree select its project automatically. Do not set ambient `COMPOSE_FILE` or `COMPOSE_PROJECT_NAME` to
-choose a target; the wrapper selects files, project and environment explicitly.
+Bare `bin/up` starts the primary stack only when run from the primary checkout. From a linked checkout,
+`bin/up` requires `--worktree` with the exact absolute registered path, even for `--build-only`. A branch,
+short name, or alias is not a startup selector. Bare `bin/down` still selects primary, so always use the exact
+`--worktree` path to stop a linked stack. Tooling, Composer and focused wrappers inside a linked checkout
+select its project automatically. Do not set `COMPOSE_FILE` or `COMPOSE_PROJECT_NAME` to choose a target.
 
 ```sh
 ./bin/up                                      # Main stack
@@ -18,7 +19,7 @@ choose a target; the wrapper selects files, project and environment explicitly.
 ./bin/down --worktree /absolute/registered/path
 ```
 
-Git registrations resolve paths, branches and unambiguous short names. Ambiguity fails before effects. Each
+Other runtime tools can resolve branches and unambiguous short names. Ambiguity fails before effects. Each
 worktree's project hashes the canonical repository and exact checkout path, so branches may change without
 renaming its resources. Worktree ports bind dynamically on loopback; inspect the actual published port with
 `./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
@@ -169,13 +170,39 @@ preparation remain separate explicit operator operations.
 Once enrolled, `bin/up --worktree /exact/path --task TASK-NNNNN` updates the shared
 local registry, including build-only preparation. Existing bindings remain stable;
 new worktrees may infer a TASK only from `feature/task-NNNNN-*` and its actual record.
-Normal startup then connects the running app through its exact HTTPS preview.
-Main uses its explicitly assigned base name. Missing configured supplier, certificate
-or routing prerequisites fail clearly. No fallback origin, silent CA enrollment,
-shared service restart or database import occurs.
+An explicit TASK that conflicts with the selected TASK branch or existing binding is refused. Startup passes
+Fight the exact `id:host` from `local-domain ensure` using `bin/ingress preview --expect-binding`. It never
+retries without that expectation. Main uses its explicitly assigned base name. If discovery is missing for a
+checkout with a saved HTTPS origin or Fight checkout marker, startup stops before Compose. Restore discovery
+or set `FIGHT_INGRESS_SUPPLIER`. If a configured supplier returns no binding but the checkout has either a saved
+origin or a Fight checkout marker, startup and standalone preview stop rather than falling back. Verify the
+intended supplier with its `bin/local-domain status` and reconcile the checkout's enrollment before retrying.
+Fight can retain the Git marker after explicit retirement, and status does not distinguish a retired binding
+from a missing row in the wrong registry. Yii therefore does not start an unbound preview from that ambiguous
+checkout or discard either piece of evidence. Follow Fight's scoped retirement procedure; do not erase the
+marker or saved origin to make startup proceed. A changed binding, invalid certificate, or broken route prevents
+HTTPS readiness. Startup does not enroll trust, restart shared services, or import data.
 
-`bin/ingress` can use the same discovery pointer when `--supplier` is omitted.
-The supplier's local-domain preview/remove operation retires bindings explicitly
+The [enrolled HTTPS flow](enrolled-https-flow.md) shows the request path: browser → shared Fight ingress →
+checkout TLS gateway → owned Unix socket → private relay → Yii Nginx → PHP. The gateway checks the TLS server
+name and exact Host. Yii qualifies the native gateway and relay after Fight verifies normal HTTPS reachability.
+It records the bound host, relay address and that container's Docker ID alias in `var/runtime/enrolled-preview.json`.
+The file describes the current preview only; rerun `bin/up` or the Yii `bin/ingress preview` after recreating the relay.
+
+PHP accepts the enrolled HTTPS scheme only when Nginx's native TCP peer matches the recorded address, that
+alias still resolves to exactly the same address, and the Host exactly matches the binding. Forwarding headers
+do not affect this decision, including on the published HTTP port. Yii's request and native absolute URL
+generator use that scheme and authority. Native TLS remains valid; plain HTTP and unenrolled URLs are unchanged.
+The local Docker operator and the selected checkout's private bridge members are trusted, as in Fight's
+`docs/engineering/ingress-preview/README.md`. This is not production proxy configuration.
+
+`bin/ingress` can use the same discovery pointer when `--supplier` is omitted. Standalone `preview` reads
+`bin/local-domain status` instead of registering a name. It pins an existing binding, or delegates the
+supplier's legacy `<project>.localhost` preview for a linked checkout with no binding, saved origin, or Fight
+checkout marker. The supplier cannot pin the
+absence of a binding, so finish any enrollment changes before running standalone preview. Yii does not report
+an unexpected ready URL or replace its saved origin.
+The supplier's local-domain plan/remove operation retires bindings explicitly
 before source retirement; `bin/down` stops runtime but retains names for restart.
 Project leaves cover the base and one-level wildcard; use explicit certificate
 `renew`/`restore` and refresh affected gateways, preserving the shared CA.
