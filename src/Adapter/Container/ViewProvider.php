@@ -33,10 +33,10 @@ final readonly class ViewProvider implements ServiceProviderInterface
     public function getDefinitions(): array
     {
         $templatesPath = $this->context->root.'/'.$this->context->parameters['app.templates_path'];
-        $view = new View();
 
         return [
-            ViewInterface::class        => $view,
+            ViewInterface::class        => fn (TwigTemplateRenderer $twig): ViewInterface => new View($templatesPath)
+                ->withRenderers(['twig' => $twig]),
             'fight.templates_path'      => static fn (): string => $templatesPath,
             Environment::class          => fn (): Environment => new Environment(new FilesystemLoader($templatesPath)),
             TwigTemplateRenderer::class => TwigTemplateRenderer::class,

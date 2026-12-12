@@ -6,10 +6,11 @@ namespace App\Tests\Unit\Adapter\Http;
 
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\HttpApplicationProvider;
-use App\Adapter\Http\Account\AccountApiBoundary;
-use App\Adapter\Http\Account\AccountResponse;
 use App\Adapter\Http\Account\AccountTransport;
-use App\Adapter\Http\Account\PublicAccountAction;
+use App\Adapter\Http\Action\Api\PublicAccountAction;
+use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
+use App\Adapter\Http\Responder\Api\AccountReadResponder;
+use App\Adapter\Http\Responder\Api\AccountResponse;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -25,6 +26,7 @@ use RuntimeException;
 #[CoversClass(AccountResponse::class)]
 #[CoversClass(AccountTransport::class)]
 #[CoversClass(PublicAccountAction::class)]
+#[CoversClass(AccountReadResponder::class)]
 #[CoversClass(HttpApplicationProvider::class)]
 final class AccountApiTest extends TestCase
 {

@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
+import {
+  BrowserRouter, NavLink, Outlet, Route, Routes, useLocation, useMatch, useNavigate,
+  useNavigationType, useOutletContext,
+} from 'react-router';
 import {
   AccountLinksProvider, ActivationJourney, LoginPage, captureActivation, createAccountSession,
   discardActivationFragment, takeActivation, useAccountSession, useAuthority,
@@ -13,37 +17,45 @@ const runtime: ApiConfiguration = { schemaVersion: 2, apiBasePath: '/api/v1' };
 const brand = { name: 'Fight Yii Console' };
 const startSession = () => createAccountSession(runtime, () => ({ clear() {}, dispose() {} }));
 const secure = location.protocol === 'https:' && window.isSecureContext;
-const activationPage = location.pathname === '/activate';
-if (activationPage) captureActivation(window, location, history);
+if (location.pathname === '/activate') captureActivation(window, location, history);
 const invitation = takeActivation(window);
-const pages = new Set(['/account', '/login', '/activate']);
 const resolveLink: ResolveAccountLink = destination => {
   if (destination === 'home' || destination === 'account') return { href: '/account', requirements: [] };
   if (destination === 'signIn') return { href: '/login', requirements: [] };
   return null;
 };
 
-function Account({ session, email }: { session: AccountSession; email: string }) {
+function Account({ coordinator, email }: { coordinator: AccountSession['coordinator']; email: string }) {
   usePageTitle('Account');
 
   return <section aria-labelledby="account-title">
     <h1 id="account-title">Account</h1>
     <p>Signed in as {email}</p>
-    <Button onClick={() => { void session.coordinator.logout(); }}>Sign out</Button>
+    <Button onClick={() => { void coordinator.logout(); }}>Sign out</Button>
   </section>;
 }
 
-type LocationProps = { path: string; navigate: (path: string, replace?: boolean) => void };
+function NotFound() {
+  usePageTitle('Not Found');
 
-function Workspace({ session, path, navigate }: LocationProps & { session: AccountSession }) {
+  return <section aria-labelledby="not-found-title">
+    <h1 id="not-found-title">Not Found</h1>
+    <p>This page does not exist.</p>
+  </section>;
+}
+
+type WorkspaceSession = Pick<AccountSession, 'coordinator' | 'schemas' | 'authority'>;
+
+function Workspace({ session, signIn }: { session: WorkspaceSession; signIn: boolean }) {
+  const navigate = useNavigate();
   const { coordinator, schemas, authority } = session;
   const progress = useSyncExternalStore(coordinator.subscribe, coordinator.getSnapshot);
   const principal = useAuthority(authority);
   useEffect(() => {
-    if (progress.status === 'authenticated' && principal.status === 'authenticated' && path === '/login') {
-      navigate('/account', true);
+    if (progress.status === 'authenticated' && principal.status === 'authenticated' && signIn) {
+      void navigate('/account', { replace: true });
     }
-  }, [progress.status, principal.status, path, navigate]);
+  }, [progress.status, principal.status, signIn, navigate]);
 
   if (progress.status === 'network-degraded' || progress.status === 'conflict' || principal.status === 'error') {
     return <ContentState kind="error" title="Connection interrupted" message="Your account could not be verified."
@@ -54,31 +66,49 @@ function Workspace({ session, path, navigate }: LocationProps & { session: Accou
     return <ContentState kind="loading" title="Checking your session" message="Waiting for the server." />;
   }
   if (principal.status === 'authenticated' && progress.status === 'authenticated') {
-    return <Account session={session} email={principal.principal.email} />;
+    return <Account coordinator={coordinator} email={principal.principal.email} />;
   }
   return <>
     {progress.signOutUnconfirmed && <p role="status">Signed out here; the server did not confirm sign-out.</p>}
-    {path === '/account' && <p>Sign in to open your account.</p>}
+    {!signIn && <p>Sign in to open your account.</p>}
     <LoginPage service={coordinator} schemas={schemas} />
   </>;
 }
 
-function SessionHost({ path, navigate }: LocationProps) {
-  const { session, retired } = useAccountSession(startSession);
-  if (path === '/activate') return null;
-  if (retired) return <p><a href={location.pathname + location.search}>Reload this page</a> to resume securely.</p>;
-  if (session) return <Workspace session={session} path={path} navigate={navigate} />;
+function WorkspacePage({ signIn = false }: { signIn?: boolean }) {
+  const { session, retired } = useOutletContext<{ session: WorkspaceSession | null; retired: boolean }>();
+  const { pathname, search } = useLocation();
+  if (retired) return <p><a href={pathname + search} data-reload-document>Reload this page</a> to resume securely.</p>;
+  if (session) return <Workspace session={session} signIn={signIn} />;
   return <p role="status">Starting the console…</p>;
 }
 
+function SessionHost() {
+  const account = useAccountSession(startSession);
+  return <Outlet context={account} />;
+}
+
+function Pages() {
+  const account = useMatch('/account');
+  const signIn = useMatch('/login');
+  const inWorkspace = account !== null || signIn !== null;
+  // Start on the first workspace visit and keep that owner across all child routes.
+  const [openedWorkspace, setOpenedWorkspace] = useState(inWorkspace);
+  useEffect(() => {
+    if (inWorkspace) setOpenedWorkspace(true);
+  }, [inWorkspace]);
+  return openedWorkspace || inWorkspace ? <SessionHost /> : <Outlet />;
+}
+
 function App() {
-  const [path, setPath] = useState(location.pathname);
-  const [openedWorkspace, setOpenedWorkspace] = useState(!activationPage);
+  const navigate = useNavigate();
+  const { hash, key } = useLocation();
+  const navigationType = useNavigationType();
+  const isActivation = useMatch('/activate') !== null;
   const main = useRef<HTMLElement>(null);
-  const update = useCallback(() => {
-    setPath(location.pathname);
-    if (location.pathname !== '/activate') setOpenedWorkspace(true);
-  }, []);
+  useEffect(() => {
+    if (navigationType !== 'POP' && !hash) main.current?.focus();
+  }, [hash, key, navigationType]);
   useEffect(() => {
     const discard = () => {
       if (discardActivationFragment(window, location, history)) {
@@ -86,28 +116,21 @@ function App() {
         window.dispatchEvent(new Event('fight:activation-retired'));
       }
     };
-    window.addEventListener('popstate', update);
     window.addEventListener('hashchange', discard);
-    return () => {
-      window.removeEventListener('popstate', update);
-      window.removeEventListener('hashchange', discard);
-    };
-  }, [update]);
+    return () => window.removeEventListener('hashchange', discard);
+  }, []);
 
-  const navigate = useCallback((url: string, replace = false) => {
-    if (replace) history.replaceState(null, '', url);
-    else history.pushState(null, '', url);
-    update();
-    main.current?.focus();
-  }, [update]);
+  // Shared account controls still render plain anchors. Leave document and fragment links to the browser.
   const follow = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-    if (!(link instanceof HTMLAnchorElement) || link.target || link.hasAttribute('download')) return;
+    if (!(link instanceof HTMLAnchorElement) || link.target || link.relList.contains('external') ||
+        link.hasAttribute('download') || link.hasAttribute('data-reload-document')) return;
     const url = new URL(link.href);
-    if (url.origin !== location.origin || !pages.has(url.pathname) || url.hash) return;
+    if (url.protocol !== location.protocol || url.origin !== location.origin ||
+        url.pathname.startsWith('//') || url.hash) return;
     event.preventDefault();
-    if (url.href !== location.href) navigate(url.pathname + url.search);
+    if (url.href !== location.href) void navigate(url.pathname + url.search);
   };
 
   return <BrandProvider brand={brand}><AccountLinksProvider resolve={resolveLink}>
@@ -117,11 +140,18 @@ function App() {
         <div className="container shell-width shell-header-row"><BrandLink brand={brand} href="/account" /></div>
       </header>
       <main id="main-content" className="yii-console container shell-width py-5" ref={main} tabIndex={-1}>
-        {path === '/activate' ? <ActivationJourney runtime={runtime} credential={invitation} /> : <nav aria-label="Console">
-          <a href="/account" aria-current={path === '/account' ? 'page' : undefined}>Account</a>
-          <a href="/login" aria-current={path === '/login' ? 'page' : undefined}>Sign in</a>
+        {!isActivation && <nav aria-label="Console">
+          <NavLink to="/account" end>Account</NavLink>
+          <NavLink to="/login" end>Sign in</NavLink>
         </nav>}
-        {openedWorkspace && <SessionHost path={path} navigate={navigate} />}
+        <Routes>
+          <Route element={<Pages />}>
+            <Route path="/account" element={<WorkspacePage />} />
+            <Route path="/login" element={<WorkspacePage signIn />} />
+            <Route path="/activate" element={<ActivationJourney runtime={runtime} credential={invitation} />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
       </main>
     </div>
   </AccountLinksProvider></BrandProvider>;
@@ -130,5 +160,6 @@ function App() {
 const mount = document.getElementById('account-app');
 if (mount) {
   if (!secure) invitation.clear();
-  createRoot(mount).render(secure ? <App /> : <main><h1>HTTPS required</h1><p>Open the configured secure console address.</p></main>);
+  createRoot(mount).render(secure ? <BrowserRouter><App /></BrowserRouter>
+    : <main><h1>HTTPS required</h1><p>Open the configured secure console address.</p></main>);
 }

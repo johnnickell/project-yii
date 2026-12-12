@@ -9,15 +9,18 @@ use App\Adapter\Console\FirstAdministratorCommand;
 use App\Adapter\Container\AccountConsoleProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\BootstrapInvitations;
-use App\Adapter\Persistence\Account\FirstAdministratorBootstrap;
-use App\Adapter\Persistence\Account\FirstAdministratorReservation;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
 use App\Adapter\Persistence\Account\PendingAccountUser;
-use App\Adapter\Persistence\Account\PendingAccountUsers;
 use App\Adapter\Persistence\Account\PolicyTransaction;
+use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
+use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
+use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
 use App\Adapter\Persistence\Account\StoredInvitationDelivery;
 use App\Adapter\Persistence\Account\StoredInvitationGrant;
+use App\Application\AccessControl\Bootstrap\FirstAdministratorBootstrap;
+use App\Domain\AccessControl\Bootstrap\FirstAdministratorPhase;
+use App\Domain\AccessControl\Bootstrap\FirstAdministratorRecovery;
+use App\Domain\AccessControl\Bootstrap\ReservedAdministrator;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyChangeAction;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyPlan;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedRoleDefinition;
@@ -51,6 +54,8 @@ use Yiisoft\Di\ContainerConfig;
 #[CoversClass(FirstAdministratorBootstrap::class)]
 #[CoversClass(FirstAdministratorCommand::class)]
 #[CoversClass(FirstAdministratorReservation::class)]
+#[CoversClass(FirstAdministratorRecovery::class)]
+#[CoversClass(ReservedAdministrator::class)]
 #[CoversClass(LocalInvitationCredentials::class)]
 #[CoversClass(PendingAccountUser::class)]
 #[CoversClass(PendingAccountUsers::class)]
@@ -79,10 +84,17 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
         self::assertSame(1, $this->runBootstrap($console, self::EMAIL, $write));
         self::assertArrayHasKey('account_first_administrator', $this->tables, $this->fixtureFault);
         $reservation = $this->tables['account_first_administrator'][0];
-        self::assertSame($phase, $reservation['phase']);
+        $sql = new AccountSql($this->connection());
+        $store = new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), new BootstrapInvitations($sql));
+        $current = $store->current();
+        self::assertInstanceOf(ReservedAdministrator::class, $current);
+        self::assertSame($reservation['user_id'], $current->getUserId()->toString());
+        self::assertSame(FirstAdministratorPhase::from($phase), $current->getPhase());
         self::assertCount((int) ($write !== 'account_user'), $this->tables['account_activation_grant'] ?? []);
         self::assertCount((int) ($write === 'complete'), $this->tables['account_user_role'] ?? []);
+        $beforeRefusal = $this->tables;
         self::assertSame(1, $this->runBootstrap($console, 'different@example.test'));
+        self::assertSame($beforeRefusal, $this->tables);
         $this->interruptWrite = '';
         self::assertSame(0, $this->runBootstrap($console, self::EMAIL));
         self::assertSame(0, $this->runBootstrap($console, self::EMAIL));
@@ -154,7 +166,8 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
             'no Role' => $this->tables['account_user_role'] = [],
             'no audit' => $this->tables['account_audit'] = [],
             'duplicate audit' => $this->tables['account_audit'][] = $this->tables['account_audit'][0],
-            'audit ID' => $this->tables['account_first_administrator'][0]['invitation_audit_id'] = self::ROLE,
+            'recorded audit ID' => $this->tables['account_first_administrator'][0]['invitation_audit_id'] = self::ROLE,
+            'audit row ID' => $this->tables['account_audit'][0]['id'] = self::ROLE,
             'grant fact' => $this->changeAudit(0, 'grant_after'),
             'role fact' => $this->changeAudit(1, 'role_id'),
             default => $this->changeAudit(0, 'actor')
@@ -225,7 +238,8 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
         yield 'role membership lost' => ['no Role'];
         yield 'required audit absent' => ['no audit'];
         yield 'ambiguous audit' => ['duplicate audit'];
-        yield 'wrong recorded audit ID' => ['audit ID'];
+        yield 'wrong recorded audit ID' => ['recorded audit ID'];
+        yield 'audit row and payload identify different evidence' => ['audit row ID'];
         yield 'audit does not describe grant' => ['grant fact'];
         yield 'audit does not describe role' => ['role fact'];
         yield 'audit is about another actor' => ['audit actor'];
@@ -348,7 +362,6 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
         $sql = new AccountSql($db);
 
         return new FirstAdministratorBootstrap(
-            $sql,
             new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql),
             new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), new BootstrapInvitations($sql)),
             $query,
@@ -455,7 +468,7 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
      */
     private function rows(string $sql, array $bind): array
     {
-        if ($sql === 'SELECT * FROM account_first_administrator WHERE singleton') {
+        if (str_contains($sql, 'FROM account_first_administrator WHERE singleton')) {
             return $this->tables['account_first_administrator'] ?? [];
         }
 

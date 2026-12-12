@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\PolicyAuditRepository;
 use App\Adapter\Persistence\Account\PolicyTransaction;
+use App\Adapter\Persistence\Account\Repository\PolicyAuditRepository;
 use App\Adapter\Persistence\Account\UtcClock;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;

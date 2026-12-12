@@ -14,7 +14,7 @@ return [
     'app.route_path'         => '/',
     'app.route_name'         => 'home',
     'app.route_methods'      => ['GET'],
-    'app.route_action'       => [App\Adapter\Http\HomeHandler::class, 'handle'],
+    'app.route_action'       => [App\Adapter\Http\Action\Web\HomeAction::class, 'handle'],
     'app.templates_path'     => 'resources/views',
     'app.log_targets'        => [],
     'app.mercure_url'        => 'http://localhost/.well-known/mercure',

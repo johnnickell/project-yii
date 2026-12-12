@@ -17,7 +17,7 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Ready Frontier | [TASK-00037](tasks/00037-TASK.md) | Align Yii application layers and adapters with the Fight CQRS standard | ready-for-agent | — |
+| Ready Frontier | [TASK-00020](tasks/00020-TASK.md) | Change or Recover a Password | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.

@@ -55,7 +55,11 @@ final class AccountShellJourneyTest extends TestCase
         yield 'wrong method' => ['POST', '/login', 'text/html', 405];
         yield 'non-document' => ['GET', '/account', 'application/json', 404];
         yield 'HTML refused' => ['GET', '/account', 'text/html;q=0, */*;q=1', 404];
-        yield 'undeclared page' => ['GET', '/account/password', 'text/html', 404];
+        yield 'undeclared page' => ['GET', '/notapage', 'text/html', 200];
+        yield 'undeclared API-shaped page' => ['GET', '/api/v1/not/a/real/route', 'text/html', 200];
+        yield 'HEAD for API-shaped page' => ['HEAD', '/api/v1/not/a/real/route', 'text/html', 200];
+        yield 'JSON preferred' => ['GET', '/notapage', 'application/json, text/html;q=0.5', 404];
+        yield 'wildcard alone' => ['GET', '/notapage', '*/*', 404];
         yield 'missing asset' => ['GET', '/dist/nonexistent.js', 'text/html', 404];
         yield 'missing operational route' => ['GET', '/health', 'text/html', 404];
     }

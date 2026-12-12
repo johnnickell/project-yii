@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Adapter\Persistence;
 
-use App\Adapter\Persistence\Account\AccountRefreshSessions;
 use App\Adapter\Persistence\Account\AccountSql;
+use App\Adapter\Persistence\Account\Repository\AccountRefreshSessions;
 use App\Adapter\Persistence\Account\StoredRefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;

@@ -9,7 +9,7 @@ use App\Adapter\Console\AccountPolicyCommand;
 use App\Adapter\Container\AccountConsoleProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\RoleCatalog;
+use App\Adapter\Persistence\Account\Repository\RoleCatalog;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyPlan;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Query\PreviewManagedPolicy;

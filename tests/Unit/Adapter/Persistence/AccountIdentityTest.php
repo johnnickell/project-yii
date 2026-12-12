@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Adapter\Persistence;
 
-use App\Adapter\Http\Account\AccountIdentityAction;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BearerAccountContext;
-use App\Adapter\Persistence\Account\PermissionCatalog;
-use App\Adapter\Persistence\Account\RoleCatalog;
+use App\Adapter\Http\Action\Api\AccountIdentityAction;
+use App\Adapter\Http\Responder\Api\AccountReadResponder;
+use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
+use App\Adapter\Persistence\Account\Repository\RoleCatalog;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
@@ -29,6 +30,7 @@ use Yiisoft\Db\Transaction\TransactionInterface;
  * Class AccountIdentityTest
  */
 #[CoversClass(AccountIdentityAction::class)]
+#[CoversClass(AccountReadResponder::class)]
 #[CoversClass(BearerAccountContext::class)]
 #[CoversClass(RoleCatalog::class)]
 #[CoversClass(PermissionCatalog::class)]
@@ -205,7 +207,7 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
 
         return new AccountIdentityAction(
             new AccountTransport(self::ORIGIN, false),
-            new JSendResponseFactory($factory, $factory),
+            new AccountReadResponder(new JSendResponseFactory($factory, $factory)),
             $clock,
             static fn (): JwtDecoder => new JwtDecoder(str_repeat($rotated ? '2b' : '1a', 32)),
             static fn (): PdoConnectionInterface => $db

@@ -8,12 +8,14 @@ use App\Adapter\Account\RandomRefreshCredentials;
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Container\ProviderContext;
-use App\Adapter\Http\Account\AccountApiBoundary;
-use App\Adapter\Http\Account\AccountIdentityAction;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
-use App\Adapter\Http\Account\AccountShell;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BearerAccountContext;
+use App\Adapter\Http\Action\Api\AccountIdentityAction;
+use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
+use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
+use App\Adapter\Http\Responder\Api\AccountReadResponder;
+use App\Adapter\Http\Responder\Web\AccountShellResponder;
 use App\Adapter\Persistence\Account\AccountSql;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
@@ -44,7 +46,8 @@ use Yiisoft\Yii\Http\Application;
 #[CoversClass(AccountApiBoundary::class)]
 #[CoversClass(AccountIdentityAction::class)]
 #[CoversClass(BearerAccountContext::class)]
-#[CoversClass(AccountShell::class)]
+#[CoversClass(AccountShellResponder::class)]
+#[CoversClass(ConsoleDocumentAction::class)]
 #[CoversClass(RandomRefreshCredentials::class)]
 final class HttpApplicationProviderTest extends TestCase
 {
@@ -81,7 +84,10 @@ final class HttpApplicationProviderTest extends TestCase
         $definition = $provider->getDefinitions()[AccountIdentityAction::class];
         self::assertIsCallable($definition);
         $factory = new Psr17Factory();
-        $action = $definition(new AccountTransport($origin, $csrf), new JSendResponseFactory($factory, $factory));
+        $action = $definition(
+            new AccountTransport($origin, $csrf),
+            new AccountReadResponder(new JSendResponseFactory($factory, $factory))
+        );
         self::assertInstanceOf(AccountIdentityAction::class, $action);
         $now = new DateTimeImmutable();
         $token = new JwtEncoder(str_repeat('66', 32))->encode([
@@ -160,11 +166,38 @@ final class HttpApplicationProviderTest extends TestCase
         $home = $application->handle(new ServerRequest('GET', '/'));
         self::assertSame(200, $home->getStatusCode());
         self::assertFalse($home->hasHeader('Cache-Control'));
-        self::assertSame(500, $application->handle(new ServerRequest('GET', '/missing'))->getStatusCode());
+        self::assertSame(404, $container->get(ConsoleDocumentAction::class)
+            ->handle(new ServerRequest('GET', '/missing'))->getStatusCode());
 
         $console = new ConfiguredApplicationFactory($root)->createApplication()
             ->handle(new ServerRequest('GET', '/login', ['Accept' => 'text/html']));
         self::assertSame(200, $console->getStatusCode());
         self::assertStringContainsString('id="account-app"', (string) $console->getBody());
+    }
+
+    /**
+     * Matched account documents accept HTML even when a true miss would prefer JSON
+     */
+    public function testMixedAcceptOnMatchedDocumentAndRouterMiss(): void
+    {
+        $factory = new ConfiguredApplicationFactory(dirname(__DIR__, 4));
+        $headers = ['Accept' => 'Text/HTML;q=0.5, application/json'];
+        $origin = 'https://yii.example.test';
+
+        $matched = $factory->createApplication()->handle(new ServerRequest('GET', $origin.'/account', $headers));
+        self::assertSame(200, $matched->getStatusCode());
+        self::assertStringContainsString('id="account-app"', (string) $matched->getBody());
+        $missed = $factory->createApplication()->handle(new ServerRequest('GET', $origin.'/notapage', $headers));
+        self::assertSame(404, $missed->getStatusCode());
+        self::assertSame('application/json', $missed->getHeaderLine('Content-Type'));
+        self::assertStringContainsString('Resource not found.', (string) $missed->getBody());
+
+        $head = $factory->createApplication()->handle(new ServerRequest('HEAD', $origin.'/account', $headers));
+        self::assertSame(200, $head->getStatusCode());
+        self::assertSame('text/html; charset=utf-8', $head->getHeaderLine('Content-Type'));
+        self::assertSame('', (string) $head->getBody());
+        $wrongMethod = $factory->createApplication()->handle(new ServerRequest('POST', $origin.'/account', $headers));
+        self::assertSame(405, $wrongMethod->getStatusCode());
+        self::assertSame('GET, HEAD', $wrongMethod->getHeaderLine('Allow'));
     }
 }

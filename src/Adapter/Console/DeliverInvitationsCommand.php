@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Adapter\Console;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\FirstAdministratorReservation;
+use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
+use App\Domain\AccessControl\Bootstrap\FirstAdministratorPhase;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvitationDelivery;
-use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\ExpiredCredentialDelivery;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
@@ -58,16 +58,18 @@ final class DeliverInvitationsCommand extends Command
             $retired = 0;
             $delivered = 0;
             foreach ([...$expired, ...$due] as $item) {
-                $row = $this->reservation->current();
+                $reservation = $this->reservation->current();
                 $id = $item->getDeliveryId();
                 if (
-                    !$id instanceof ActivationDeliveryId || $row === null || $row['phase'] !== 'complete'
-                    || $row['delivery_id'] !== $id->toString() || $row['user_id'] !== $item->getUserId()->toString()
+                    !$id instanceof ActivationDeliveryId || $reservation === null
+                    || $reservation->getPhase() !== FirstAdministratorPhase::COMPLETE
+                    || $reservation->getDeliveryId()?->equals($id) !== true
+                    || !$reservation->getUserId()->equals($item->getUserId())
                 ) {
                     throw new LogicException('Discovered work does not belong to the completed bootstrap.');
                 }
 
-                $actor = SystemId::fromString((string) $row['actor_id']);
+                $actor = $reservation->getActorId();
                 $user = $item->getUserId();
                 $isExpiry = $item instanceof ExpiredCredentialDelivery;
                 $this->commands->execute(match ($isExpiry) {
