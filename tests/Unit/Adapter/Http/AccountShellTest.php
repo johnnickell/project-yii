@@ -79,16 +79,24 @@ final class AccountShellTest extends TestCase
     }
 
     /**
-     * Tests that the actual UTF-8 HTML representation outranks lower-quality JSON
+     * Tests that matching HTML outranks lower-quality JSON regardless of parameter order
      */
-    public function testMatchingHtmlCharsetParticipatesInRanking(): void
+    #[DataProvider('matchingHtmlRanges')]
+    public function testMatchingHtmlCharsetParticipatesInRanking(string $html): void
     {
         $response = $this->shell(static fn (): false => false)->handle(new ServerRequest('GET', '/notapage', [
-            'Accept' => 'text/html;charset=utf-8;q=1, application/json;q=0.4'
+            'Accept' => $html.', application/json;q=0.4'
         ]));
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('text/html; charset=utf-8', $response->getHeaderLine('Content-Type'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function matchingHtmlRanges(): iterable
+    {
+        yield 'charset first' => ['text/html;charset=utf-8;q=0.9'];
+        yield 'quality first' => ['text/html;q=0.9;charset=utf-8'];
     }
 
     /**

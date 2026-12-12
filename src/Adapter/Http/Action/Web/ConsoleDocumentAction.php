@@ -69,21 +69,45 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
     {
         $best = '';
         $quality = 0.0;
-        $html = 'text/html(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?';
-        $pattern = '~^\s*('.$html.'|application/json)\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$~iD';
         foreach (explode(',', $request->getHeaderLine('Accept')) as $range) {
-            if (preg_match($pattern, $range, $parts) !== 1) {
+            $parameters = explode(';', $range);
+            if (preg_match('~^\s*(text/html|application/json)\s*$~iD', array_shift($parameters), $parts) !== 1) {
                 continue;
             }
 
-            $weight = (float) ($parts[2] ?? '1');
+            $type = strtolower($parts[1]);
+            $weight = $this->weight($parameters, $type === 'text/html');
             if ($weight > $quality) {
                 $quality = $weight;
-                $best = strtolower($parts[1]);
+                $best = $type;
             }
         }
 
         return $best;
+    }
+
+    /**
+     * Returns the weight of a matching range, reading each supported parameter at most once in either order
+     *
+     * @phpstan-param list<string> $parameters
+     */
+    private function weight(array $parameters, bool $allowCharset): float
+    {
+        $weight = null;
+        foreach ($parameters as $parameter) {
+            if ($allowCharset && preg_match('~^\s*charset\s*=\s*(?:utf-8|"utf-8")\s*$~iD', $parameter) === 1) {
+                $allowCharset = false;
+            } elseif (
+                $weight === null
+                && preg_match('~^\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)\s*$~iD', $parameter, $parts) === 1
+            ) {
+                $weight = (float) $parts[1];
+            } else {
+                return 0.0;
+            }
+        }
+
+        return $weight ?? 1.0;
     }
 
     /**
