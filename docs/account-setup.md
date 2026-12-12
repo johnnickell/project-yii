@@ -3,7 +3,8 @@
 This local operator procedure prepares the account catalog, applies the managed policy, and invites the first
 administrator. The invitation is consumed through the browser, not by an operator command. The account API provides
 CSRF bootstrap, public form metadata, activation, sign-in, bearer-only `/api/v1/me`, refresh and logout. It does not
-expose Agent operations or establish stable User authority.
+expose Agent operations or establish stable User authority. See the [account console flow](engineering/account-console-flow.md)
+for the browser, Yii and AccessControl responsibilities during sign-in and recovery.
 
 The account API stays closed unless `YII_ACCOUNT_ORIGIN` names the exact verified HTTPS origin seen by Yii.
 CSRF bootstrap separately requires `YII_ACCOUNT_CSRF_KEY`, a private 32-byte key encoded as 64 lowercase hex
