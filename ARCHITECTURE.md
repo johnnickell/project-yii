@@ -28,7 +28,9 @@ audit. The login email limit commits on a separate connection, so a rejected pas
 activation and login replace both cookies; refresh replaces only the refresh cookie. The bounded refresh conflict
 returns no access token or cookie change; cookie clearing after a server failure does not assert revocation.
 
-Yii retains the original native method boundaries at `/login`, `/activate` and `/account`. After a true route
+Yii retains the original native method boundaries at `/login`, `/activate` and `/account`. These matched
+routes serve the shell when a document explicitly accepts HTML, even if it lists JSON at a higher quality.
+After a true route
 miss, an explicit HTML preference on a `GET` or `HEAD` document request serves the same console shell, except
 on reserved asset and operational paths. JSON preferences get a redacted JSON `404`; a missing or wildcard-only
 `Accept` does not opt into the shell. The shell responder uses Fight Common's `TemplateEngine` with the configured
@@ -37,8 +39,9 @@ owner remains scoped to the workspace. Browser verification still requires a qua
 See [client preparation](docs/account-setup.md#prepare-the-console-assets).
 
 Yii owns the first-administrator bootstrap orchestration in `Application/AccessControl/Bootstrap`, behind an
-adapter that admits a trusted console operator. Its Domain reservation contract describes the durable progress
-and fence without importing Yii. The PostgreSQL repository implements it; private Mailpit transport is separate
+adapter that admits a trusted console operator. The PostgreSQL repository holds the existing fence and returns
+typed reservation and package evidence. Domain checks the confirmed identity and verifies progress before
+Application acknowledges it or dispatches the next package command. Private Mailpit transport stays separate
 from the invitation repository. Other account use cases continue to use the published package services directly.
 
 The web entrypoint and behavioral tests share `ConfiguredApplicationFactory`. Project-owned bounded providers supply

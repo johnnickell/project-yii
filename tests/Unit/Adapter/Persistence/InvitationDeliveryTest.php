@@ -200,7 +200,9 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
             'phase'       => $phase,
             'delivery_id' => $id->toString(),
             'user_id'     => $userId->toString(),
-            'actor_id'    => $actorId->toString()
+            'actor_id'    => $actorId->toString(),
+            'email'       => 'admin@example.test',
+            'role_id'     => self::ROLE
         ]]);
         $clock = $this->createStub(Clock::class);
         $at = $expired ? $expiry : $time;

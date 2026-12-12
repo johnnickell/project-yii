@@ -174,4 +174,30 @@ final class HttpApplicationProviderTest extends TestCase
         self::assertSame(200, $console->getStatusCode());
         self::assertStringContainsString('id="account-app"', (string) $console->getBody());
     }
+
+    /**
+     * Matched account documents accept HTML even when a true miss would prefer JSON
+     */
+    public function testMixedAcceptOnMatchedDocumentAndRouterMiss(): void
+    {
+        $factory = new ConfiguredApplicationFactory(dirname(__DIR__, 4));
+        $headers = ['Accept' => 'Text/HTML;q=0.5, application/json'];
+        $origin = 'https://yii.example.test';
+
+        $matched = $factory->createApplication()->handle(new ServerRequest('GET', $origin.'/account', $headers));
+        self::assertSame(200, $matched->getStatusCode());
+        self::assertStringContainsString('id="account-app"', (string) $matched->getBody());
+        $missed = $factory->createApplication()->handle(new ServerRequest('GET', $origin.'/notapage', $headers));
+        self::assertSame(404, $missed->getStatusCode());
+        self::assertSame('application/json', $missed->getHeaderLine('Content-Type'));
+        self::assertStringContainsString('Resource not found.', (string) $missed->getBody());
+
+        $head = $factory->createApplication()->handle(new ServerRequest('HEAD', $origin.'/account', $headers));
+        self::assertSame(200, $head->getStatusCode());
+        self::assertSame('text/html; charset=utf-8', $head->getHeaderLine('Content-Type'));
+        self::assertSame('', (string) $head->getBody());
+        $wrongMethod = $factory->createApplication()->handle(new ServerRequest('POST', $origin.'/account', $headers));
+        self::assertSame(405, $wrongMethod->getStatusCode());
+        self::assertSame('GET, HEAD', $wrongMethod->getHeaderLine('Allow'));
+    }
 }

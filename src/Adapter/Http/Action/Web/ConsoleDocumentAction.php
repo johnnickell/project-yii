@@ -60,7 +60,7 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
             return $request->getMethod() === 'HEAD' ? $response->withBody($this->streams->createStream()) : $response;
         }
 
-        return $this->documentResponse($request, $preferred);
+        return $this->documentResponse($request, $preferred === 'text/html');
     }
 
     /**
@@ -68,7 +68,25 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
      */
     public function document(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->documentResponse($request, $this->preferred($request));
+        return $this->documentResponse($request, $this->acceptsHtml($request));
+    }
+
+    /**
+     * Checks the original HTML-only route contract without comparing media preferences
+     */
+    private function acceptsHtml(ServerRequestInterface $request): bool
+    {
+        foreach (explode(',', $request->getHeaderLine('Accept')) as $range) {
+            $parameters = array_map(trim(...), explode(';', strtolower($range)));
+            if (array_shift($parameters) !== 'text/html') {
+                continue;
+            }
+
+            return array_all($parameters, static fn (string $parameter): bool =>
+                preg_match('/^q\s*=\s*(?:1(?:\.0{0,3})?|0\.(?!0+$)\d{1,3})$/D', $parameter) === 1);
+        }
+
+        return false;
     }
 
     /**
@@ -97,12 +115,12 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
     /**
      * Returns the shell only for an HTML document request
      */
-    private function documentResponse(ServerRequestInterface $request, string $preferred): ResponseInterface
+    private function documentResponse(ServerRequestInterface $request, bool $html): ResponseInterface
     {
         $method = $request->getMethod();
         $destination = $request->getHeaderLine('Sec-Fetch-Dest');
         if (
-            $preferred === 'text/html' && ($method === 'GET' || $method === 'HEAD')
+            $html && ($method === 'GET' || $method === 'HEAD')
             && ($destination === '' || $destination === 'document')
         ) {
             return $this->shell->respond($method === 'HEAD');

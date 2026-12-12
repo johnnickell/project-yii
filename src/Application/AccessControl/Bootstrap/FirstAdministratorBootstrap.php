@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Application\AccessControl\Bootstrap;
 
+use App\Domain\AccessControl\Bootstrap\FirstAdministratorPhase;
+use App\Domain\AccessControl\Bootstrap\FirstAdministratorRecovery;
 use App\Domain\AccessControl\Bootstrap\FirstAdministratorReservationStore;
+use App\Domain\AccessControl\Bootstrap\ReservedAdministrator;
 use Closure;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
@@ -86,7 +89,13 @@ final readonly class FirstAdministratorBootstrap
             $this->transaction->commitTransactional(function () use ($email): void {
                 $role = $this->reservedRole();
                 if ($this->reservation->current() === null) {
-                    $this->reservation->reserve($email, $role);
+                    FirstAdministratorRecovery::requireAvailable($this->reservation, $email, $role);
+                    $this->reservation->reserve(new ReservedAdministrator(
+                        UserId::generate(),
+                        $email,
+                        SystemId::generate(),
+                        $role
+                    ));
                 }
             });
 
@@ -110,28 +119,20 @@ final readonly class FirstAdministratorBootstrap
     private function next(EmailAddress $email): InvitePendingUser|AssignRoleToUser|null
     {
         $role = $this->reservedRole();
-        $row = $this->reservation->current() ?? throw new LogicException('The reservation is missing.');
-        $verified = $this->reservation->verify($row, $email, $role);
-        $phase = $verified['phase'];
-        $user = UserId::fromString((string) $row['user_id']);
-        $actor = SystemId::fromString((string) $row['actor_id']);
-
-        if ($phase === 'reserved') {
-            return new InvitePendingUser($actor, $user, $email);
+        $current = $this->reservation->current() ?? throw new LogicException('The reservation is missing.');
+        $verified = FirstAdministratorRecovery::verify($this->reservation, $current, $email, $role);
+        $phase = $verified->getPhase();
+        if ($phase !== $current->getPhase()) {
+            $this->reservation->acknowledge($verified);
         }
 
-        if ($phase === 'invited') {
-            if ($row['phase'] === 'reserved') {
-                $this->reservation->acknowledge($verified, 'invited');
-            }
+        $user = $verified->getUserId();
+        $actor = $verified->getActorId();
 
-            return new AssignRoleToUser($actor, $user, $role);
-        }
-
-        if ($phase === 'assigned') {
-            $this->reservation->acknowledge($verified, 'complete');
-        }
-
-        return null;
+        return match ($phase) {
+            FirstAdministratorPhase::RESERVED => new InvitePendingUser($actor, $user, $email),
+            FirstAdministratorPhase::INVITED => new AssignRoleToUser($actor, $user, $role),
+            FirstAdministratorPhase::ASSIGNED, FirstAdministratorPhase::COMPLETE => null
+        };
     }
 }

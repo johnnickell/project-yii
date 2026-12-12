@@ -32,8 +32,8 @@ final class AccountShellTest extends TestCase
             'file' => 'assets/app-Hash.js',
             'css'  => ['assets/app-Hash.css', 'https://off-origin.example/test.css']
         ]], JSON_THROW_ON_ERROR));
-        $request = new ServerRequest('GET', '/account', ['Accept' => 'Text/HTML;q=0.8, application/json;q=0.5']);
-        $body = (string) $shell->handle($request)->getBody();
+        $request = new ServerRequest('GET', '/account', ['Accept' => 'Text/HTML;q=0.5, application/json']);
+        $body = (string) $shell->document($request)->getBody();
         self::assertStringContainsString('src="/dist/assets/app-Hash.js"', $body);
         self::assertStringContainsString('href="/dist/assets/app-Hash.css"', $body);
         self::assertStringNotContainsString('off-origin.example', $body);
@@ -78,9 +78,12 @@ final class AccountShellTest extends TestCase
             ...$accept, 'Sec-Fetch-Dest' => 'script'
         ]))->getStatusCode());
         self::assertSame(404, $shell->handle(new ServerRequest('GET', '/activate', [
+            'Accept' => 'text/html;q=0, */*'
+        ]))->getStatusCode());
+        self::assertSame(404, $shell->document(new ServerRequest('GET', '/activate', [
             'Accept' => 'application/json, text/html;q=0, */*'
         ]))->getStatusCode());
-        self::assertSame(404, $shell->handle(new ServerRequest('GET', '/activate'))->getStatusCode());
+        self::assertSame(404, $shell->document(new ServerRequest('GET', '/activate'))->getStatusCode());
     }
 
     /**

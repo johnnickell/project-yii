@@ -36,7 +36,10 @@ deptrac:
               - &native_php_values { type: php_internal, value: '^(?:DateInterval|DateTimeImmutable|DateTimeInterface|DateTimeZone)$' }
         - name: NativePhpOrchestration
           collectors:
-              - &native_php_orchestration { type: php_internal, value: '^(?:Closure|LogicException)$' }
+              - &native_php_orchestration { type: php_internal, value: '^Closure$' }
+        - name: NativePhpInvariantFailure
+          collectors:
+              - &native_php_invariant_failure { type: php_internal, value: '^LogicException$' }
         - name: NativePhp
           collectors:
               - type: bool
@@ -45,6 +48,7 @@ deptrac:
                 must_not:
                     - *native_php_values
                     - *native_php_orchestration
+                    - *native_php_invariant_failure
         - name: ThirdParty
           collectors:
               - type: bool
@@ -57,12 +61,14 @@ deptrac:
     ruleset:
         Domain:
             - NativePhpValues
+            - NativePhpInvariantFailure
             - FightCommon
             - AccessControlDomain
         Application:
             - Domain
             - NativePhpValues
             - NativePhpOrchestration
+            - NativePhpInvariantFailure
             - FightCommon
             - AccessControlDomain
             - AccessControlApplication
@@ -72,6 +78,7 @@ deptrac:
             - Domain
             - NativePhpValues
             - NativePhpOrchestration
+            - NativePhpInvariantFailure
             - NativePhp
             - FightCommon
             - AccessControlDomain
