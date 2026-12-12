@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .ingress_client import ensure, executable, preview, supplier as discover
+from .ingress_client import current_binding, executable, preview, supplier as discover
 from .resources import Hold, require
 from .runtime import selected
 
@@ -35,7 +35,7 @@ def main():
         require(args.action == 'certificate', 'Certificate action belongs to the certificate command')
         command += ['--certificate-action', args.certificate_action]
     if args.action == 'preview':
-        binding = ensure(supplier, safe, checkout)
+        binding = current_binding(supplier, safe, checkout)
         preview(supplier, safe, checkout, project, binding)
         return 0
     return subprocess.run(command, cwd=supplier).returncode

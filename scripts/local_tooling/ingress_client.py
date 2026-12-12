@@ -39,26 +39,53 @@ def supplier():
     return Path(value)
 
 
-def ensure(provider, root, checkout, task=None):
-    executable(provider, 'ingress')
-    args = [executable(provider, 'local-domain'), 'ensure', '--project-root', root]
-    if checkout != root:
-        args += ['--worktree', checkout]
-    if task:
-        args += ['--task', task]
-    result = subprocess.run(args, capture_output=True, text=True)
-    require(result.returncode == 0, result.stderr.strip() or 'Fight local host registration failed')
-    binding = json.loads(result.stdout)
-    if binding is None:
-        return None
+def local_domain(provider, action, *options):
+    result = subprocess.run([executable(provider, 'local-domain'), action, *options],
+                            capture_output=True, text=True)
+    require(result.returncode == 0, result.stderr.strip() or 'Fight local-domain ' + action + ' failed')
+    return json.loads(result.stdout)
+
+
+def valid_binding(binding):
     label = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
     require(isinstance(binding, dict)
             and isinstance(binding.get('id'), str)
             and re.fullmatch(r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}', binding['id'])
             and isinstance(binding.get('host'), str) and len(binding['host']) <= 253
             and re.fullmatch(label + r'(?:\.' + label + r')+', binding['host']),
-            'Invalid enrolled binding from Fight local-domain ensure')
+            'Invalid enrolled binding from Fight local-domain')
     return binding
+
+
+def ensure(provider, root, checkout, task=None):
+    executable(provider, 'ingress')
+    options = ['--project-root', root]
+    if checkout != root:
+        options += ['--worktree', checkout]
+    if task:
+        options += ['--task', task]
+    binding = local_domain(provider, 'ensure', *options)
+    return None if binding is None else valid_binding(binding)
+
+
+def git_admin(checkout):
+    return Path(text(['git', 'rev-parse', '--absolute-git-dir'], checkout)).resolve()
+
+
+def current_binding(provider, root, checkout):
+    # Status is read-only. Preview validates any selected row against native checkout identity.
+    inventory = local_domain(provider, 'status')
+    require(isinstance(inventory, dict) and inventory.get('version') in (1, 2)
+            and isinstance(inventory.get('projects'), dict), 'Invalid Fight local-domain status inventory')
+    projects = inventory['projects']
+    if str(root) not in projects:
+        return None
+    project = projects[str(root)]
+    require(isinstance(project, dict) and isinstance(project.get('bindings'), dict),
+            'Invalid project bindings in Fight local-domain status')
+    key = git_admin(checkout).relative_to(git_admin(root)).as_posix()
+    bindings = project['bindings']
+    return valid_binding(bindings[key]) if key in bindings else None
 
 
 def origin_file(checkout):
@@ -67,10 +94,23 @@ def origin_file(checkout):
     return path
 
 
-def clear_origin(checkout):
-    path = origin_file(checkout)
-    if path.exists():
-        write_private(path, 'null\n')
+def saved_origin(checkout):
+    try:
+        return origin_file(checkout).read_text().strip() != 'null'
+    except FileNotFoundError:
+        return False
+
+
+def require_no_known_enrollment(checkout):
+    marker = git_admin(checkout) / 'fight-local-checkout-id'
+    require(not (saved_origin(checkout) or marker.exists() or marker.is_symlink()),
+            'Fight ingress supplier not discovered for this enrolled checkout; '
+            'set FIGHT_INGRESS_SUPPLIER or restore local-domain discovery')
+
+
+def require_unbound(checkout):
+    require(not saved_origin(checkout), 'Fight returned no binding for a checkout with saved HTTPS origin; '
+            'reconcile the selected supplier and enrollment before retrying')
 
 
 def owned_container(checkout, project, service):
@@ -133,15 +173,15 @@ def preview(provider, root, checkout, project, binding):
         args += ['--worktree', checkout]
     if binding is not None:
         args += ['--expect-binding', binding['id'] + ':' + binding['host']]
+    else:
+        require_unbound(checkout)
     result = subprocess.run(args, capture_output=True, text=True)
     require(result.returncode == 0, result.stderr.strip() or 'Fight ingress preview failed')
     if result.stderr:
         print(result.stderr.rstrip(), file=sys.stderr, flush=True)
+    ready = 'Project preview ready: https://' + (binding['host'] if binding is not None else project + '.localhost')
+    require(ready in result.stdout.splitlines(), 'Fight ingress did not confirm the selected HTTPS URL; '
+            'check for an enrollment change before retrying')
     if binding is not None:
-        ready = 'Project preview ready: https://' + binding['host']
-        require(ready in result.stdout.splitlines(), 'Fight ingress did not confirm the exact enrolled HTTPS URL')
         qualify_origin(root, checkout, project, binding)
-        print(ready, flush=True)
-    else:
-        clear_origin(checkout)
-        print(result.stdout.strip(), flush=True)
+    print(ready, flush=True)

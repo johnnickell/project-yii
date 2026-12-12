@@ -172,9 +172,12 @@ local registry, including build-only preparation. Existing bindings remain stabl
 new worktrees may infer a TASK only from `feature/task-NNNNN-*` and its actual record.
 An explicit TASK that conflicts with the selected TASK branch or existing binding is refused. Startup passes
 Fight the exact `id:host` from `local-domain ensure` using `bin/ingress preview --expect-binding`. It never
-retries without that expectation. Main uses its explicitly assigned base name. A missing configured supplier,
-changed binding, invalid certificate, or broken route prevents HTTPS readiness. Startup does not enroll trust,
-restart shared services, or import data.
+retries without that expectation. Main uses its explicitly assigned base name. If discovery is missing for a
+checkout with a saved HTTPS origin or Fight checkout marker, startup stops before Compose. Restore discovery
+or set `FIGHT_INGRESS_SUPPLIER`; do not erase the saved state to make startup proceed. If a configured supplier
+reports no binding for a saved origin, reconcile the selected supplier and enrollment before retrying. A changed
+binding, invalid certificate, or broken route prevents HTTPS readiness. Startup does not enroll trust, restart
+shared services, or import data.
 
 The enrolled request path is browser → shared Fight ingress → checkout TLS gateway → owned Unix socket →
 private relay → Yii Nginx → PHP. The gateway checks the TLS server name and exact Host. Yii qualifies the
@@ -189,8 +192,12 @@ generator use that scheme and authority. Native TLS remains valid; plain HTTP an
 The local Docker operator and the selected checkout's private bridge members are trusted, as in Fight's
 `docs/engineering/ingress-preview/README.md`. This is not production proxy configuration.
 
-`bin/ingress` can use the same discovery pointer when `--supplier` is omitted.
-The supplier's local-domain preview/remove operation retires bindings explicitly
+`bin/ingress` can use the same discovery pointer when `--supplier` is omitted. Standalone `preview` reads
+`bin/local-domain status` instead of registering a name. It pins an existing binding, or delegates the
+supplier's legacy `<project>.localhost` preview for an unbound linked checkout. The supplier cannot pin the
+absence of a binding, so finish any enrollment changes before running standalone preview. Yii does not report
+an unexpected ready URL or replace its saved origin.
+The supplier's local-domain plan/remove operation retires bindings explicitly
 before source retirement; `bin/down` stops runtime but retains names for restart.
 Project leaves cover the base and one-level wildcard; use explicit certificate
 `renew`/`restore` and refresh affected gateways, preserving the shared CA.

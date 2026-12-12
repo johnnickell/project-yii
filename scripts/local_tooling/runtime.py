@@ -234,7 +234,7 @@ def main(root):
         return subprocess.run(['docker', *argv], cwd=root).returncode
     provider, binding = None, None
     if args.action == 'up':
-        from .ingress_client import clear_origin, ensure, preview, supplier
+        from .ingress_client import ensure, preview, require_no_known_enrollment, require_unbound, supplier
 
         require(not argv, 'Unexpected up arguments')
         safe, checkout, project, entry, isolated = selected(root, args.worktree, main=True)
@@ -248,11 +248,15 @@ def main(root):
             branch_task = re.match(r'feature/(task-[0-9]{5})(?:-|$)', entry['branch'])
             require(branch_task is None or branch_task[1].upper() == args.task,
                     '--task conflicts with the selected worktree branch')
-        guard(safe, checkout, project)
         if configuration(root).get('https_preview'):
             provider = supplier()
-            if provider is not None:
-                binding = ensure(provider, safe, checkout, args.task)
+            if provider is None:
+                require_no_known_enrollment(checkout)
+        guard(safe, checkout, project)
+        if provider is not None:
+            binding = ensure(provider, safe, checkout, args.task)
+            if binding is None:
+                require_unbound(checkout)
     command, env, selection = compose(root, args.worktree, main=args.action == 'up')
     safe, checkout, project, entry, isolated = selection
     if args.action != 'up':
@@ -271,8 +275,6 @@ def main(root):
         if setup:
             run(setup, checkout, env=env)
         if not args.build_only:
-            if binding is None:
-                clear_origin(checkout)
             run([*command, 'up', '--detach', '--no-build', '--wait', '--wait-timeout', '120'], checkout, env=env)
             if binding is not None:
                 preview(provider, safe, checkout, project, binding)
