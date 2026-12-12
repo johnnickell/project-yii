@@ -16,16 +16,15 @@ use PHPUnit\Framework\TestCase;
 final class HttpApplicationTest extends TestCase
 {
     /**
-     * Tests the configured home request
+     * Tests the configured home document request
      */
-    public function testAConfiguredRequestReachesTheHomeRoute(): void
+    public function testAConfiguredDocumentRequestReachesTheShell(): void
     {
         $response = new ConfiguredApplicationFactory(dirname(__DIR__, 2))
             ->createApplication()
-            ->handle(new ServerRequest('GET', 'http://localhost/'));
+            ->handle(new ServerRequest('GET', 'http://localhost/', ['Accept' => 'text/html']));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame('home', $response->getHeaderLine('X-Route-Name'));
-        self::assertStringContainsString('<h1>Hello, Fight Yii!</h1>', (string) $response->getBody());
+        self::assertStringContainsString('id="account-app"', (string) $response->getBody());
     }
 }

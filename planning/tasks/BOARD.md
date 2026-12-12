@@ -23,10 +23,14 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Ready Frontier | [TASK-00021](00021-TASK.md) | View and Revoke Own Sessions | ready-for-agent | — |
+| Active Work | [TASK-00039](00039-TASK.md) | Align Yii account actions, SQL repositories, and SPA routing with Fight CQRS | in-progress | — |
 <!-- /planning:next -->
 
 ## Now
+
+The maintainer prioritizes [TASK-00039 — Align Yii account actions, SQL repositories, and SPA routing with Fight CQRS](00039-TASK.md)
+before session self-service in [TASK-00021](00021-TASK.md). Use the refactor to settle the conventions for
+existing adapters before adding more account operations.
 
 [Publication closeout](../CONVENTIONS.md#publication-closeout) retires the former delivery-marker/queue and
 recurring reconciliation duties described in the historical checkpoint below. Land closes accepted TASK/current
@@ -102,7 +106,9 @@ work routing.
 ## Active Work
 
 <!-- planning:active -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00039](00039-TASK.md) | Align Yii account actions, SQL repositories, and SPA routing with Fight CQRS | — | in-progress | — | — |
 <!-- /planning:active -->
 
 ## Ready Frontier

@@ -34,11 +34,9 @@ latest recovery generation and issuing authority under a short writer lock. It r
 Mailpit outside the transaction. See the [password flow](docs/account-setup.md#password-change-and-recovery-flow).
 No scheduling is added here.
 
-Yii retains the original native method boundaries at `/login`, `/activate` and `/account`. These matched
-routes serve the shell when a document explicitly accepts HTML, even if it lists JSON at a higher quality.
-After a true route
-miss, an explicit HTML preference on a `GET` or `HEAD` document request serves the same console shell, except
-on reserved asset and operational paths. JSON preferences get a redacted JSON `404`; a missing or wildcard-only
+Yii has no explicit React page routes, including `/`. Only after a true native route miss can a `GET` or
+`HEAD` document request that explicitly prefers HTML receive the shared shell. Reserved asset and operational
+paths are excluded. Configured routes and actual API routes still use Yii's own method handling. JSON preferences get a redacted JSON `404`; a missing or wildcard-only
 `Accept` does not opt into the shell. The shell responder uses Fight Common's `TemplateEngine` with the configured
 Twig renderer. The React host owns page selection, including Not Found, and same-document navigation. Its session
 owner remains scoped to the workspace. Browser verification still requires a qualified HTTPS origin.
@@ -48,7 +46,9 @@ Yii owns the first-administrator bootstrap orchestration in `Application/AccessC
 adapter that admits a trusted console operator. The PostgreSQL repository holds the existing fence and returns
 typed reservation and package evidence. Domain checks the confirmed identity and verifies progress before
 Application acknowledges it or dispatches the next package command. Private Mailpit transport stays separate
-from the invitation repository. Other account use cases continue to use the published package services directly.
+from the invitation repository. Each account API operation has a single handler method and a responder. Reset issuance dispatches the published
+command on the web container's synchronous bus; the other mutation actions use typed AccessControl lifecycles
+where no equivalent message exists. The console shares one command bus and one policy preview query bus.
 See [native route decisions and bootstrap responsibilities](docs/engineering/account-routing-and-bootstrap.md)
 for the source-pinned views.
 

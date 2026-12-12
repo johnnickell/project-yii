@@ -25,7 +25,8 @@ final class ConfiguredApplicationFactoryTest extends TestCase
         $factory = new ConfiguredApplicationFactory(dirname(__DIR__, 4));
 
         self::assertInstanceOf(Container::class, $factory->createContainer());
-        self::assertSame(200, $factory->createApplication()->handle(new ServerRequest('GET', '/'))->getStatusCode());
+        $document = new ServerRequest('GET', '/', ['Accept' => 'text/html']);
+        self::assertSame(200, $factory->createApplication()->handle($document)->getStatusCode());
     }
 
     /**

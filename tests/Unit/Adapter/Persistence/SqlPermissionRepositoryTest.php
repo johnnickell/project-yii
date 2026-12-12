@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
+use App\Adapter\Persistence\Account\Repository\SqlPermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
@@ -15,11 +15,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Class PermissionCatalogTest
+ * Class SqlPermissionRepositoryTest
  */
-#[CoversClass(PermissionCatalog::class)]
+#[CoversClass(SqlPermissionRepository::class)]
 #[CoversClass(AccountSql::class)]
-final class PermissionCatalogTest extends AccountDatabaseTestCase
+final class SqlPermissionRepositoryTest extends AccountDatabaseTestCase
 {
     /**
      * Persists the typed managed definition without regenerating its identity
@@ -30,7 +30,7 @@ final class PermissionCatalogTest extends AccountDatabaseTestCase
         $command->expects(self::once())
             ->method('insert')->with('account_permission', self::managedRow())->willReturnSelf();
 
-        new PermissionCatalog(new AccountSql($db))->add(self::permission());
+        new SqlPermissionRepository(new AccountSql($db))->add(self::permission());
     }
 
     /**
@@ -40,7 +40,7 @@ final class PermissionCatalogTest extends AccountDatabaseTestCase
     {
         [$db, $command] = $this->database();
         $command->method('queryAll')->willReturn([self::managedRow()]);
-        $catalog = new PermissionCatalog(new AccountSql($db));
+        $catalog = new SqlPermissionRepository(new AccountSql($db));
 
         $byName = $catalog->getByName(PermissionName::fromString('MANAGED'));
         self::assertSame(self::PERMISSION, $byName?->getId()->toString());
@@ -62,7 +62,7 @@ final class PermissionCatalogTest extends AccountDatabaseTestCase
         $command->method('queryScalar')->willReturn($case === 'agent');
         $command->expects($expected ? self::once() : self::never())->method('update')->willReturnSelf();
 
-        self::assertSame($expected, new PermissionCatalog(new AccountSql($db))->replace($previous, $next));
+        self::assertSame($expected, new SqlPermissionRepository(new AccountSql($db))->replace($previous, $next));
     }
 
     /**
@@ -88,7 +88,7 @@ final class PermissionCatalogTest extends AccountDatabaseTestCase
         $command->expects(self::never())->method('update');
         $permission = self::permission();
 
-        self::assertTrue(new PermissionCatalog(new AccountSql($db))->replace($permission, $permission));
+        self::assertTrue(new SqlPermissionRepository(new AccountSql($db))->replace($permission, $permission));
     }
 
     /**
@@ -102,7 +102,7 @@ final class PermissionCatalogTest extends AccountDatabaseTestCase
         $command->method('queryScalar')->willReturnOnConsecutiveCalls($feature, $agent, $role);
         $command->expects($expected ? self::once() : self::never())->method('delete')->willReturnSelf();
 
-        self::assertSame($expected, new PermissionCatalog(new AccountSql($db))->remove(self::permission()));
+        self::assertSame($expected, new SqlPermissionRepository(new AccountSql($db))->remove(self::permission()));
     }
 
     /**
@@ -124,7 +124,7 @@ final class PermissionCatalogTest extends AccountDatabaseTestCase
     public function testExcludesListing(): void
     {
         [$db] = $this->database();
-        $catalog = new PermissionCatalog(new AccountSql($db));
+        $catalog = new SqlPermissionRepository(new AccountSql($db));
 
         $this->expectException(LogicException::class);
         $catalog->getAll(Pagination::strict());
@@ -138,7 +138,7 @@ final class PermissionCatalogTest extends AccountDatabaseTestCase
         $db = $this->createMock(\Yiisoft\Db\Driver\Pdo\PdoConnectionInterface::class);
         $db->expects(self::never())->method('createCommand');
 
-        self::assertSame([], new PermissionCatalog(new AccountSql($db))->getByIds([]));
+        self::assertSame([], new SqlPermissionRepository(new AccountSql($db))->getByIds([]));
     }
 
     /**

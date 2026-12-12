@@ -247,9 +247,9 @@ Yii account:deliver-invitations (invitation scan: committed, completed bootstrap
 
 | Steps | Source |
 | --- | --- |
-| Admission, verify, resume and complete | [FirstAdministratorCommand](../src/Adapter/Console/FirstAdministratorCommand.php), [FirstAdministratorBootstrap](../src/Application/AccessControl/Bootstrap/FirstAdministratorBootstrap.php), [FirstAdministratorReservation](../src/Adapter/Persistence/Account/Repository/FirstAdministratorReservation.php) |
-| Shared fence and audit persistence | [AccountSql](../src/Adapter/Persistence/Account/AccountSql.php), [PolicyTransaction](../src/Adapter/Persistence/Account/PolicyTransaction.php), [PolicyAuditRepository](../src/Adapter/Persistence/Account/Repository/PolicyAuditRepository.php) |
-| Worker scans, handler registration and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [BootstrapInvitations](../src/Adapter/Persistence/Account/Repository/BootstrapInvitations.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [MailpitInvitationProvider](../src/Adapter/Mail/Account/MailpitInvitationProvider.php) |
+| Admission, verify, resume and complete | [FirstAdministratorCommand](../src/Adapter/Console/FirstAdministratorCommand.php), [FirstAdministratorBootstrap](../src/Application/AccessControl/Bootstrap/FirstAdministratorBootstrap.php), [SqlFirstAdministratorReservationStore](../src/Adapter/Persistence/Account/Repository/SqlFirstAdministratorReservationStore.php) |
+| Shared fence and audit persistence | [AccountSql](../src/Adapter/Persistence/Account/AccountSql.php), [PolicyTransaction](../src/Adapter/Persistence/Account/PolicyTransaction.php), [SqlAuditEvidenceRepository](../src/Adapter/Persistence/Account/Repository/SqlAuditEvidenceRepository.php) |
+| Worker scans, handler registration and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [SqlActivationGrantRepository](../src/Adapter/Persistence/Account/Repository/SqlActivationGrantRepository.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [MailpitInvitationProvider](../src/Adapter/Mail/Account/MailpitInvitationProvider.php) |
 
 The view omits setup, retry timing and failure events. On contradictory recovery evidence, bootstrap stops
 before the next command. It does not depict activation, sign-in, password recovery, scheduling or production mail.
@@ -281,8 +281,8 @@ Operator -> Yii account:deliver-invitations (reset scan, separate from bootstrap
 
 | Branch | Source |
 | --- | --- |
-| Change admission and dispatch | [ChangePasswordAction](../src/Adapter/Http/Action/Api/Password/ChangePasswordAction.php) |
-| Reset browser admission and dispatch | [AccountMutationInput](../src/Adapter/Http/Middleware/Account/AccountMutationInput.php), [PasswordRecoveryAction](../src/Adapter/Http/Action/Api/Password/PasswordRecoveryAction.php) |
+| Change admission and dispatch | [PasswordChangeAdmission](../src/Adapter/Http/Middleware/Account/PasswordChangeAdmission.php), [ChangePasswordAction](../src/Adapter/Http/Action/Api/Password/ChangePasswordAction.php) |
+| Reset browser admission and dispatch | [AccountMutationInput](../src/Adapter/Http/Middleware/Account/AccountMutationInput.php), [RequestPasswordResetAction](../src/Adapter/Http/Action/Api/Password/RequestPasswordResetAction.php), [CompletePasswordResetAction](../src/Adapter/Http/Action/Api/Password/CompletePasswordResetAction.php) |
 | Bounded reset scan, claim handoff and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [SqlPasswordResetGrantRepository](../src/Adapter/Persistence/Account/Repository/SqlPasswordResetGrantRepository.php), [MailpitPasswordResetProvider](../src/Adapter/Mail/Account/MailpitPasswordResetProvider.php) |
 
 `#[Validation('password_change')]` on `ChangePasswordAction::handle()` selects `AccountMutationInput::changePassword()`
@@ -292,7 +292,7 @@ checks composition and common passwords after decoding, before `PasswordManageme
 configured synchronous command bus; password change and completion use `PasswordManagement` directly for their
 transaction-dependent results. Refused writes do not change account authority or sessions; charged attempts still count.
 
-For reset requests, `PasswordRecoveryAction::request()` declares the email field rules in `#[Validation]`.
+For reset requests, `RequestPasswordResetAction::handle()` declares the email field rules in `#[Validation]`.
 After origin and CSRF admission, Yii checks the JSON shape, applies those rules with Fight Common's `ValidationService`,
 and maps the canonical `EmailAddress`. `GET /api/v1/validations/password_reset_request` projects the browser-safe
 rules from the same attribute into the existing versioned form JSON. The byte limit, canonical spelling, attempt
@@ -308,7 +308,7 @@ in memory to Mailpit; the committed claim, authority and latest generation are s
 
 ### Synchronous dispatch by entry point
 
-**Existing implementation:** `e02ac08838084ca810c9c9c78c43618d53ee7798`. Arrows show runtime calls or outcomes,
+**Existing implementation at the password-recovery baseline:** `e02ac08838084ca810c9c9c78c43618d53ee7798`. Arrows show runtime calls or outcomes,
 not static dependencies. `CommandBus` and `SynchronousCommandBus` resolve to the same bus within each Yii container.
 
 ```mermaid
@@ -325,7 +325,7 @@ flowchart TD
 
 | Edge | Source trace |
 | --- | --- |
-| HTTP → reset handler | [`PasswordRecoveryAction::request()`](../src/Adapter/Http/Action/Api/Password/PasswordRecoveryAction.php) dispatches the checked reset command. [`HttpApplicationProvider::passwordDefinitions()`](../src/Adapter/Container/HttpApplicationProvider.php) registers only reset issuance. |
+| HTTP → reset handler | [`RequestPasswordResetAction::handle()`](../src/Adapter/Http/Action/Api/Password/RequestPasswordResetAction.php) now dispatches the same checked reset command. [`HttpApplicationProvider::passwordDefinitions()`](../src/Adapter/Container/HttpApplicationProvider.php) registers only reset issuance. |
 | CLI → worker or refusal | [`AccountConsoleProvider::deliveryCommand()`](../src/Adapter/Container/AccountConsoleProvider.php) checks `YII_ACCOUNT_ORIGIN` when resolving only this worker. The check runs before [`DeliverInvitationsCommand::execute()`](../src/Adapter/Console/DeliverInvitationsCommand.php) scans or dispatches. |
 | Worker → handler → worker | [`SynchronousMessagingProvider::commandDefinitions()`](../src/Adapter/Container/SynchronousMessagingProvider.php) sets the alias and routes commands to container-managed handlers. `AccountConsoleProvider::commandHandlerDefinitions()` owns the console map. The worker reads persisted status only after dispatch returns. |
 
@@ -347,11 +347,11 @@ npm --prefix client ci
 ```
 
 Twig reads `public/dist/.vite/manifest.json`. Deploy the whole generated `public/dist/` directory together;
-it is not checked into Git. The PHP build, tests and startup do not generate frontend assets. The starter
-keeps the existing `GET` and `HEAD` routes at `/login`, `/account` and `/activate`. A true route miss with an
-explicit HTML document preference also gets the console shell, unless it is a reserved asset or operational path.
-The browser can show Not Found even though the initial shell document returned HTTP `200`. JSON clients receive
-a server `404` instead. Do not use a Node development
+it is not checked into Git. The PHP build, tests and startup do not generate frontend assets. Yii does not register page routes for `/`,
+`/login`, `/account` or `/activate`. On a true route miss, an HTML-preferring `GET` or `HEAD` document request gets
+the shell unless the path is reserved for assets or operations. React can show Not Found even though the initial
+shell document returned HTTP `200`. A JSON preference gets a JSON `404`. Native method handling still applies
+to configured and API routes. Do not use a Node development
 server or an alternate origin for account verification. After preparing assets, verifying HTTPS and issuing the
 first invitation, open the captured link at that exact origin. Opening the link alone does not activate the account.
 Submit a confirmed replacement password, verify the account page, then sign out and sign in again. Do not copy

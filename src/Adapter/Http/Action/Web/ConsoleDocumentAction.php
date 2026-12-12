@@ -64,32 +64,6 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
     }
 
     /**
-     * Handles the original account document routes under their native method boundary
-     */
-    public function document(ServerRequestInterface $request): ResponseInterface
-    {
-        return $this->documentResponse($request, $this->acceptsHtml($request));
-    }
-
-    /**
-     * Checks the original HTML-only route contract without comparing media preferences
-     */
-    private function acceptsHtml(ServerRequestInterface $request): bool
-    {
-        foreach (explode(',', $request->getHeaderLine('Accept')) as $range) {
-            $parameters = array_map(trim(...), explode(';', strtolower($range)));
-            if (array_shift($parameters) !== 'text/html') {
-                continue;
-            }
-
-            return array_all($parameters, static fn (string $parameter): bool =>
-                preg_match('/^q\s*=\s*(?:1(?:\.0{0,3})?|0\.(?!0+$)\d{1,3})$/D', $parameter) === 1);
-        }
-
-        return false;
-    }
-
-    /**
      * Returns the highest-quality concrete HTML or JSON media range, using header order for ties
      */
     private function preferred(ServerRequestInterface $request): string

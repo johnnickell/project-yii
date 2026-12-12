@@ -6,32 +6,37 @@ namespace App\Adapter\Container;
 
 use App\Adapter\Account\RandomPasswordResetCredentials;
 use App\Adapter\Account\RandomRefreshCredentials;
+use App\Adapter\Http\Account\AccountIdentityReader;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Action\Api\AccountIdentityAction;
-use App\Adapter\Http\Action\Api\AccountMutationAction;
+use App\Adapter\Http\Action\Api\ActivateInvitationAction;
+use App\Adapter\Http\Action\Api\CsrfProofAction;
+use App\Adapter\Http\Action\Api\FormSchemaAction;
+use App\Adapter\Http\Action\Api\LoginAction;
+use App\Adapter\Http\Action\Api\LogoutAction;
 use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
-use App\Adapter\Http\Action\Api\Password\PasswordRecoveryAction;
-use App\Adapter\Http\Action\Api\PublicAccountAction;
+use App\Adapter\Http\Action\Api\Password\CompletePasswordResetAction;
+use App\Adapter\Http\Action\Api\Password\RequestPasswordResetAction;
+use App\Adapter\Http\Action\Api\RefreshSessionAction;
 use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
-use App\Adapter\Http\Action\Web\HomeAction;
 use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
+use App\Adapter\Http\Middleware\Account\PasswordChangeAdmission;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Http\Responder\Web\AccountShellResponder;
-use App\Adapter\Http\Responder\Web\HomeResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
 use App\Adapter\Persistence\Account\PolicyTransaction;
-use App\Adapter\Persistence\Account\Repository\AccountRefreshSessions;
-use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
-use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
-use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
-use App\Adapter\Persistence\Account\Repository\PolicyAuditRepository;
-use App\Adapter\Persistence\Account\Repository\RoleCatalog;
+use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
+use App\Adapter\Persistence\Account\Repository\SqlAuditEvidenceRepository;
 use App\Adapter\Persistence\Account\Repository\SqlPasswordResetGrantRepository;
+use App\Adapter\Persistence\Account\Repository\SqlPermissionRepository;
+use App\Adapter\Persistence\Account\Repository\SqlRefreshSessionRepository;
+use App\Adapter\Persistence\Account\Repository\SqlRoleRepository;
+use App\Adapter\Persistence\Account\Repository\SqlUserRepository;
 use App\Adapter\Persistence\Account\UtcClock;
 use Closure;
 use DateInterval;
@@ -56,7 +61,6 @@ use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
 use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
-use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Templating\TemplateEngine;
 use LogicException;
@@ -102,17 +106,6 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
     public function getDefinitions(): array
     {
         return [
-            HomeAction::class               => HomeAction::class,
-            HomeResponder::class            => fn (
-                TemplateEngine $templates,
-                ResponseFactoryInterface $responseFactory,
-                StreamFactoryInterface $streamFactory
-            ): HomeResponder => new HomeResponder(
-                $templates,
-                $this->context->parameters['app.route_name'],
-                $responseFactory,
-                $streamFactory
-            ),
             Psr17Factory::class             => Psr17Factory::class,
             ResponseFactoryInterface::class => fn (Psr17Factory $factory): ResponseFactoryInterface => $factory,
             StreamFactoryInterface::class   => fn (Psr17Factory $factory): StreamFactoryInterface => $factory,
@@ -139,10 +132,8 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 $this->context->parameters['app.account_csrf_key']
             ),
             AccountReadResponder::class     => AccountReadResponder::class,
-            PublicAccountAction::class      => static fn (
-                AccountTransport $transport,
-                AccountReadResponder $responder
-            ): PublicAccountAction => new PublicAccountAction($transport, $responder, new UtcClock()),
+            CsrfProofAction::class          => CsrfProofAction::class,
+            FormSchemaAction::class         => FormSchemaAction::class,
             AccountIdentityAction::class    => fn (
                 AccountTransport $transport,
                 AccountReadResponder $responder
@@ -151,7 +142,7 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 $responder,
                 new UtcClock(),
                 $this->accountTokenDecoder(),
-                $this->connection(...)
+                new AccountIdentityReader(new UtcClock(), $this->connection(...))
             ),
             ...$this->accountMutationDefinitions(),
             ...$this->passwordDefinitions(),
@@ -199,15 +190,38 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
         return [
             AccountMutationInput::class       => static fn (AccountTransport $transport): AccountMutationInput =>
                 new AccountMutationInput($transport, new UtcClock()),
-            AccountMutationAction::class      => static fn (
-                JSendResponseFactory $responses,
+            ActivateInvitationAction::class   => fn (
+                AccountSessionResponder $responder,
                 ContainerInterface $container
-            ): AccountMutationAction => new AccountMutationAction(
-                new AccountSessionResponder($responses),
-                static fn (): AccountAttemptBudget => $container->get(AccountAttemptBudget::class),
-                static fn (): AccountPasswordPolicy => $container->get(AccountPasswordPolicy::class),
-                static fn (): UserAuthentication => $container->get(UserAuthentication::class),
-                static fn (): SessionLifecycle => $container->get(SessionLifecycle::class)
+            ): ActivateInvitationAction => new ActivateInvitationAction(
+                $responder,
+                $this->deferService($container, AccountAttemptBudget::class),
+                $this->deferService($container, AccountPasswordPolicy::class),
+                $this->deferService($container, UserAuthentication::class)
+            ),
+            LoginAction::class                => fn (
+                AccountSessionResponder $responder,
+                ContainerInterface $container
+            ): LoginAction => new LoginAction(
+                $responder,
+                $this->deferService($container, AccountAttemptBudget::class),
+                $this->deferService($container, UserAuthentication::class)
+            ),
+            RefreshSessionAction::class       => fn (
+                AccountSessionResponder $responder,
+                ContainerInterface $container
+            ): RefreshSessionAction => new RefreshSessionAction(
+                $responder,
+                $this->deferService($container, AccountAttemptBudget::class),
+                $this->deferService($container, SessionLifecycle::class)
+            ),
+            LogoutAction::class               => fn (
+                AccountSessionResponder $responder,
+                ContainerInterface $container
+            ): LogoutAction => new LogoutAction(
+                $responder,
+                $this->deferService($container, AccountAttemptBudget::class),
+                $this->deferService($container, SessionLifecycle::class)
             ),
             AccountPasswordPolicy::class      => fn (): AccountPasswordPolicy => new AccountPasswordPolicy(
                 $this->readFile('resources/passwords/common.sha256'),
@@ -245,8 +259,8 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 TokenIssuer $issuer,
                 EventDispatcher $events
             ): UserAuthentication => new UserAuthentication(
-                new PendingAccountUsers($sql),
-                new BootstrapInvitations($sql),
+                new SqlUserRepository($sql),
+                new SqlActivationGrantRepository($sql),
                 $transaction,
                 new UtcClock(),
                 $budget,
@@ -257,7 +271,7 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 // Public dummy to match the Argon2id verification cost for a refused login.
                 PasswordHash::fromString(self::DUMMY_PASSWORD_HASH),
                 $events,
-                new PolicyAuditRepository($sql)
+                new SqlAuditEvidenceRepository($sql)
             ),
             SessionLifecycle::class           => static function (
                 AccountSql $sql,
@@ -267,10 +281,10 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 AuthenticationTokenPolicy $policy,
                 EventDispatcher $events
             ): SessionLifecycle {
-                $sessions = new AccountRefreshSessions($sql);
+                $sessions = new SqlRefreshSessionRepository($sql);
 
                 return new SessionLifecycle(
-                    new PendingAccountUsers($sql),
+                    new SqlUserRepository($sql),
                     $sessions,
                     new SessionRevocationService($sessions),
                     $transaction,
@@ -279,7 +293,7 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                     $issuer,
                     $policy,
                     $events,
-                    new PolicyAuditRepository($sql)
+                    new SqlAuditEvidenceRepository($sql)
                 );
             }
         ];
@@ -295,9 +309,18 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
         return [
             Clock::class                        => UtcClock::class,
             AccountSessionResponder::class      => AccountSessionResponder::class,
-            AccountRefreshSessions::class       => AccountRefreshSessions::class,
-            PasswordRecoveryAction::class       => $this->passwordRecoveryAction(...),
-            ChangePasswordAction::class         => $this->changePasswordAction(...),
+            SqlRefreshSessionRepository::class  => SqlRefreshSessionRepository::class,
+            RequestPasswordResetAction::class   => RequestPasswordResetAction::class,
+            CompletePasswordResetAction::class  => $this->completePasswordResetAction(...),
+            PasswordChangeAdmission::class      => $this->passwordChangeAdmission(...),
+            ChangePasswordAction::class         => fn (
+                AccountSessionResponder $responder,
+                ContainerInterface $container
+            ): ChangePasswordAction => new ChangePasswordAction(
+                $responder,
+                $this->deferService($container, AccountPasswordPolicy::class),
+                $this->deferService($container, PasswordManagement::class)
+            ),
             PasswordResetGrantRepository::class => SqlPasswordResetGrantRepository::class,
             PasswordManagement::class           => static fn (
                 AccountSql $sql,
@@ -307,16 +330,16 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 EventDispatcher $eventDispatcher,
                 PasswordResetGrantRepository $passwordResetGrantRepository
             ): PasswordManagement => new PasswordManagement(
-                new PendingAccountUsers($sql),
+                new SqlUserRepository($sql),
                 $passwordResetGrantRepository,
-                new SessionRevocationService(new AccountRefreshSessions($sql)),
+                new SessionRevocationService(new SqlRefreshSessionRepository($sql)),
                 $transaction,
                 new UtcClock(),
                 $hasher,
                 $validator,
                 PasswordHash::fromString(self::DUMMY_PASSWORD_HASH),
                 $eventDispatcher,
-                new PolicyAuditRepository($sql)
+                new SqlAuditEvidenceRepository($sql)
             ),
             LocalInvitationCredentials::class   => fn (): LocalInvitationCredentials =>
                 new LocalInvitationCredentials(fn (): string|false => $this->readFile('var/password-reset.key')),
@@ -330,53 +353,47 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
     /**
      * Configures reset dependencies without loading storage or policy before admission
      */
-    private function passwordRecoveryAction(
+    private function completePasswordResetAction(
         AccountSessionResponder $response,
         AccountAttemptBudget $budget,
-        CommandBus $commandBus,
         ContainerInterface $container
-    ): PasswordRecoveryAction {
-        return new PasswordRecoveryAction(
+    ): CompletePasswordResetAction {
+        return new CompletePasswordResetAction(
             $response,
             $budget,
-            $commandBus,
-            $this->defer(AccountPasswordPolicy::class, static fn () => $container->get(AccountPasswordPolicy::class)),
-            $this->defer(PasswordManagement::class, static fn () => $container->get(PasswordManagement::class)),
-            $this->defer(AccountRefreshSessions::class, static fn () => $container->get(AccountRefreshSessions::class))
+            $this->deferService($container, AccountPasswordPolicy::class),
+            $this->deferService($container, PasswordManagement::class),
+            $this->deferService($container, SqlRefreshSessionRepository::class)
         );
     }
 
     /**
      * Configures password change and principal lookup on the same writer as the lifecycle
      */
-    private function changePasswordAction(
+    private function passwordChangeAdmission(
         AccountTransport $transport,
         AccountMutationInput $input,
-        AccountSessionResponder $response,
         AccountAttemptBudget $budget,
         Clock $clock,
         ContainerInterface $container
-    ): ChangePasswordAction {
-        $accountWriter = $this->defer(AccountSql::class, static fn () => $container->get(AccountSql::class));
-        $permissionCatalog = new PermissionCatalog($accountWriter);
+    ): PasswordChangeAdmission {
+        $accountWriter = $this->deferService($container, AccountSql::class);
+        $permissionRepository = new SqlPermissionRepository($accountWriter);
 
-        return new ChangePasswordAction(
+        return new PasswordChangeAdmission(
             $transport,
             $input,
-            $response,
             $budget,
             $clock,
             $this->accountTokenDecoder(),
             $accountWriter,
             new AuthoritativePrincipalResolver(
-                new PendingAccountUsers($accountWriter),
-                new AccountRefreshSessions($accountWriter),
-                new RoleCatalog($accountWriter, $permissionCatalog),
-                $permissionCatalog,
+                new SqlUserRepository($accountWriter),
+                new SqlRefreshSessionRepository($accountWriter),
+                new SqlRoleRepository($accountWriter, $permissionRepository),
+                $permissionRepository,
                 $clock
-            ),
-            $this->defer(AccountPasswordPolicy::class, static fn () => $container->get(AccountPasswordPolicy::class)),
-            $this->defer(PasswordManagement::class, static fn () => $container->get(PasswordManagement::class))
+            )
         );
     }
 
@@ -393,14 +410,14 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
         $cipher->requireKey();
 
         return new RequestPasswordResetHandler(
-            new PendingAccountUsers($sql),
+            new SqlUserRepository($sql),
             $passwordResetGrantRepository,
             $transaction,
             new RandomPasswordResetCredentials(),
             $cipher,
             new UtcClock(),
             $eventDispatcher,
-            new PolicyAuditRepository($sql)
+            new SqlAuditEvidenceRepository($sql)
         );
     }
 
@@ -424,6 +441,18 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
     private function defer(string $class, Closure $initialize): object
     {
         return new ReflectionClass($class)->newLazyProxy($initialize);
+    }
+
+    /**
+     * Creates a writer-bound service proxy for use after admission
+     *
+     * @template T of object
+     * @phpstan-param class-string<T> $class
+     * @phpstan-return T
+     */
+    private function deferService(ContainerInterface $container, string $class): object
+    {
+        return $this->defer($class, static fn () => $container->get($class));
     }
 
     /**

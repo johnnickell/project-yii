@@ -20,14 +20,14 @@ use LogicException;
 use SensitiveParameter;
 
 /**
- * Class PolicyAgentReferences
+ * Class SqlAgentRepository
  *
  * Private planner dependency: authoritative assignments only, not an Agent service binding.
  */
-final readonly class PolicyAgentReferences implements AgentRepository
+final readonly class SqlAgentRepository implements AgentRepository
 {
     /**
-     * Constructs PolicyAgentReferences
+     * Constructs SqlAgentRepository
      */
     public function __construct(private AccountSql $sql)
     {

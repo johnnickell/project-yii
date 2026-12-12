@@ -36,8 +36,8 @@ final class AccountShellJourneyTest extends TestCase
             } else {
                 self::assertStringContainsString('id="account-app"', (string) $response->getBody());
             }
-        } elseif ($status === 405) {
-            self::assertSame('GET, HEAD', $response->getHeaderLine('Allow'));
+        } else {
+            self::assertFalse($response->hasHeader('Allow'));
         }
     }
 
@@ -52,13 +52,17 @@ final class AccountShellJourneyTest extends TestCase
         yield 'protected deep link' => ['GET', '/account', 'text/html', 200];
         yield 'invitation deep link' => ['GET', '/activate', 'text/html', 200];
         yield 'HEAD' => ['HEAD', '/account', 'text/html', 200];
-        yield 'wrong method' => ['POST', '/login', 'text/html', 405];
+        yield 'root document' => ['GET', '/', 'text/html', 200];
+        yield 'root without a document preference' => ['GET', '/', '', 404];
+        yield 'former SPA route wrong method' => ['POST', '/login', 'text/html', 404];
+        yield 'former SPA route options' => ['OPTIONS', '/login', 'text/html', 404];
         yield 'non-document' => ['GET', '/account', 'application/json', 404];
         yield 'HTML refused' => ['GET', '/account', 'text/html;q=0, */*;q=1', 404];
         yield 'undeclared page' => ['GET', '/notapage', 'text/html', 200];
         yield 'undeclared API-shaped page' => ['GET', '/api/v1/not/a/real/route', 'text/html', 200];
         yield 'HEAD for API-shaped page' => ['HEAD', '/api/v1/not/a/real/route', 'text/html', 200];
         yield 'JSON preferred' => ['GET', '/notapage', 'application/json, text/html;q=0.5', 404];
+        yield 'JSON preferred at a deep link' => ['GET', '/account', 'application/json, text/html;q=0.5', 404];
         yield 'wildcard alone' => ['GET', '/notapage', '*/*', 404];
         yield 'missing asset' => ['GET', '/dist/nonexistent.js', 'text/html', 404];
         yield 'missing operational route' => ['GET', '/health', 'text/html', 404];

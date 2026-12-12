@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
-use App\Adapter\Persistence\Account\Repository\RoleCatalog;
+use App\Adapter\Persistence\Account\Repository\SqlPermissionRepository;
+use App\Adapter\Persistence\Account\Repository\SqlRoleRepository;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
@@ -22,12 +22,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use UnexpectedValueException;
 
 /**
- * Class RoleCatalogTest
+ * Class SqlRoleRepositoryTest
  */
-#[CoversClass(RoleCatalog::class)]
+#[CoversClass(SqlRoleRepository::class)]
 #[CoversClass(AccountSql::class)]
-#[CoversClass(PermissionCatalog::class)]
-final class RoleCatalogTest extends AccountDatabaseTestCase
+#[CoversClass(SqlPermissionRepository::class)]
+final class SqlRoleRepositoryTest extends AccountDatabaseTestCase
 {
     /**
      * Reconstitutes a nonempty membership and its exact stored revision
@@ -38,7 +38,7 @@ final class RoleCatalogTest extends AccountDatabaseTestCase
         $row = self::roleRow();
         [$db, $command] = $this->database();
         $command->method('queryAll')->willReturn([$row]);
-        $catalog = new RoleCatalog(new AccountSql($db), new PermissionCatalog(new AccountSql($db)));
+        $catalog = new SqlRoleRepository(new AccountSql($db), new SqlPermissionRepository(new AccountSql($db)));
 
         self::assertTrue($catalog->getByName($role->getName())?->hasSameState($role));
         self::assertTrue($catalog->getManaged()[0]->hasSameState($role));
@@ -52,7 +52,7 @@ final class RoleCatalogTest extends AccountDatabaseTestCase
     {
         [$db, $command] = $this->database();
         $command->method('queryAll')->willReturn([array_replace(self::roleRow(), ['permissions' => '[7]'])]);
-        $catalog = new RoleCatalog(new AccountSql($db), new PermissionCatalog(new AccountSql($db)));
+        $catalog = new SqlRoleRepository(new AccountSql($db), new SqlPermissionRepository(new AccountSql($db)));
 
         $this->expectException(UnexpectedValueException::class);
         $catalog->getById(self::role()->getId());
@@ -75,7 +75,7 @@ final class RoleCatalogTest extends AccountDatabaseTestCase
                 return $command;
             }
         );
-        $catalog = new RoleCatalog(new AccountSql($db), new PermissionCatalog(new AccountSql($db)));
+        $catalog = new SqlRoleRepository(new AccountSql($db), new SqlPermissionRepository(new AccountSql($db)));
 
         $catalog->add(self::role());
     }
@@ -90,7 +90,7 @@ final class RoleCatalogTest extends AccountDatabaseTestCase
         $command->expects(self::never())->method('insert');
 
         $this->expectException(LogicException::class);
-        new RoleCatalog(new AccountSql($db), new PermissionCatalog(new AccountSql($db)))->add(self::role());
+        new SqlRoleRepository(new AccountSql($db), new SqlPermissionRepository(new AccountSql($db)))->add(self::role());
     }
 
     /**
@@ -121,7 +121,7 @@ final class RoleCatalogTest extends AccountDatabaseTestCase
         $command->expects($writes ? self::once() : self::never())->method('update')->willReturnSelf();
         $command->expects($writes ? self::once() : self::never())->method('insert')->willReturnSelf();
         $command->expects($writes ? self::once() : self::never())->method('delete')->willReturnSelf();
-        $catalog = new RoleCatalog(new AccountSql($db), new PermissionCatalog(new AccountSql($db)));
+        $catalog = new SqlRoleRepository(new AccountSql($db), new SqlPermissionRepository(new AccountSql($db)));
 
         self::assertSame($succeeds, $catalog->replace($role, $replacement));
     }
@@ -150,7 +150,7 @@ final class RoleCatalogTest extends AccountDatabaseTestCase
         $command->method('queryAll')->willReturn([self::roleRow()]);
         $command->method('queryScalar')->willReturn($referenced);
         $command->expects($referenced ? self::never() : self::once())->method('delete')->willReturnSelf();
-        $catalog = new RoleCatalog(new AccountSql($db), new PermissionCatalog(new AccountSql($db)));
+        $catalog = new SqlRoleRepository(new AccountSql($db), new SqlPermissionRepository(new AccountSql($db)));
 
         self::assertSame(!$referenced, $catalog->remove(self::role()));
     }
@@ -173,7 +173,7 @@ final class RoleCatalogTest extends AccountDatabaseTestCase
     {
         [$db, $command] = $this->database();
         $command->method('queryAll')->willReturn([self::permissionRow()]);
-        $catalog = new RoleCatalog(new AccountSql($db), new PermissionCatalog(new AccountSql($db)));
+        $catalog = new SqlRoleRepository(new AccountSql($db), new SqlPermissionRepository(new AccountSql($db)));
         $permission = Permission::define(self::permissionId(), PermissionName::fromString('CUSTOM'), self::time());
 
         self::assertTrue($catalog->validatePermissionReference(self::permissionId()));
@@ -186,7 +186,7 @@ final class RoleCatalogTest extends AccountDatabaseTestCase
     public function testDoesNotExposeListing(): void
     {
         [$db] = $this->database();
-        $catalog = new RoleCatalog(new AccountSql($db), new PermissionCatalog(new AccountSql($db)));
+        $catalog = new SqlRoleRepository(new AccountSql($db), new SqlPermissionRepository(new AccountSql($db)));
 
         $this->expectException(LogicException::class);
         $catalog->getAll(Pagination::strict());
@@ -201,7 +201,7 @@ final class RoleCatalogTest extends AccountDatabaseTestCase
         $db->expects(self::never())->method('createCommand');
         $sql = new AccountSql($db);
 
-        self::assertSame([], new RoleCatalog($sql, new PermissionCatalog($sql))->getByIds([]));
+        self::assertSame([], new SqlRoleRepository($sql, new SqlPermissionRepository($sql))->getByIds([]));
     }
 
     /**

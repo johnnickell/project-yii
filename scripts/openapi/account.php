@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Adapter\Http\Account\AccountOperation;
 use App\Adapter\Http\Account\AccountTransport;
 use Yiisoft\Router\RouteCollection;
 
@@ -92,24 +93,6 @@ function accountDocument(RouteCollection $routes): array
             'password_confirmation' => $password
         ])
     ];
-    $operations = [
-        'account_csrf'                    => ['Issue a nonce-bound CSRF proof', 'Csrf', [400, 403], [200]],
-        'account_form_schema'             => ['Read public form metadata', 'Form', [400, 403, 404], []],
-        'account_activate'                => ['Activate an invitation', 'Access', [400, 403, 409, 422, 429], [200]],
-        'account_login'                   => ['Sign in', 'Access', [400, 401, 403, 429], [200]],
-        'account_me'                      => ['Read the current principal', 'Principal', [400, 401, 403], []],
-        'account_refresh'                 => [
-            'Rotate refresh credential', 'Access', [400, 401, 403, 409, 429], [200, 401, 500]
-        ],
-        'account_logout'                  => ['Sign out', null, [400, 403, 409, 429], [200, 409, 500]],
-        'account_password_reset'          => ['Acknowledge a reset request', 'ResetAccepted', [400, 403, 429], []],
-        'account_password_reset_complete' => [
-            'Complete a password reset', 'ResetCompleted', [400, 403, 409, 422, 429], [200]
-        ],
-        'account_password_change'         => [
-            'Change a password', 'PasswordChanged', [400, 401, 403, 409, 422, 429], [200]
-        ]
-    ];
     $descriptions = [
         200 => 'Success.',
         400 => 'Invalid input.',
@@ -131,7 +114,7 @@ function accountDocument(RouteCollection $routes): array
 
         $methods = $route->getData('methods');
         $path = $route->getData('pattern');
-        if (!isset($operations[$id]) || isset($seen[$id]) || count($methods) !== 1) {
+        if (isset($seen[$id]) || count($methods) !== 1) {
             throw new RuntimeException('An account route lacks one unique documented operation.');
         }
 
@@ -140,8 +123,16 @@ function accountDocument(RouteCollection $routes): array
             throw new RuntimeException('Unsupported or duplicate account path and method.');
         }
 
+        $middlewares = $route->getData('enabledMiddlewares');
+        $action = $middlewares[array_key_last($middlewares)] ?? null;
+        if (!is_array($action) || !is_string($action[0] ?? null) || ($action[1] ?? null) !== 'handle') {
+            throw new RuntimeException('An account route does not target one action handle.');
+        }
+
+        $metadata = new ReflectionMethod($action[0], 'handle')->getAttributes(AccountOperation::class);
+        $operation = ($metadata[0] ?? throw new RuntimeException('Missing account OpenAPI operation.'))->newInstance();
         $seen[$id] = true;
-        [$summary, $result, $failures, $cookies] = $operations[$id];
+        $result = $operation->result;
         $security = [];
         $parameters = [];
         if (isset($bodies[$id])) {
@@ -169,7 +160,7 @@ function accountDocument(RouteCollection $routes): array
             'data'   => $ref($result)
         ]);
         $responses = [];
-        foreach ([200, ...$failures, 500] as $status) {
+        foreach ([200, ...$operation->failures, 500] as $status) {
             $headers = ['Cache-Control' => ['description' => 'Includes no-store.', 'schema' => $string]];
             if ($status === 401) {
                 $headers['WWW-Authenticate'] = ['description' => 'Bearer challenge.', 'schema' => $literal('Bearer')];
@@ -177,7 +168,7 @@ function accountDocument(RouteCollection $routes): array
                 $headers['Retry-After'] = ['description' => 'Delay in seconds when provided.', 'schema' => $integer];
             }
 
-            if (in_array($status, $cookies, true)) {
+            if (in_array($status, $operation->cookies, true)) {
                 $description = match (true) {
                     $id === 'account_csrf' => 'Sets a nonce cookie only if a valid one was not presented.',
                     $id === 'account_logout' && $status !== 200 => 'Expires both cookies on post-admission failure.',
@@ -208,7 +199,7 @@ function accountDocument(RouteCollection $routes): array
 
         $paths[$path][$method] = [
             'operationId' => $id,
-            'summary'     => $summary,
+            'summary'     => $operation->summary,
             'tags'        => ['Account'],
             'security'    => $security === [] ? [] : [$security],
             ...($parameters === [] ? [] : ['parameters' => $parameters]),
@@ -217,8 +208,8 @@ function accountDocument(RouteCollection $routes): array
         ];
     }
 
-    if (count($seen) !== count($operations)) {
-        throw new RuntimeException('A documented operation is absent from the configured account routes.');
+    if (array_diff_key($bodies, $seen) !== []) {
+        throw new RuntimeException('A documented request body is absent from the configured account routes.');
     }
 
     ksort($paths);

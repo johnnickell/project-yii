@@ -11,10 +11,11 @@ use App\Adapter\Container\AccountConsoleProvider;
 use App\Adapter\Container\SynchronousMessagingProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\Repository\RoleCatalog;
+use App\Adapter\Persistence\Account\Repository\SqlRoleRepository;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
+use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\ExpirePasswordResetDeliveryHandler;
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
@@ -23,6 +24,8 @@ use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileMana
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyPlan;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Query\PreviewManagedPolicy;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\CommandRouter;
+use Fight\Common\Adapter\Messaging\Query\Routing\QueryRouter;
+use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Application\Error\Exception\RuleViolation;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
@@ -47,7 +50,7 @@ use Yiisoft\Di\ContainerConfig;
 #[CoversClass(AccountMigrateCommand::class)]
 #[CoversClass(AccountSql::class)]
 #[CoversClass(AccountMigrations::class)]
-#[CoversClass(RoleCatalog::class)]
+#[CoversClass(SqlRoleRepository::class)]
 final class AccountConsoleTest extends AccountDatabaseTestCase
 {
     private const string EMPTY_POLICY = '{"permissions":[],"roles":[],"referenced_permission_ids":[]}';
@@ -174,6 +177,13 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
             PdoConnectionInterface::class => $db
         ]));
         self::assertSame($container->get(CommandBus::class), $container->get(SynchronousCommandBus::class));
+        $queryBus = $container->get(QueryBus::class);
+        self::assertInstanceOf(RoutingQueryBus::class, $queryBus);
+        self::assertSame($queryBus, $container->get(QueryBus::class));
+        self::assertSame(
+            $container->get(PreviewManagedPolicyHandler::class),
+            $container->get(QueryRouter::class)->getHandler(PreviewManagedPolicyHandler::queryRegistration())
+        );
         $router = $container->get(CommandRouter::class);
         foreach (
             [

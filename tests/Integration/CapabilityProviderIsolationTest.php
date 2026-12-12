@@ -69,10 +69,12 @@ final class CapabilityProviderIsolationTest extends TestCase
             ]
         );
 
-        $response = $container->get(Application::class)->handle(new ServerRequest('GET', 'https://yii.example.test/'));
+        $response = $container->get(Application::class)->handle(new ServerRequest('GET', 'https://yii.example.test/', [
+            'Accept' => 'text/html'
+        ]));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertStringContainsString('Hello, Fight Yii!', (string) $response->getBody());
+        self::assertStringContainsString('id="account-app"', (string) $response->getBody());
         self::assertFalse($container->has(MailTransport::class));
         self::assertFalse($container->has(SmsTransport::class));
         self::assertFalse($container->has(Publisher::class));
@@ -175,7 +177,7 @@ final class CapabilityProviderIsolationTest extends TestCase
             providerNames: ['routing-policy', 'fight-common-routing']
         );
 
-        self::assertSame('/', $container->get(UrlGenerator::class)->generate('home'));
+        self::assertSame('/api/v1/me', $container->get(UrlGenerator::class)->generate('account_me'));
         self::assertFalse(
             $container->has(ViewInterface::class),
             sprintf('Routing selection must not register the %s or %s view contract.', View::class, WebView::class)

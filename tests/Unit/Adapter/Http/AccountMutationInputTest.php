@@ -7,8 +7,10 @@ namespace App\Tests\Unit\Adapter\Http;
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\RoutingProvider;
 use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Action\Api\CsrfProofAction;
 use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
-use App\Adapter\Http\Action\Api\Password\PasswordRecoveryAction;
+use App\Adapter\Http\Action\Api\Password\CompletePasswordResetAction;
+use App\Adapter\Http\Action\Api\Password\RequestPasswordResetAction;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -40,7 +42,7 @@ final class AccountMutationInputTest extends TestCase
     public function testMissingValidationDeclarationIsAConfigurationError(): void
     {
         $this->expectException(LogicException::class);
-        $this->input()->prepare($this->request('{}'), '__construct');
+        $this->input()->prepare($this->request('{}'), CsrfProofAction::class);
     }
 
     /**
@@ -107,18 +109,18 @@ final class AccountMutationInputTest extends TestCase
     {
         $input = $this->input();
         $request = $this->request('{"email":"member@example.test"}');
-        $reset = $input->prepare($request, 'request', PasswordRecoveryAction::class);
+        $reset = $input->prepare($request, RequestPasswordResetAction::class);
         self::assertSame('member@example.test', $reset->getAttribute(Validation::class)['email']->canonical());
         $confirmed = ['password' => ' New fixture!98 ', 'password_confirmation' => ' New fixture!98 '];
         $redemption = $this->request(json_encode([
             ...$confirmed, 'user_id' => self::USER, 'credential' => str_repeat('x', 4096)
         ], JSON_THROW_ON_ERROR));
-        $complete = $input->prepare($redemption, 'complete', PasswordRecoveryAction::class);
+        $complete = $input->prepare($redemption, CompletePasswordResetAction::class);
         self::assertSame(str_repeat('x', 4096), $complete->getAttribute(Validation::class)['credential']);
         $changeRequest = $this->request(json_encode([
             ...$confirmed, 'current_password' => 'current fixture'
         ], JSON_THROW_ON_ERROR))->withoutHeader('X-CSRF-Proof')->withoutHeader('Cookie');
-        $change = $input->prepare($changeRequest, 'handle', ChangePasswordAction::class);
+        $change = $input->prepare($changeRequest, ChangePasswordAction::class);
         self::assertSame(
             ['currentPassword' => 'current fixture', 'newPassword' => ' New fixture!98 '],
             $change->getAttribute(Validation::class)
@@ -133,11 +135,12 @@ final class AccountMutationInputTest extends TestCase
     {
         $this->expectException(InvalidInput::class);
         $input = $this->input();
-        if ($operation === 'change') {
-            $input->prepare($this->request($body), 'handle', ChangePasswordAction::class);
-        } else {
-            $input->prepare($this->request($body), $operation, PasswordRecoveryAction::class);
-        }
+        $action = match ($operation) {
+            'change'   => ChangePasswordAction::class,
+            'complete' => CompletePasswordResetAction::class,
+            default    => RequestPasswordResetAction::class,
+        };
+        $input->prepare($this->request($body), $action);
     }
 
     /** @return iterable<string, array{string, string}> */

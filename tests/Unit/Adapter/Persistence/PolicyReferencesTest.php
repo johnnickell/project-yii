@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\Repository\PolicyAgentReferences;
-use App\Adapter\Persistence\Account\Repository\PolicyUserReferences;
+use App\Adapter\Persistence\Account\Repository\SqlAgentRepository;
+use App\Adapter\Persistence\Account\Repository\SqlManagedPolicyUserRepository;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\Agent\Agent;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentCredentialId;
@@ -26,8 +26,8 @@ use UnexpectedValueException;
 /**
  * Class PolicyReferencesTest
  */
-#[CoversClass(PolicyAgentReferences::class)]
-#[CoversClass(PolicyUserReferences::class)]
+#[CoversClass(SqlAgentRepository::class)]
+#[CoversClass(SqlManagedPolicyUserRepository::class)]
 #[CoversClass(AccountSql::class)]
 final class PolicyReferencesTest extends AccountDatabaseTestCase
 {
@@ -40,8 +40,8 @@ final class PolicyReferencesTest extends AccountDatabaseTestCase
         $command->method('queryScalar')->willReturnOnConsecutiveCalls(true, false);
         $sql = new AccountSql($db);
 
-        self::assertTrue(new PolicyAgentReferences($sql)->hasPermissionAssignment(self::permissionId()));
-        self::assertFalse(new PolicyUserReferences($sql)->hasRoleAssignment(RoleId::fromString(self::ROLE)));
+        self::assertTrue(new SqlAgentRepository($sql)->hasPermissionAssignment(self::permissionId()));
+        self::assertFalse(new SqlManagedPolicyUserRepository($sql)->hasRoleAssignment(RoleId::fromString(self::ROLE)));
     }
 
     /**
@@ -53,7 +53,7 @@ final class PolicyReferencesTest extends AccountDatabaseTestCase
         $command->method('queryScalar')->willReturn(null);
 
         $this->expectException(UnexpectedValueException::class);
-        new PolicyAgentReferences(new AccountSql($db))->hasPermissionAssignment(self::permissionId());
+        new SqlAgentRepository(new AccountSql($db))->hasPermissionAssignment(self::permissionId());
     }
 
     /**
@@ -63,7 +63,7 @@ final class PolicyReferencesTest extends AccountDatabaseTestCase
     public function testRejectsAgentOperations(string $operation): void
     {
         [$db] = $this->database(false);
-        $repository = new PolicyAgentReferences(new AccountSql($db));
+        $repository = new SqlAgentRepository(new AccountSql($db));
         $agent = $this->createStub(Agent::class);
 
         $this->expectExceptionMessage('Agent operations are not configured.');
@@ -105,7 +105,7 @@ final class PolicyReferencesTest extends AccountDatabaseTestCase
     public function testRejectsUserOperations(string $operation): void
     {
         [$db] = $this->database(false);
-        $repository = new PolicyUserReferences(new AccountSql($db));
+        $repository = new SqlManagedPolicyUserRepository(new AccountSql($db));
         $user = $this->createStub(User::class);
 
         $this->expectException(LogicException::class);

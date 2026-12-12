@@ -10,9 +10,9 @@ use App\Adapter\Mail\Account\MailpitInvitationProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
-use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
-use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
-use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
+use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
+use App\Adapter\Persistence\Account\Repository\SqlFirstAdministratorReservationStore;
+use App\Adapter\Persistence\Account\Repository\SqlUserRepository;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -236,10 +236,10 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
         $expire = new ExpireInvitationDelivery($actorId, $userId, $id, $at);
         $deliver = new DeliverUserInvitation($actorId, $userId, $id);
         $bus->expects($complete ? self::once() : self::never())->method('execute')->with($expired ? $expire : $deliver);
-        $reservation = new FirstAdministratorReservation(
+        $reservation = new SqlFirstAdministratorReservationStore(
             $sql,
-            new PendingAccountUsers($sql),
-            new BootstrapInvitations($sql)
+            new SqlUserRepository($sql),
+            new SqlActivationGrantRepository($sql)
         );
         $resets = $this->createStub(PasswordResetGrantRepository::class);
         $worker = new CommandTester(new DeliverInvitationsCommand($sql, $clock, $grants, $reservation, $bus, $resets));

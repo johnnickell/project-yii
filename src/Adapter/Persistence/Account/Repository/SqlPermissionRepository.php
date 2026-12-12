@@ -18,14 +18,14 @@ use Fight\Common\Domain\Repository\ResultSet;
 use LogicException;
 
 /**
- * Class PermissionCatalog
+ * Class SqlPermissionRepository
  *
  * Persists managed Permission definitions and checks every stored reference before destructive changes.
  */
-final readonly class PermissionCatalog implements PermissionRepository
+final readonly class SqlPermissionRepository implements PermissionRepository
 {
     /**
-     * Constructs PermissionCatalog
+     * Constructs SqlPermissionRepository
      */
     public function __construct(private AccountSql $sql)
     {

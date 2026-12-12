@@ -32,12 +32,14 @@ final class HttpApplicationJourneyTest extends TestCase
     public function testTheConfiguredFactoryHandlesTheRequestLifecycle(): void
     {
         $factory = new ConfiguredApplicationFactory(dirname(__DIR__, 2));
-        $response = $factory->createApplication()->handle(new ServerRequest('GET', 'https://yii.example.test/'));
+        $response = $factory->createApplication()->handle(new ServerRequest('GET', 'https://yii.example.test/', [
+            'Accept' => 'text/html'
+        ]));
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('text/html; charset=utf-8', $response->getHeaderLine('Content-Type'));
-        self::assertSame('home', $response->getHeaderLine('X-Route-Name'));
-        self::assertStringContainsString('<h1>Hello, Fight Yii!</h1>', (string) $response->getBody());
+        self::assertFalse($response->hasHeader('X-Route-Name'));
+        self::assertStringContainsString('id="account-app"', (string) $response->getBody());
     }
 
     /**
@@ -49,13 +51,25 @@ final class HttpApplicationJourneyTest extends TestCase
         $parameters = [
             'app.route_path'     => '/configured-hello',
             'app.route_name'     => 'configured-hello',
+            'app.route_action'   => static fn (
+                TemplateEngine $templates,
+                \Psr\Http\Message\ResponseFactoryInterface $responses,
+                \Psr\Http\Message\StreamFactoryInterface $streams
+            ): ResponseInterface => $responses->createResponse(200)
+                ->withBody($streams->createStream($templates->render('home.twig'))),
             'app.templates_path' => 'tests/Fixture/Http/configured-templates'
         ];
         $application = $factory->createApplication($parameters);
 
         $response = $application->handle(new ServerRequest('GET', 'https://yii.example.test/configured-hello'));
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame('configured-hello', $response->getHeaderLine('X-Route-Name'));
+        $methodMismatch = $factory->createApplication($parameters)->handle(new ServerRequest(
+            'POST',
+            'https://yii.example.test/configured-hello',
+            ['Accept' => 'text/html']
+        ));
+        self::assertSame(405, $methodMismatch->getStatusCode());
+        self::assertSame('GET', $methodMismatch->getHeaderLine('Allow'));
         self::assertStringContainsString('<h1>Configured Yii request</h1>', (string) $response->getBody());
 
         $outsideConfiguredRoute = $factory

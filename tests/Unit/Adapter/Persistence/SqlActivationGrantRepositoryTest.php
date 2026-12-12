@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
+use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
 use App\Adapter\Persistence\Account\StoredInvitationDelivery;
 use App\Adapter\Persistence\Account\StoredInvitationGrant;
 use DateInterval;
@@ -23,12 +23,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Yiisoft\Db\Driver\Pdo\PdoCommandInterface;
 
 /**
- * Class BootstrapInvitationsTest
+ * Class SqlActivationGrantRepositoryTest
  */
-#[CoversClass(BootstrapInvitations::class)]
+#[CoversClass(SqlActivationGrantRepository::class)]
 #[CoversClass(StoredInvitationGrant::class)]
 #[CoversClass(StoredInvitationDelivery::class)]
-final class BootstrapInvitationsTest extends AccountDatabaseTestCase
+final class SqlActivationGrantRepositoryTest extends AccountDatabaseTestCase
 {
     /** @var array<string, mixed> */
     private array $row = [];
@@ -225,7 +225,7 @@ final class BootstrapInvitationsTest extends AccountDatabaseTestCase
     /**
      * Records writes and simulates a persistence readback between transactions
      */
-    private function repository(): BootstrapInvitations
+    private function repository(): SqlActivationGrantRepository
     {
         [$db, $sql] = $this->database();
         $store = function (string $table, array $record) use ($sql): PdoCommandInterface {
@@ -238,6 +238,6 @@ final class BootstrapInvitationsTest extends AccountDatabaseTestCase
         $sql->method('insert')->willReturnCallback($store);
         $sql->method('update')->willReturnCallback($store);
 
-        return new BootstrapInvitations(new AccountSql($db));
+        return new SqlActivationGrantRepository(new AccountSql($db));
     }
 }

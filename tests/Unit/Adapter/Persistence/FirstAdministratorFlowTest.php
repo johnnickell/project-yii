@@ -12,9 +12,9 @@ use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
 use App\Adapter\Persistence\Account\PendingAccountUser;
 use App\Adapter\Persistence\Account\PolicyTransaction;
-use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
-use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
-use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
+use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
+use App\Adapter\Persistence\Account\Repository\SqlFirstAdministratorReservationStore;
+use App\Adapter\Persistence\Account\Repository\SqlUserRepository;
 use App\Adapter\Persistence\Account\StoredInvitationDelivery;
 use App\Adapter\Persistence\Account\StoredInvitationGrant;
 use App\Application\AccessControl\Bootstrap\FirstAdministratorBootstrap;
@@ -49,16 +49,16 @@ use Yiisoft\Di\ContainerConfig;
  */
 #[CoversClass(AccountConsoleProvider::class)]
 #[CoversClass(AccountSql::class)]
-#[CoversClass(BootstrapInvitations::class)]
+#[CoversClass(SqlActivationGrantRepository::class)]
 #[CoversClass(DeliverInvitationsCommand::class)]
 #[CoversClass(FirstAdministratorBootstrap::class)]
 #[CoversClass(FirstAdministratorCommand::class)]
-#[CoversClass(FirstAdministratorReservation::class)]
+#[CoversClass(SqlFirstAdministratorReservationStore::class)]
 #[CoversClass(FirstAdministratorRecovery::class)]
 #[CoversClass(ReservedAdministrator::class)]
 #[CoversClass(LocalInvitationCredentials::class)]
 #[CoversClass(PendingAccountUser::class)]
-#[CoversClass(PendingAccountUsers::class)]
+#[CoversClass(SqlUserRepository::class)]
 #[CoversClass(StoredInvitationDelivery::class)]
 #[CoversClass(StoredInvitationGrant::class)]
 final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
@@ -85,7 +85,11 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
         self::assertArrayHasKey('account_first_administrator', $this->tables, $this->fixtureFault);
         $reservation = $this->tables['account_first_administrator'][0];
         $sql = new AccountSql($this->connection());
-        $store = new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), new BootstrapInvitations($sql));
+        $store = new SqlFirstAdministratorReservationStore(
+            $sql,
+            new SqlUserRepository($sql),
+            new SqlActivationGrantRepository($sql)
+        );
         $current = $store->current();
         self::assertInstanceOf(ReservedAdministrator::class, $current);
         self::assertSame($reservation['user_id'], $current->getUserId()->toString());
@@ -364,7 +368,11 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
 
         return new FirstAdministratorBootstrap(
             new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql),
-            new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), new BootstrapInvitations($sql)),
+            new SqlFirstAdministratorReservationStore(
+                $sql,
+                new SqlUserRepository($sql),
+                new SqlActivationGrantRepository($sql)
+            ),
             $query,
             static fn (): string|false => $source
         );

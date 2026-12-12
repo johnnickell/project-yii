@@ -21,11 +21,11 @@ use LogicException;
 use UnexpectedValueException;
 
 /**
- * Class RoleCatalog
+ * Class SqlRoleRepository
  *
  * Persists complete Role snapshots and their catalog membership.
  */
-final readonly class RoleCatalog implements RoleRepository
+final readonly class SqlRoleRepository implements RoleRepository
 {
     private const string SELECT_ROLES = <<<'SQL'
         SELECT r.*, COALESCE((SELECT json_agg(rp.permission_id ORDER BY rp.permission_id)
@@ -33,9 +33,9 @@ final readonly class RoleCatalog implements RoleRepository
         SQL;
 
     /**
-     * Constructs RoleCatalog
+     * Constructs SqlRoleRepository
      */
-    public function __construct(private AccountSql $sql, private PermissionCatalog $permissions)
+    public function __construct(private AccountSql $sql, private SqlPermissionRepository $permissions)
     {
     }
 

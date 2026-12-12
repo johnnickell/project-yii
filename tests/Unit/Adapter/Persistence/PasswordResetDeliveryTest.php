@@ -9,9 +9,9 @@ use App\Adapter\Mail\Account\MailpitPasswordResetProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\PasswordResetDeliveryClaim;
-use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
-use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
-use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
+use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
+use App\Adapter\Persistence\Account\Repository\SqlFirstAdministratorReservationStore;
+use App\Adapter\Persistence\Account\Repository\SqlUserRepository;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -123,7 +123,7 @@ final class PasswordResetDeliveryTest extends AccountDatabaseTestCase
             $mailer,
             $accountWriter,
             $grants,
-            new PendingAccountUsers($accountWriter),
+            new SqlUserRepository($accountWriter),
             $this->clock(),
             self::ORIGIN,
             $deliveryClaim
@@ -198,8 +198,8 @@ final class PasswordResetDeliveryTest extends AccountDatabaseTestCase
             $calls->willThrowException(new StateConflict());
         }
 
-        $invitations = new BootstrapInvitations($sql);
-        $reservation = new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), $invitations);
+        $invitations = new SqlActivationGrantRepository($sql);
+        $reservation = new SqlFirstAdministratorReservationStore($sql, new SqlUserRepository($sql), $invitations);
         $command = new DeliverInvitationsCommand($sql, $this->clock(), $invitations, $reservation, $bus, $resets);
         $worker = new CommandTester($command);
         self::assertSame($exit, $worker->execute([]));

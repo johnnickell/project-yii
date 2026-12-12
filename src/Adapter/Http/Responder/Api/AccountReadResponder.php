@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Responder\Api;
 
-use App\Adapter\Http\Action\Api\Password\PasswordRecoveryAction;
+use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Action\Api\Password\RequestPasswordResetAction;
 use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedUserPrincipal;
 use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalPermission;
 use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalRole;
@@ -38,6 +39,18 @@ final readonly class AccountReadResponder
     public function respond(AccountResponse $view, array $headers = []): ResponseInterface
     {
         return $this->responses->fromEnvelope(JSendEnvelope::success($view), 200, $headers);
+    }
+
+    /**
+     * Returns the proof and sets a nonce cookie only when one was issued
+     *
+     * @param array{proof: string, expires_at: int} $proof
+     */
+    public function csrf(array $proof, ?string $newNonce): ResponseInterface
+    {
+        $headers = $newNonce === null ? [] : ['Set-Cookie' => AccountTransport::newNonceCookie($newNonce)];
+
+        return $this->respond(new AccountResponse($proof), $headers);
     }
 
     /**
@@ -91,7 +104,7 @@ final readonly class AccountReadResponder
      */
     private function passwordResetFields(): array
     {
-        $method = new ReflectionMethod(PasswordRecoveryAction::class, 'request');
+        $method = new ReflectionMethod(RequestPasswordResetAction::class, 'handle');
         $validation = $method->getAttributes(Validation::class)[0]->newInstance();
         $fields = [];
         foreach (RulesParser::parse($validation->rules()) as $field => $rules) {

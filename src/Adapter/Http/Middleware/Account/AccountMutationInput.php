@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Middleware\Account;
 
 use App\Adapter\Http\Account\AccountTransport;
-use App\Adapter\Http\Action\Api\AccountMutationAction;
-use App\Adapter\Http\Action\Api\Password\PasswordRecoveryAction;
+use App\Adapter\Http\Action\Api\Password\RequestPasswordResetAction;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Attribute\Validation;
@@ -44,12 +43,9 @@ final readonly class AccountMutationInput
      *
      * @phpstan-param class-string $action
      */
-    public function prepare(
-        ServerRequestInterface $request,
-        string $operation,
-        string $action = AccountMutationAction::class
-    ): ServerRequestInterface {
-        $metadata = new ReflectionMethod($action, $operation)->getAttributes(Validation::class);
+    public function prepare(ServerRequestInterface $request, string $action): ServerRequestInterface
+    {
+        $metadata = new ReflectionMethod($action, 'handle')->getAttributes(Validation::class);
         $validation = ($metadata[0] ?? null)?->newInstance();
         $form = $validation?->formName() ?? '';
         $validators = [
@@ -160,7 +156,7 @@ final readonly class AccountMutationInput
         }
         $email = $input['email'];
         // Common measures characters; the existing wire contract also caps encoded bytes.
-        if (!is_string($email) || strlen($email) > PasswordRecoveryAction::RESET_EMAIL_LIMIT) {
+        if (!is_string($email) || strlen($email) > RequestPasswordResetAction::RESET_EMAIL_LIMIT) {
             throw new InvalidInput();
         }
 
