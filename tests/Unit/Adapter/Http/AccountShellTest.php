@@ -100,6 +100,35 @@ final class AccountShellTest extends TestCase
     }
 
     /**
+     * Tests that quoted separators and escapes cannot add or hide a JSON range
+     */
+    #[DataProvider('quotedAcceptRanges')]
+    public function testQuotedAcceptSeparators(string $accept, int $status, string $type): void
+    {
+        $response = $this->shell(static fn (): false => false)->handle(new ServerRequest('GET', '/notapage', [
+            'Accept' => $accept
+        ]));
+
+        self::assertSame($status, $response->getStatusCode());
+        self::assertSame($type, $response->getHeaderLine('Content-Type'));
+    }
+
+    /** @return iterable<string, array{string, int, string}> */
+    public static function quotedAcceptRanges(): iterable
+    {
+        $quoted = 'text/plain;note="x,application/json,y"';
+        $html = 'text/html; charset=utf-8';
+        yield 'default HTML' => [$quoted, 200, $html];
+        yield 'explicit HTML' => [$quoted.', text/html;q=0.9', 200, $html];
+        yield 'escaped quote' => ['text/html;note="x; \",application/json,y"', 200, $html];
+        yield 'real JSON after quoted text' => [$quoted.', application/json;q=0.8', 404, 'application/json'];
+        yield 'real JSON after escaped backslash' => [
+            'text/plain;note="x; \\\\", application/json;q=0.8', 404, 'application/json'
+        ];
+        yield 'unclosed quote cannot manufacture JSON' => ['text/plain;note="x,application/json,y', 200, $html];
+    }
+
+    /**
      * Negotiates true route misses regardless of namespace, without rendering a rejected document.
      */
     #[DataProvider('misses')]

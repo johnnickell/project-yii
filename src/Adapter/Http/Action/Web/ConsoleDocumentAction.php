@@ -69,8 +69,8 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
     {
         $best = '';
         $quality = 0.0;
-        foreach (explode(',', $request->getHeaderLine('Accept')) as $range) {
-            $parameters = explode(';', $range);
+        foreach ($this->splitAccept($request->getHeaderLine('Accept'), ',') as $range) {
+            $parameters = $this->splitAccept($range, ';');
             if (preg_match('~^\s*(text/html|application/json)\s*$~iD', array_shift($parameters), $parts) !== 1) {
                 continue;
             }
@@ -84,6 +84,34 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
         }
 
         return $best;
+    }
+
+    /**
+     * Returns raw parts split only outside quoted values
+     *
+     * @return non-empty-list<string>
+     */
+    private function splitAccept(string $value, string $separator): array
+    {
+        $parts = [];
+        $quoted = false;
+        $start = 0;
+        $length = strlen($value);
+        for ($i = 0; $i < $length; $i++) {
+            $character = $value[$i];
+            if ($quoted && $character === '\\') {
+                $i++;
+            } elseif ($character === '"') {
+                $quoted = !$quoted;
+            } elseif (!$quoted && $character === $separator) {
+                $parts[] = substr($value, $start, $i - $start);
+                $start = $i + 1;
+            }
+        }
+
+        $parts[] = substr($value, $start);
+
+        return $parts;
     }
 
     /**
