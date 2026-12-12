@@ -30,7 +30,7 @@ an existing file. Keep that file private and keep the password with the matching
 
 ```sh
 mkdir -p var
-(umask 077; python3 -c 'import secrets; open("var/postgresql.password", "x").write(secrets.token_hex(32) + "\n")')
+(umask 077; php -r '$key = bin2hex(random_bytes(32))."\n"; $file = fopen($argv[1], "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);' var/postgresql.password)
 ./bin/runtime docker compose up --detach --wait postgres
 ./bin/runtime docker compose ps postgres
 ```
@@ -96,7 +96,7 @@ Create the private invitation encryption key once; keep it with the matching dat
 PostgreSQL password. Do not overwrite it to fix a failed attempt. The app image includes Sodium.
 
 ```sh
-(umask 077; python3 -c 'import secrets; open("var/invitation.key", "x").write(secrets.token_hex(32) + "\n")')
+(umask 077; php -r '$key = bin2hex(random_bytes(32))."\n"; $file = fopen($argv[1], "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);' var/invitation.key)
 ./bin/console account:first-admin admin@example.test --confirm-email=admin@example.test
 ```
 

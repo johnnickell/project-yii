@@ -1,8 +1,9 @@
 # Local Docker, worktrees and build evidence
 
-Use these commands when preparing, validating or retiring this repository. Python 3, Git, Docker with native
-Compose v2 `!override` support, and the target's normal dependency access are prerequisites. Worktrunk is needed
-only for guarded source removal and must support `remove --foreground --format=json --yes`.
+Use these commands when preparing, validating or retiring this repository. Install PHP CLI 8.3 or newer with
+POSIX support, Git, and Docker with native Compose `!override` support. Planning checks need only PHP and Git
+and run offline. Guarded source removal also needs `lsof` and Worktrunk with
+`remove --foreground --format=json --yes`. The optional shared HTTPS supplier owns its own prerequisites.
 
 ## Select the checkout
 
@@ -108,9 +109,8 @@ After successful retirement, repeat using the original absolute path; do not red
 
 ## Runtime-free qualification fixtures
 
-An owning qualification caller can pass `runtime_free_fixture=True` to
-`scripts/local_tooling/worktrunk.py`'s guarded `remove` with the fixture's canonical primary, exact linked
-checkout and expected commit. This is for generated local Git fixtures. The caller must establish ownership.
+An owning qualification caller can load `scripts/Tooling/bootstrap.php` and call
+`YiiTooling\WorktreeRemoval::remove($primary, $exactCheckout, $expectedOid, runtimeFreeFixture: true)`. This is for generated local Git fixtures. The caller must establish ownership.
 The guard requires absent remotes, application declarations, runtime settings and project Docker resources,
 successful native inventories and absent effective removal hooks. The existing source, ancestry, consumer
 and protection checks still apply. Retry only with the original absolute path. Published delivery and
@@ -140,13 +140,13 @@ The framework owns its HTTP service and readiness. Stop this checkout and its ga
 
 ## Maintainer ownership
 
-`etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever
-those contracts change. `scripts/local_tooling` owns this checkout's adapters. Guarded native removal modules
-(`resources.py`, `source.py`, `publication.py`, `worktrunk.py`) were adopted verbatim from Fight Agent OS
-`scripts/resource_lifecycle` at `cbdf91562b2a5a8afb1c67cb83f24891f52015c5` (2026-11-02). Runtime selection and
-build evidence are local adaptations, not copied provider application services. Changes require explicit
-comparison and qualification; no private-path dependency, symlink or automatic synchronization is installed.
-Validate these tools directly with native Compose/Worktrunk and normal gates, outside product test suites.
+`etc/local-tooling.json` binds local runtime setup, the gate and artifact paths. Update it whenever those contracts
+change. The PHP entry points in `scripts/` use the standalone `scripts/Tooling/` helpers. TASK-00036 used Fight
+Agent OS `090ac321a438ef77fda1ed5580a36aabafe24824` for native command, planning and cache patterns and for
+macOS source protection. The guard qualifies ownership and mount boundaries before descent, checks flags and ACLs
+in bounded batches, and checks ambiguous entries individually without stripping protections. Yii owns the policy
+and does not load tooling from a sibling repository. Validate changes through the existing wrappers and native
+Compose/Worktrunk, outside product test suites.
 
 Local development builds set native `BUILDX_NO_DEFAULT_ATTESTATIONS=1` for the build command so cached executable layers retain a stable immutable image identity instead of a timestamped attestation index. Release/publication commands retain their own policy. This does not permit publishing local images.
 

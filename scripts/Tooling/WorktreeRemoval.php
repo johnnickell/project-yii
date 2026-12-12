@@ -1,0 +1,426 @@
+<?php
+
+declare(strict_types=1);
+
+namespace YiiTooling;
+
+use Closure;
+
+/**
+ * Class WorktreeRemoval
+ */
+final class WorktreeRemoval
+{
+    private const string DOWN_HOOK = '{{ primary_worktree_path }}/bin/down --worktree {{ worktree_path }}';
+
+    /**
+     * Runs one guarded native removal for delivery or an owned runtime-free Git fixture
+     */
+    public static function remove(
+        string $root,
+        string $selector,
+        string $oid,
+        ?Closure $delivery = null,
+        bool $runtimeFreeFixture = false
+    ): int {
+        [$safe, $checkout, $project, $entry] = Runtime::resolve($root, $selector, removed: true);
+        Native::require($root === $safe, 'Run source removal from canonical safe checkout');
+        Native::require(
+            $checkout === $selector && $checkout !== $safe,
+            'Select the exact absolute linked checkout path for source removal'
+        );
+        Native::require(
+            !$runtimeFreeFixture || $delivery === null,
+            'Runtime-free fixture mode cannot replace delivery or QA runtime teardown'
+        );
+        $tearDown = static fn () => self::tearDown($safe, $checkout, $project, $runtimeFreeFixture);
+        $tearDown();
+        $state = $safe.'/var/worktrees/'.$project;
+        if ($entry === null) {
+            Native::require(
+                !Native::exists($state),
+                'Unlocated generated configuration remains; inspect exact state, never infer retirement'
+            );
+            Native::require(
+                !Native::exists($checkout) && self::registered($safe, $checkout) === null,
+                'No locator; original source path/registration must remain absent'
+            );
+            self::report($project, ['already_absent' => true, 'branch_outcome' => 'not_observed']);
+
+            return 0;
+        }
+        Native::require(
+            $checkout !== getcwd(),
+            'Current checkout is never disposable; runtime qualification completed'
+        );
+        $branch = $entry['branch'];
+        Native::require(
+            !$runtimeFreeFixture || !str_starts_with($branch, 'qa/'),
+            'Runtime-free fixture mode cannot remove a QA-purpose ref'
+        );
+        $ref = $branch !== '' ? 'refs/heads/'.$branch : null;
+        $present = self::registered($safe, $checkout) !== null;
+        Native::require(
+            $present === file_exists($checkout) && !is_link($checkout),
+            'Source path/registration mismatch; inspect partial effects'
+        );
+        $complete = static function (string $outcome = 'already_absent') use (
+            $safe,
+            $checkout,
+            $state,
+            $project,
+            $branch,
+            $ref,
+            $oid,
+            $tearDown
+        ): int {
+            $postconditions = static function () use ($safe, $checkout, $branch, $ref, $oid, $outcome): void {
+                foreach (Native::registrations($safe) as $current) {
+                    Native::require(
+                        $current['path'] !== $checkout
+                        && ($branch === '' || $current['branch'] !== $branch),
+                        'Worktrunk retained/recreated source or registered owner; inspect actual outcome, never force'
+                    );
+                }
+                Native::require(
+                    !Native::exists($checkout),
+                    'Worktrunk retained/recreated source; inspect actual outcome, never force'
+                );
+                Native::require(
+                    self::refOid($safe, $ref) === ($outcome === 'retained_unmerged' ? $oid : ''),
+                    'Worktrunk ref postcondition changed; source/config closeout incomplete'
+                );
+            };
+            $postconditions();
+            $tearDown();
+            $postconditions();
+            Native::require(Native::canonical($state) === $state && !is_link($state), 'Runtime state alias refused');
+            if (Native::exists($state)) {
+                Native::removeDirectory($state);
+            }
+            self::report($project, [
+                'ref'            => $ref,
+                'branch_outcome' => $outcome,
+                'retained_oid'   => $outcome === 'retained_unmerged' ? $oid : null
+            ]);
+
+            return 0;
+        };
+        if (!$present && self::refOid($safe, $ref) === '') {
+            return $complete();
+        }
+        $sourceState = static function () use (
+            $safe,
+            $checkout,
+            $entry,
+            $present,
+            $branch,
+            $ref,
+            $oid,
+            $delivery
+        ): void {
+            if ($present) {
+                Native::require(
+                    self::registered($safe, $checkout) === $entry,
+                    'Source registration changed before removal'
+                );
+                Native::require(
+                    Native::text(['git', 'rev-parse', 'HEAD'], $checkout) === $oid,
+                    'Source OID changed; unique work retained'
+                );
+                Native::require(
+                    Native::text(['git', 'status', '--porcelain', '--untracked-files=all'], $checkout) === '',
+                    'Dirty/unique source retained'
+                );
+                if ($delivery === null) {
+                    Native::require(
+                        Native::ignoredFiles($checkout) === [],
+                        'Ignored/private output remains; dispose only known temporary output after consumers end'
+                    );
+                }
+            } else {
+                Native::require(
+                    !Native::exists($checkout) && self::registered($safe, $checkout) === null,
+                    'Absent source path/registration changed before removal'
+                );
+                foreach (Native::registrations($safe) as $current) {
+                    Native::require(
+                        $current['branch'] !== $branch,
+                        'Surviving ref is checked out in a registered worktree; source/ref retained'
+                    );
+                }
+            }
+            if ($ref !== null) {
+                Native::require(
+                    self::refOid($safe, $ref) === $oid,
+                    'Exact source ref/OID changed; unique work retained'
+                );
+            }
+            if ($delivery === null) {
+                Native::run(['git', 'merge-base', '--is-ancestor', $oid, 'HEAD'], $safe);
+            }
+        };
+        $sourceState();
+        if ($delivery !== null) {
+            $delivery($safe, $checkout, $ref);
+        }
+        $help = Native::text(['wt', 'remove', '--help'], $safe);
+        foreach (['--yes', '--foreground', '--format'] as $option) {
+            Native::require(
+                str_contains($help, $option),
+                'Installed Worktrunk lacks qualified noninteractive removal support'
+            );
+        }
+        if ($present) {
+            SourceProtection::check($checkout, $safe);
+        }
+        $sourceState();
+        self::hooks($safe, $present ? $checkout : $safe, $runtimeFreeFixture);
+        if ($runtimeFreeFixture) {
+            $tearDown();
+        }
+        if ($delivery !== null) {
+            $delivery($safe, $checkout, $ref);
+        }
+        $sourceState();
+        $target = $present ? $checkout : $branch;
+        Native::require($target !== '', 'No exact native removal target');
+        $options = $delivery === null ? [] : ['--force-delete'];
+        [
+            $status,
+            $output,
+            $error
+        ] = Native::process(
+            ['wt', 'remove', ...$options, '--foreground', '--format=json', '--yes', '--', $target],
+            $safe,
+            capture: true,
+            timeout: 120,
+            input: ''
+        );
+        if ($error !== '') {
+            fwrite(STDERR, $error);
+        }
+        Native::require($status === 0, 'Worktrunk removal failed; inspect partial effects without force');
+        $results = json_decode($output, true, flags: JSON_THROW_ON_ERROR);
+        Native::require(
+            is_array($results) && array_is_list($results) && count($results) === 1 && is_array($results[0]),
+            'Unknown Worktrunk removal result; inspect partial effects'
+        );
+        $actual = $results[0];
+        $outcome = $actual['branch_outcome'] ?? '';
+        Native::require(
+            ($actual['kind'] ?? '') === ($present ? 'worktree' : 'branch_only')
+            && ($actual['branch'] ?? null) === $branch
+            && array_key_exists('branch_checked_out_at', $actual) && $actual['branch_checked_out_at'] === null
+            && ($present ? ($actual['path'] ?? '') === $checkout : (array_key_exists('detached_worktree', $actual)
+                && $actual['detached_worktree'] === null && is_bool($actual['pruned'] ?? null)))
+            && in_array($outcome, $delivery === null ? ['deleted', 'retained_unmerged'] : ['deleted'], true),
+            'Unqualified Worktrunk removal outcome; inspect actual source/ref/registration, never force'
+        );
+
+        return $complete($outcome);
+    }
+
+    /**
+     * Validates the exact live own publication before authorizing local ref disposal
+     */
+    public static function published(string $root, ?string $ref, string $oid, string $pr): void
+    {
+        Native::require($ref !== null && str_starts_with($ref, 'refs/heads/'), 'Exact owned full remote ref required');
+        $origin = Native::text(['git', 'remote', 'get-url', 'origin'], $root);
+        Native::require(
+            preg_match(
+                '~^(?:git@github\.com:|https://github\.com/)([^/]+/[^/]+?)(?:\.git)?$~D',
+                $origin,
+                $match
+            ) === 1,
+            'Supported exact GitHub origin required for publication proof'
+        );
+        Native::require(
+            preg_match('~^https://github\.com/'.preg_quote($match[1], '~').'/pull/[1-9][0-9]*$~D', $pr) === 1,
+            'Exact origin-owned PR required'
+        );
+        $proof = Native::query(
+            [
+                'gh',
+                'pr',
+                'view',
+                $pr,
+                '--json',
+                'url,state,isDraft,headRefName,headRefOid,baseRefName,mergedAt,mergeCommit'
+            ],
+            $root
+        );
+        Native::require(
+            ($proof['url'] ?? null) === $pr && ($proof['headRefOid'] ?? null) === $oid
+            && ($proof['headRefName'] ?? null) === substr($ref, 11) && ($proof['baseRefName'] ?? null) === 'develop',
+            'Live PR repository/base/head identity mismatch'
+        );
+        if (($proof['state'] ?? null) === 'OPEN') {
+            Native::require(
+                ($proof['isDraft'] ?? null) === false,
+                'Draft evidence publication is not delivery completion'
+            );
+            $remote = Native::text(['git', 'ls-remote', '--exit-code', 'origin', $ref], $root);
+            Native::require(preg_split('/\s+/', $remote) === [$oid, $ref], 'Published source unavailable or changed');
+        } else {
+            Native::require(
+                ($proof['state'] ?? null) === 'MERGED'
+                && !empty($proof['mergedAt'])
+                && !empty($proof['mergeCommit']['oid']),
+                'PR not delivered; preserve local source'
+            );
+            Native::run(
+                [
+                    'git',
+                    'merge-base',
+                    '--is-ancestor',
+                    $proof['mergeCommit']['oid'],
+                    'refs/remotes/origin/'.$proof['baseRefName']
+                ],
+                $root
+            );
+        }
+    }
+
+    /**
+     * Checks effective pre- and post-remove hooks in each context
+     */
+    private static function hooks(string $safe, string $checkout, bool $runtimeFreeFixture): void
+    {
+        foreach (array_unique([$safe, $checkout]) as $directory) {
+            foreach (['pre-remove', 'post-remove'] as $phase) {
+                $hooks = Native::queryList(['wt', 'hook', 'show', $phase, '--format=json'], $directory);
+                foreach ($hooks as $hook) {
+                    $context = $directory === $safe ? 'canonical' : 'target';
+                    $outcome = $runtimeFreeFixture ? 'runtime absence qualified' : 'Docker teardown completed';
+                    Native::require(
+                        !$runtimeFreeFixture && is_array($hook) && $phase === 'pre-remove'
+                        && ($hook['type'] ?? null) === $phase && ($hook['source'] ?? null) === 'project'
+                        && ($hook['name'] ?? null) === 'runtime' && ($hook['template'] ?? null) === self::DOWN_HOOK,
+                        "Unqualified Worktrunk $phase hook in $context context; source retained, $outcome"
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * Runs public Docker teardown or qualifies a runtime-free fixture
+     */
+    private static function tearDown(string $safe, string $checkout, string $project, bool $runtimeFreeFixture): void
+    {
+        if (!$runtimeFreeFixture) {
+            // Publication and source holds never suppress public down for the selected worktree.
+            Native::run([$safe.'/bin/down', '--worktree', $checkout], $safe);
+
+            return;
+        }
+        Native::require(
+            Native::text(['git', 'remote'], $safe) === '',
+            'Runtime-free fixture must be a local generated repository without remotes'
+        );
+        foreach (array_unique([$safe, $checkout]) as $directory) {
+            foreach (
+                [
+                'bin/down',
+                'compose.yaml',
+                'compose.yml',
+                'docker-compose.yaml',
+                'docker-compose.yml'
+                ] as $name
+            ) {
+                Native::require(
+                    !Native::exists($directory.'/'.$name),
+                    'Runtime-free fixture has an application lifecycle declaration; use its owning teardown'
+                );
+            }
+        }
+        foreach (['var/worktrees', '.runs/compose'] as $directory) {
+            Native::require(
+                !Native::exists($safe.'/'.$directory.'/'.$project),
+                'Runtime-free fixture has generated runtime state; use its owning teardown'
+            );
+        }
+        foreach (Runtime::KINDS as $kind) {
+            Native::require(
+                Native::ids($safe, $kind, $project) === [],
+                'Runtime-free fixture has native project '.$kind.'; use its owning teardown'
+            );
+        }
+        foreach (
+            Native::lines(Native::text(
+                ['docker', 'image', 'ls', '--format', '{{.Repository}}:{{.Tag}}'],
+                $safe
+            )) as $tag
+        ) {
+            Native::require(
+                !str_starts_with($tag, $project.'-'),
+                'Runtime-free fixture has task image tags; use its owning teardown'
+            );
+        }
+        $builders = Native::lines(Native::text(['docker', 'buildx', 'ls', '--format', '{{.Name}}'], $safe));
+        $cache = Native::text(
+            ['docker', 'volume', 'ls', '-q', '--filter', 'name=^buildx_buildkit_'.$project.'0_state$'],
+            $safe
+        );
+        Native::require(
+            !in_array($project, $builders, true) && $cache === '',
+            'Runtime-free fixture has a task builder/cache; use its owning teardown'
+        );
+    }
+
+    /**
+     * Finds the registration for the original exact path
+     */
+    private static function registered(string $safe, string $checkout): ?array
+    {
+        foreach (Native::registrations($safe) as $current) {
+            if ($current['path'] === $checkout) {
+                return $current;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Reads only the resolved local full ref
+     */
+    private static function refOid(string $safe, ?string $ref): string
+    {
+        if ($ref === null) {
+            return '';
+        }
+        foreach (
+            Native::lines(Native::text(
+                ['git', 'for-each-ref', '--format=%(refname) %(objectname)', $ref],
+                $safe
+            )) as $row
+        ) {
+            [$name, $oid] = explode(' ', $row, 2);
+            if ($name === $ref) {
+                return $oid;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Reports verified removal postconditions and the observed ref outcome
+     */
+    private static function report(string $project, array $refOutcome): void
+    {
+        $result = [
+            'project'             => $project,
+            'eligible_closeout'   => true,
+            'source_absent'       => true,
+            'registration_absent' => true,
+            'runtime_absent'      => true,
+            'config_absent'       => true,
+            ...$refOutcome
+        ];
+        echo Native::json($result)."\n";
+    }
+}
