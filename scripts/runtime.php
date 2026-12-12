@@ -10,12 +10,23 @@ require __DIR__.'/Tooling/bootstrap.php';
 
 umask(0077);
 $args = array_slice($argv, 1);
-$action = array_shift($args);
+$actionIndex = 0;
+while (isset($args[$actionIndex])) {
+    if ($args[$actionIndex] === '--worktree') {
+        $actionIndex += 2;
+    } elseif (str_starts_with($args[$actionIndex], '--worktree=')) {
+        ++$actionIndex;
+    } else {
+        break;
+    }
+}
+$action = array_splice($args, $actionIndex, 1)[0] ?? null;
 $usage = <<<'TEXT'
-    Usage: ./bin/runtime ACTION [--worktree PATH] [options]
+    Usage: ./bin/runtime [--worktree PATH] ACTION [options]
       up [--build-only] [--task TASK-NNNNN]
       down | inspect
       docker [--worktree PATH] COMMAND [ARG ...]
+        --worktree also works after COMMAND, before any native -- separator
       image-name ROLE
       finish --worktree PATH --outcome FILE --published-oid OID --pr URL
     TEXT;

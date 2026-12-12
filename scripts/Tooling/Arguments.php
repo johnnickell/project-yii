@@ -10,7 +10,7 @@ namespace YiiTooling;
 final class Arguments
 {
     /**
-     * Parses wrapper options without taking arguments away from a delegated native command
+     * Parses wrapper options, preserving the order of native arguments and their separator
      */
     public static function options(array $args, array $values, array $flags = [], bool $passthrough = false): array
     {
@@ -19,6 +19,10 @@ final class Arguments
         while ($args !== []) {
             $argument = array_shift($args);
             if ($argument === '--') {
+                if ($passthrough && $rest !== []) {
+                    $rest[] = $argument;
+                }
+
                 return [$options, [...$rest, ...$args]];
             }
             [$option, $value] = array_pad(explode('=', $argument, 2), 2, null);
@@ -38,10 +42,7 @@ final class Arguments
                     continue;
                 }
             }
-            if ($passthrough) {
-                return [$options, [$argument, ...$args]];
-            }
-            Native::require(!str_starts_with($argument, '-'), 'Unexpected option: '.$argument);
+            Native::require($passthrough || !str_starts_with($argument, '-'), 'Unexpected option: '.$argument);
             $rest[] = $argument;
         }
 
