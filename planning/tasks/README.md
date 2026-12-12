@@ -40,5 +40,5 @@ work and the execution frontier. Standalone bugs/chores may omit a parent TICKET
 | — | [TASK-00006](00006-TASK.md) | Re-certify Rewritten Fight Common Candidate | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | done | — | — |
 | — | [TASK-00010](00010-TASK.md) | Establish the Lean Yii Pre-Submit Quality Gate | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | wontfix | — | — |
 | — | [TASK-00015](00015-TASK.md) | Configure Yii persistence and delivery independently of the runtime name | — | needs-triage | — | — |
-| — | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | — | in-progress | — | — |
+| — | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | — | done | — | — |
 <!-- /planning:records -->

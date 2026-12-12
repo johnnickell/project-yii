@@ -23,7 +23,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Active Work | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | in-progress | — |
+| Ready Frontier | [TASK-00019](00019-TASK.md) | Activate and Sign In Through the Yii Console | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
@@ -102,9 +102,7 @@ work routing.
 ## Active Work
 
 <!-- planning:active -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | — | in-progress | — | — |
+None.
 <!-- /planning:active -->
 
 ## Ready Frontier
@@ -180,4 +178,5 @@ None.
 | — | [TASK-00005](00005-TASK.md) | Establish the Lean Yii Quality Gate and Harden FPM | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | done | — | — |
 | — | [TASK-00006](00006-TASK.md) | Re-certify Rewritten Fight Common Candidate | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | done | — | — |
 | — | [TASK-00010](00010-TASK.md) | Establish the Lean Yii Pre-Submit Quality Gate | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | wontfix | — | — |
+| — | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | — | done | — | — |
 <!-- /planning:closed -->

@@ -183,11 +183,11 @@ checkout or discard either piece of evidence. Follow Fight's scoped retirement p
 marker or saved origin to make startup proceed. A changed binding, invalid certificate, or broken route prevents
 HTTPS readiness. Startup does not enroll trust, restart shared services, or import data.
 
-The enrolled request path is browser → shared Fight ingress → checkout TLS gateway → owned Unix socket →
-private relay → Yii Nginx → PHP. The gateway checks the TLS server name and exact Host. Yii qualifies the
-native gateway and relay after Fight verifies normal HTTPS reachability. It records the bound host, relay
-address and that container's Docker ID alias in `var/runtime/enrolled-preview.json`. The file describes the
-current preview only; rerun `bin/up` or the Yii `bin/ingress preview` after recreating the relay.
+The [enrolled HTTPS flow](enrolled-https-flow.md) shows the request path: browser → shared Fight ingress →
+checkout TLS gateway → owned Unix socket → private relay → Yii Nginx → PHP. The gateway checks the TLS server
+name and exact Host. Yii qualifies the native gateway and relay after Fight verifies normal HTTPS reachability.
+It records the bound host, relay address and that container's Docker ID alias in `var/runtime/enrolled-preview.json`.
+The file describes the current preview only; rerun `bin/up` or the Yii `bin/ingress preview` after recreating the relay.
 
 PHP accepts the enrolled HTTPS scheme only when Nginx's native TCP peer matches the recorded address, that
 alias still resolves to exactly the same address, and the Host exactly matches the binding. Forwarding headers
