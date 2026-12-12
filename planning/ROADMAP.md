@@ -17,7 +17,7 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Ready Frontier | [TASK-00021](tasks/00021-TASK.md) | View and Revoke Own Sessions | ready-for-agent | — |
+| Ready Frontier | [TASK-00040](tasks/00040-TASK.md) | Separate Yii worktrees and preview state from the main app mount | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.
