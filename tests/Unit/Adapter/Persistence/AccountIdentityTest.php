@@ -4,18 +4,41 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Adapter\Persistence;
 
+use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BearerAccountContext;
 use App\Adapter\Http\Action\Api\AccountIdentityAction;
+use App\Adapter\Http\Action\Api\ChangePasswordAction;
+use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
+use App\Adapter\Http\Responder\Api\AccountSessionResponder;
+use App\Adapter\Persistence\Account\AccountAttemptBudget;
+use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
 use App\Adapter\Persistence\Account\Repository\RoleCatalog;
 use DateTimeImmutable;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionRevocationService;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
+use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
+use Fight\AccessControl\Domain\AccessControl\User\User;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
 use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Application\Auth\Security\PasswordHasher;
+use Fight\Common\Application\Auth\Security\PasswordValidator;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Error\Exception\InvalidInput;
+use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Error\Exception\RateLimitExceeded;
+use Fight\Common\Application\Error\Exception\StateConflict;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Application\Repository\TransactionalUnitOfWork;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
@@ -30,6 +53,9 @@ use Yiisoft\Db\Transaction\TransactionInterface;
  * Class AccountIdentityTest
  */
 #[CoversClass(AccountIdentityAction::class)]
+#[CoversClass(ChangePasswordAction::class)]
+#[CoversClass(AccountSql::class)]
+#[CoversClass(AccountSessionResponder::class)]
 #[CoversClass(AccountReadResponder::class)]
 #[CoversClass(BearerAccountContext::class)]
 #[CoversClass(RoleCatalog::class)]
@@ -99,6 +125,117 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
         yield 'future issued token' => [[], -1, false];
         yield 'wrong type' => [['type' => 'refresh'], 0, false];
         yield 'non-identity subject' => [['sub' => 'fixture'], 0, false];
+    }
+
+    /**
+     * A password change uses only the fresh principal and never clears cookies on refusal
+     */
+    #[DataProvider('passwordChangeCases')]
+    public function testPasswordChangeUsesLivePrincipal(string $case, int $status): void
+    {
+        [$budgetDb, $budgetQuery] = $this->database(false);
+        if (in_array($status, [403, 429], true)) {
+            $budgetQuery->expects($status === 429 ? self::once() : self::never())->method('queryScalar')
+                ->willReturn(self::time()->getTimestamp());
+        }
+
+        $clock = $this->createStub(Clock::class);
+        $clock->method('now')->willReturn(self::time());
+        $db = $this->createStub(PdoConnectionInterface::class);
+        $db->method('createCommand')->willReturnCallback(function (string $statement) use ($case): PdoCommandInterface {
+            $command = $this->createStub(PdoCommandInterface::class);
+            $command->method('queryAll')->willReturnCallback(fn () => $this->rows($statement, $case, false));
+
+            return $command;
+        });
+        $factory = new Psr17Factory();
+        $digest = hash('sha256', 'common123!')."\n";
+        $transport = new AccountTransport(self::ORIGIN, false);
+        $action = new ChangePasswordAction(
+            $transport,
+            new AccountMutationInput($transport, $clock),
+            new AccountSessionResponder(new JSendResponseFactory($factory, $factory)),
+            new AccountAttemptBudget(static fn () => $budgetDb, $clock, str_repeat('ab', 32)),
+            $clock,
+            static fn (): JwtDecoder => new JwtDecoder(str_repeat('1a', 32)),
+            static fn (): AccountSql => new AccountSql($db),
+            static fn (): AccountPasswordPolicy => new AccountPasswordPolicy($digest, hash('sha256', $digest)),
+            $this->passwords($case, $status)
+        );
+        $replacement = $case === 'common' ? 'Common123!' : 'SyntheticRecovery99!';
+        $request = new ServerRequest('POST', self::ORIGIN.'/api/v1/auth/password/change', [
+            'Authorization' => 'Bearer '.$this->token(),
+            'Origin'        => self::ORIGIN,
+            'Content-Type'  => $status === 403 ? 'text/plain' : 'application/json'
+        ], in_array($status, [400, 403, 429], true) ? '{' : json_encode([
+            'current_password'      => 'fixture',
+            'password'              => $replacement,
+            'password_confirmation' => $replacement
+        ], JSON_THROW_ON_ERROR), '1.1', ['REMOTE_ADDR' => '127.0.0.1']);
+        $exception = match ($status) {
+            400 => InvalidInput::class,
+            401 => AuthenticationRequired::class,
+            403 => PermissionDenied::class,
+            409 => StateConflict::class,
+            429 => RateLimitExceeded::class,
+            default => null
+        };
+        if ($exception !== null) {
+            $this->expectException($exception);
+        }
+
+        $response = $action->handle($request);
+        self::assertSame($status, $response->getStatusCode());
+        self::assertCount($status === 200 ? 2 : 0, $response->getHeader('Set-Cookie'));
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function passwordChangeCases(): iterable
+    {
+        yield 'revoked principal' => ['revoked', 401];
+        yield 'malformed input with available budget' => ['authoritative', 400];
+        yield 'transport refused before budget' => ['authoritative', 403];
+        yield 'exhausted budget before malformed input' => ['authoritative', 429];
+        yield 'not accepted by password policy' => ['common', 422];
+        yield 'current password mismatch' => ['wrong', 409];
+        yield 'changed by current principal' => ['authoritative', 200];
+    }
+
+    /**
+     * Builds the package password service with one synthetic User and isolated collaborators
+     */
+    private function passwords(string $case, int $status): \Closure
+    {
+        return function () use ($case, $status): PasswordManagement {
+            $email = EmailAddress::fromString('member@example.test');
+            $user = User::invite(UserId::fromString(self::USER), $email, self::time());
+            $hash = PasswordHash::fromString(password_hash('fixture', PASSWORD_BCRYPT, ['cost' => 4]));
+            $user->activate($hash, self::time());
+            $users = $this->createMock(UserRepository::class);
+            $users->expects(self::once())->method('getById')->with($user->getId())->willReturn($user);
+            $users->expects($status === 200 ? self::once() : self::never())
+                ->method('replaceAuthenticationAuthority')->willReturn(true);
+            $transaction = $this->createStub(TransactionalUnitOfWork::class);
+            $transaction->method('commitTransactional')->willReturnCallback(static fn (callable $fn) => $fn());
+            $clock = $this->createStub(Clock::class);
+            $clock->method('now')->willReturn(self::time());
+            $hasher = $this->createStub(PasswordHasher::class);
+            $hasher->method('hash')->willReturn($hash->toString());
+            $validator = $this->createStub(PasswordValidator::class);
+            $validator->method('validate')->willReturn($case !== 'wrong');
+
+            return new PasswordManagement(
+                $users,
+                $this->createStub(PasswordResetGrantRepository::class),
+                new SessionRevocationService($this->createStub(RefreshSessionRepository::class)),
+                $transaction,
+                $clock,
+                $hasher,
+                $validator,
+                $hash,
+                $this->createStub(EventDispatcher::class)
+            );
+        };
     }
 
     /**

@@ -99,6 +99,46 @@ final class PendingAccountUsersTest extends AccountDatabaseTestCase
     }
 
     /**
+     * Stores only a valid next password revision for the current active User
+     */
+    #[DataProvider('passwordChanges')]
+    public function testPasswordReplacementRequiresCurrentAuthority(string $case, bool $accepted): void
+    {
+        [$db, $sql] = $this->database();
+        $user = $this->pendingUser();
+        $password = PasswordHash::fromString(password_hash('synthetic-fixture', PASSWORD_BCRYPT, ['cost' => 4]));
+        $user->activate($password, self::time());
+        $replacement = clone $user;
+        if ($case !== 'no version advance') {
+            $replacement->changePassword($password, self::time()->modify('+1 second'));
+        }
+
+        $row = $this->row($user);
+        if ($case === 'stale original') {
+            ++$row['authentication_revision'];
+        }
+
+        $sql->method('queryAll')->willReturnOnConsecutiveCalls([$row], [], []);
+        $update = $sql->expects($accepted ? self::once() : self::never())->method('update');
+        if ($accepted) {
+            $expected = $this->row($replacement);
+            $expected['updated_at'] = self::time()->modify('+1 second')->format('Y-m-d H:i:s.uP');
+            $update->with('account_user', $expected, ['id' => $user->getId()->toString()])->willReturnSelf();
+        }
+
+        $users = new PendingAccountUsers(new AccountSql($db));
+        self::assertSame($accepted, $users->replaceAuthenticationAuthority($user, $replacement));
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function passwordChanges(): iterable
+    {
+        yield 'next version' => ['advance', true];
+        yield 'stale original' => ['stale original', false];
+        yield 'no version advance' => ['no version advance', false];
+    }
+
+    /**
      * Starts the initial session with the write that activated or authenticated its owner
      */
     #[DataProvider('authorityTransitions')]

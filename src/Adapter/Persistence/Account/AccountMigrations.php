@@ -16,7 +16,7 @@ use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
  */
 final readonly class AccountMigrations
 {
-    public const int LATEST = 5;
+    public const int LATEST = 6;
 
     /**
      * Constructs AccountMigrations
@@ -55,7 +55,8 @@ final readonly class AccountMigrations
                 2 => '002-references-and-audit.sql',
                 3 => '003-first-administrator.sql',
                 4 => '004-account-authentication.sql',
-                5 => '005-account-auth-attempts.sql'
+                5 => '005-account-auth-attempts.sql',
+                6 => '006-password-recovery.sql'
             ];
             foreach ($migrations as $version => $migration) {
                 if ($version <= $current || $version > $target) {

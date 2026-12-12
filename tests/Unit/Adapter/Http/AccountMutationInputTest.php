@@ -7,9 +7,11 @@ namespace App\Tests\Unit\Adapter\Http;
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\RoutingProvider;
 use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Action\Api\PasswordRecoveryAction;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use LogicException;
@@ -77,6 +79,76 @@ final class AccountMutationInputTest extends TestCase
         self::assertSame('fixture', $activation['credential']);
         self::assertSame(' Fixture!99 ', $activation['password']);
         $input->emptyMutation($this->request('{}'));
+    }
+
+    /**
+     * Applies the same CSRF-first admission to both recovery routes
+     */
+    public function testRecoveryRoutesRejectMissingProofBeforeReadingJson(): void
+    {
+        foreach (['password-reset', 'password-reset/complete'] as $operation) {
+            $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
+                'app.account_origin'   => self::ORIGIN,
+                'app.account_csrf_key' => str_repeat('ab', 32)
+            ]);
+            $request = $this->request('{', ['X-CSRF-Proof' => 'missing']);
+            $uri = $request->getUri()->withPath('/api/v1/auth/'.$operation);
+            $response = $application->handle($request->withUri($uri));
+            self::assertSame(403, $response->getStatusCode());
+            self::assertFalse($response->hasHeader('Set-Cookie'));
+        }
+    }
+
+    /**
+     * Preserves checked values for all three password operations
+     */
+    public function testPasswordInputUsesItsDeclaredWireFields(): void
+    {
+        $input = $this->input();
+        $request = $this->request('{"email":"member@example.test"}');
+        $reset = $input->prepare($request, 'request', PasswordRecoveryAction::class);
+        self::assertSame('member@example.test', $reset->getAttribute(Validation::class)['email']->canonical());
+        $confirmed = ['password' => ' New fixture!98 ', 'password_confirmation' => ' New fixture!98 '];
+        $redemption = $this->request(json_encode([
+            ...$confirmed, 'user_id' => self::USER, 'credential' => str_repeat('x', 4096)
+        ], JSON_THROW_ON_ERROR));
+        $complete = $input->prepare($redemption, 'complete', PasswordRecoveryAction::class);
+        self::assertSame(str_repeat('x', 4096), $complete->getAttribute(Validation::class)['credential']);
+        $change = $input->changePassword($this->request(json_encode([
+            ...$confirmed, 'current_password' => 'current fixture'
+        ], JSON_THROW_ON_ERROR))->withoutHeader('X-CSRF-Proof')->withoutHeader('Cookie'));
+        self::assertSame(['current' => 'current fixture', 'password' => ' New fixture!98 '], $change);
+    }
+
+    /**
+     * Rejects invalid input rather than accepting arbitrary email destinations or change targets
+     */
+    #[DataProvider('invalidPasswordInputs')]
+    public function testRejectsUnacceptedPasswordInput(string $operation, string $body): void
+    {
+        $this->expectException(InvalidInput::class);
+        $input = $this->input();
+        if ($operation === 'change') {
+            $input->changePassword($this->request($body));
+        } else {
+            $input->prepare($this->request($body), $operation, PasswordRecoveryAction::class);
+        }
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function invalidPasswordInputs(): iterable
+    {
+        yield 'missing address' => ['request', '{}'];
+        yield 'invalid address' => ['request', '{"email":"not-email"}'];
+        yield 'noncanonical address' => ['request', '{"email":"Member@EXAMPLE.TEST"}'];
+        yield 'body-supplied target' => ['change', '{"user_id":"fixture"}'];
+        $oversized = json_encode([
+            'user_id'               => self::USER,
+            'credential'            => str_repeat('x', 4097),
+            'password'              => 'SyntheticFixture99!',
+            'password_confirmation' => 'SyntheticFixture99!'
+        ], JSON_THROW_ON_ERROR);
+        yield 'reset credential outside bound' => ['complete', $oversized];
     }
 
     /**

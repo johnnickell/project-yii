@@ -89,15 +89,11 @@ final readonly class AccountTransport
      */
     public function assertMutation(#[SensitiveParameter] ServerRequestInterface $request, int $now): void
     {
-        $this->assertFetchMetadata($request);
-        $types = $request->getHeader('Content-Type');
+        $this->assertJsonMutation($request);
         $proofs = $request->getHeader('X-CSRF-Proof');
         if (
-            $request->getMethod() !== 'POST' || $request->getHeader('Origin') !== [$this->origin]
-            || str_contains($request->getRequestTarget(), '?') || $request->hasHeader('Content-Encoding')
-            || $request->hasHeader('Authorization') || count($types) !== 1
-            || preg_match('/\Aapplication\/json(?:[ \t]*;[ \t]*charset=utf-8)?\z/i', $types[0]) !== 1
-            || count($proofs) !== 1 || preg_match('/\A([1-9][0-9]{0,9})\.[a-f0-9]{64}\z/', $proofs[0], $parts) !== 1
+            $request->hasHeader('Authorization') || count($proofs) !== 1
+            || preg_match('/\A([1-9][0-9]{0,9})\.[a-f0-9]{64}\z/', $proofs[0], $parts) !== 1
         ) {
             throw new PermissionDenied();
         }
@@ -112,6 +108,23 @@ final readonly class AccountTransport
         if (
             $nonce === null || $expires <= $now || $expires > $now + self::PROOF_LIFETIME
             || !hash_equals($this->proof($nonce, $expires - self::PROOF_LIFETIME)['proof'], $proofs[0])
+        ) {
+            throw new PermissionDenied();
+        }
+    }
+
+    /**
+     * Checks shared same-origin JSON rules without treating cookies as bearer authority
+     */
+    public function assertJsonMutation(#[SensitiveParameter] ServerRequestInterface $request): void
+    {
+        $this->assertFetchMetadata($request);
+        $types = $request->getHeader('Content-Type');
+        if (
+            $request->getMethod() !== 'POST' || $request->getHeader('Origin') !== [$this->origin]
+            || str_contains($request->getRequestTarget(), '?') || $request->hasHeader('Content-Encoding')
+            || count($types) !== 1
+            || preg_match('/\Aapplication\/json(?:[ \t]*;[ \t]*charset=utf-8)?\z/i', $types[0]) !== 1
         ) {
             throw new PermissionDenied();
         }

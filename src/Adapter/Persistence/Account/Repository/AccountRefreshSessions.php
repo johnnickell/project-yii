@@ -58,7 +58,13 @@ final readonly class AccountRefreshSessions implements RefreshSessionRepository
     /** @inheritDoc */
     public function getAllActiveByUserId(UserId $userId, DateTimeImmutable $at): array
     {
-        throw new LogicException('Bulk session access is not configured.');
+        $this->sql->fence();
+        $instant = $this->time($at);
+
+        return $this->sessions(
+            's.user_id = :user AND NOT s.revoked AND s.idle_expires_at > :idle AND s.absolute_expires_at > :absolute',
+            ['user' => $userId->toString(), 'idle' => $instant, 'absolute' => $instant]
+        );
     }
 
     /**
@@ -138,16 +144,27 @@ final readonly class AccountRefreshSessions implements RefreshSessionRepository
      */
     private function find(string $predicate, string $value): ?RefreshSession
     {
-        $row = $this->sql->all(
+        return $this->sessions($predicate, ['value' => $value])[0] ?? null;
+    }
+
+    /**
+     * Reads session authority and its ordered digest history in one query
+     *
+     * @phpstan-param array<string, string> $parameters
+     * @return list<RefreshSession>
+     */
+    private function sessions(string $predicate, array $parameters): array
+    {
+        $rows = $this->sql->all(
             <<<SQL
             SELECT s.*, (SELECT json_agg(c.digest ORDER BY c.generation) FROM account_refresh_credential c
                 WHERE c.session_id = s.id) AS digests
-            FROM account_refresh_session s WHERE $predicate
+            FROM account_refresh_session s WHERE $predicate ORDER BY s.id
             SQL,
-            ['value' => $value]
-        )[0] ?? null;
+            $parameters
+        );
 
-        return $row === null ? null : StoredRefreshSession::restore($row);
+        return array_map(StoredRefreshSession::restore(...), $rows);
     }
 
     /**

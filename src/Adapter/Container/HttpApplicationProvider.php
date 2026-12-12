@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Adapter\Container;
 
+use App\Adapter\Account\RandomPasswordResetCredentials;
 use App\Adapter\Account\RandomRefreshCredentials;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Action\Api\AccountIdentityAction;
 use App\Adapter\Http\Action\Api\AccountMutationAction;
+use App\Adapter\Http\Action\Api\ChangePasswordAction;
+use App\Adapter\Http\Action\Api\PasswordRecoveryAction;
 use App\Adapter\Http\Action\Api\PublicAccountAction;
 use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
 use App\Adapter\Http\Action\Web\HomeAction;
@@ -20,23 +23,29 @@ use App\Adapter\Http\Responder\Web\AccountShellResponder;
 use App\Adapter\Http\Responder\Web\HomeResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
 use App\Adapter\Persistence\Account\AccountSql;
+use App\Adapter\Persistence\Account\LocalInvitationCredentials;
 use App\Adapter\Persistence\Account\PolicyTransaction;
 use App\Adapter\Persistence\Account\Repository\AccountRefreshSessions;
 use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
+use App\Adapter\Persistence\Account\Repository\PasswordResetGrants;
 use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
 use App\Adapter\Persistence\Account\Repository\PolicyAuditRepository;
 use App\Adapter\Persistence\Account\UtcClock;
 use DateInterval;
+use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\RequestPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionRevocationService;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\TokenIssuer;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
 use Fight\AccessControl\Application\AccessControl\User\Security\AuthenticationTokenPolicy;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
 use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Adapter\Messaging\Command\Sync\Routing\InMemoryCommandRouter;
+use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
 use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Adapter\Middleware\Psr15\JSendErrorMiddleware;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
@@ -139,6 +148,7 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 $this->connection(...)
             ),
             ...$this->accountMutationDefinitions(),
+            ...$this->passwordDefinitions(),
             AccountApiBoundary::class       => static fn (ContainerInterface $container): AccountApiBoundary =>
                 new AccountApiBoundary(
                     $container->get(AccountTransport::class),
@@ -267,6 +277,91 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 );
             }
         ];
+    }
+
+    /**
+     * Configures reset persistence, package lifecycles and request-local authority on one account writer
+     *
+     * @return array<string, mixed>
+     */
+    private function passwordDefinitions(): array
+    {
+        return [
+            PasswordRecoveryAction::class     => static fn (
+                JSendResponseFactory $responses,
+                AccountAttemptBudget $budget,
+                ContainerInterface $container
+            ): PasswordRecoveryAction => new PasswordRecoveryAction(
+                new AccountSessionResponder($responses),
+                $budget,
+                static fn (): RoutingCommandBus => $container->get(RoutingCommandBus::class),
+                static fn (): AccountPasswordPolicy => $container->get(AccountPasswordPolicy::class),
+                static fn (): PasswordManagement => $container->get(PasswordManagement::class),
+                static fn (): AccountRefreshSessions => new AccountRefreshSessions($container->get(AccountSql::class))
+            ),
+            ChangePasswordAction::class       => fn (
+                AccountTransport $transport,
+                AccountMutationInput $input,
+                JSendResponseFactory $responses,
+                AccountAttemptBudget $budget,
+                ContainerInterface $container
+            ): ChangePasswordAction => new ChangePasswordAction(
+                $transport,
+                $input,
+                new AccountSessionResponder($responses),
+                $budget,
+                new UtcClock(),
+                fn (): JwtDecoder => new JwtDecoder($this->accountJwtKey()),
+                static fn (): AccountSql => $container->get(AccountSql::class),
+                static fn (): AccountPasswordPolicy => $container->get(AccountPasswordPolicy::class),
+                static fn (): PasswordManagement => $container->get(PasswordManagement::class)
+            ),
+            PasswordManagement::class         => static fn (
+                AccountSql $sql,
+                PolicyTransaction $transaction,
+                PasswordHasher $hasher,
+                PasswordValidator $validator,
+                EventDispatcher $events
+            ): PasswordManagement => new PasswordManagement(
+                new PendingAccountUsers($sql),
+                new PasswordResetGrants($sql),
+                new SessionRevocationService(new AccountRefreshSessions($sql)),
+                $transaction,
+                new UtcClock(),
+                $hasher,
+                $validator,
+                PasswordHash::fromString(self::DUMMY_PASSWORD_HASH),
+                $events,
+                new PolicyAuditRepository($sql)
+            ),
+            LocalInvitationCredentials::class => fn (): LocalInvitationCredentials =>
+                new LocalInvitationCredentials(fn (): string|false => $this->readFile('var/password-reset.key')),
+            RoutingCommandBus::class          => $this->resetRequestBus(...)
+        ];
+    }
+
+    /**
+     * Registers only the released reset issuance handler in the HTTP command bus
+     */
+    private function resetRequestBus(
+        AccountSql $sql,
+        PolicyTransaction $transaction,
+        LocalInvitationCredentials $cipher
+    ): RoutingCommandBus {
+        $cipher->requireKey();
+        $router = new InMemoryCommandRouter();
+        $router->registerHandler(RequestPasswordResetHandler::commandRegistration(), new RequestPasswordResetHandler(
+            new PendingAccountUsers($sql),
+            new PasswordResetGrants($sql),
+            $transaction,
+            new RandomPasswordResetCredentials(),
+            $cipher,
+            new UtcClock(),
+            new SimpleEventDispatcher(),
+            new PolicyAuditRepository($sql)
+        ));
+
+        return new RoutingCommandBus($router);
     }
 
     /**

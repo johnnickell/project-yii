@@ -2,7 +2,8 @@
 
 This local operator procedure prepares the account catalog, applies the managed policy, and invites the first
 administrator. The invitation is consumed through the browser, not by an operator command. The account API provides
-CSRF bootstrap, public form metadata, activation, sign-in, bearer-only `/api/v1/me`, refresh and logout. It does not
+CSRF bootstrap, public form metadata, activation, sign-in, bearer-only `/api/v1/me`, refresh, logout, password
+change and recovery. It does not
 expose Agent operations or establish stable User authority. See the [account console flow](engineering/account-console-flow.md)
 for the browser, Yii and AccessControl responsibilities during sign-in and recovery.
 
@@ -45,7 +46,7 @@ carriers once. It writes `var/reports/account-openapi.json` outside the web root
 serve the artifact. The application install, `./bin/build`, and CI neither install the tool nor generate the
 export.
 
-`check` first verifies that the local artifact is current, then compares seven operations with the
+`check` first verifies that the local artifact is current, then compares ten operations with the
 [digest-pinned WF-003 snapshot](../planning/wayfinder/tickets/WF-003-yii-adr-and-shared-openapi-contract.md#accepted-symfony-evidence).
 It compares structured wire metadata, not prose or live responses. It accounts for Yii's cookie names and
 requires `Set-Cookie` on refresh `500`. It also requires the two approved logout exceptions: Yii documents
@@ -103,8 +104,8 @@ never regenerate it to fix an existing database or import main data into a workt
 For a staged install, version 1 creates the catalog. Version 2 adds references, the membership constraint and audit.
 Version 3 adds pending Users, recoverable invitation delivery and the first-administrator reservation. Version 4
 adds activation consumption, User authentication state and refresh session digest history. Version 5 adds the
-rolling endpoint, peer and login email attempt limits. The budget stores keyed bucket identifiers, not raw emails
-or peer addresses.
+rolling endpoint, peer and identity attempt limits. Version 6 adds password-reset grants and delivery history.
+The budget stores keyed bucket identifiers, not raw emails or peer addresses.
 Run `./bin/console account:migrate` to reach the current schema before using these commands. Migrations are
 forward-only; running the current version again makes no schema change.
 
@@ -169,7 +170,7 @@ expiry does not prevent the same operator command from verifying the original in
 administrator activates, the invitation is consumed and the bootstrap command stops rather than issuing another.
 Use the account sign-in screen for an activated administrator.
 
-## Deliver committed invitation work to local Mailpit
+## Deliver committed invitation and reset work to local Mailpit
 
 ```sh
 ./bin/runtime docker compose up --detach --wait mailpit
@@ -183,8 +184,8 @@ which the browser does not send in the initial page request. Do not issue a new 
 already-delivered generation just to get a new link.
 
 Mailpit is a private service in this checkout's Compose project, with no published SMTP or inbox ports. This
-command uses only its local SMTP endpoint; production delivery is out of scope. The worker scans one bounded
-page each of expired and due work from completed bootstrap only. The released expiry handler clears encrypted
+command uses only its local SMTP endpoint; production delivery is out of scope. For invitations, the worker
+scans one bounded page each of expired and due work from completed bootstrap only. The released expiry handler clears encrypted
 material and any claim and records the expiry audit in the same transaction, without sending mail. An already
 retired item is skipped on later scans. AccessControl also owns claiming due work, retry rules and recording
 delivery outcomes. Provider calls run outside account transactions. After a provider or database fault, check
@@ -196,10 +197,36 @@ Verify capture separately from the CLI. From `app`, the private Mailpit API is a
 `http://mailpit:8025/api/v1/messages`; check message count and the expected synthetic recipient and subject.
 Do not print the message body, credentials or restricted audit evidence in terminal logs or reports.
 
-## Bootstrap and delivery flow
+## Change or recover a password
 
-Existing implementation. Arrows show runtime steps; `COMMIT` marks the durable boundary. All account
-transactions use the same PostgreSQL connection per CLI process. The two CLI commands run separately.
+Use **Change password** from the signed-in account page. The existing password is required. Success ends all
+sessions for that account and returns the browser to sign-in. A refused change does not change the password
+or end sessions. A system or network failure does not prove that the change was rolled back; try signing in
+before submitting another change.
+
+For recovery, prepare a separate private key in the checkout before using the reset form or delivering reset
+mail. Keep it with its matching database. Do not replace it to troubleshoot a failed request.
+
+```sh
+(umask 077; php -r '$key = bin2hex(random_bytes(32))."\n"; $file = fopen($argv[1], "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);' var/password-reset.key)
+```
+
+Choose **Forgot your password?** on the sign-in screen. The response is the same for an eligible or unknown
+address and does not establish that mail was sent. After a request, `./bin/console account:deliver-invitations`
+processes one bounded page each of expired and due reset work, in addition to its invitation scan. The worker
+checks that its own committed claim still owns the latest eligible generation before calling local Mailpit.
+It does not deliver to an external provider or create replacement grants. A newer reset request or a successful
+password change cancels older work. Inspect only the capture count and synthetic recipient and subject; do not log links.
+
+Open the captured reset link at its configured HTTPS origin. Its fragment is not sent in the document request.
+Opening the link does not change the account. An eligible link expires after one hour and succeeds only once.
+Submitting a new password ends the target account's sessions and does not sign the browser in. It does not
+sign out a different account. Use a fresh permitted reset request for an unusable link.
+
+## Bootstrap and invitation flow
+
+Existing implementation, invitation branch only. Arrows show runtime steps; `COMMIT` marks the durable boundary.
+All account transactions use the same PostgreSQL connection per CLI process. The two CLI commands run separately.
 
 ```text
 Yii account:first-admin (confirmed mailbox, shared writer fence held across steps)
@@ -209,7 +236,7 @@ Yii account:first-admin (confirmed mailbox, shared writer fence held across step
   4 -> Command bus -> AccessControl AssignRoleToUser: Role reference + audit         COMMIT
   5 -> Yii verifies both writes and records completion                             COMMIT
 
-Yii account:deliver-invitations (only committed, completed bootstrap)
+Yii account:deliver-invitations (invitation scan: committed, completed bootstrap only)
   Expired -> Command bus -> AccessControl ExpireInvitationDelivery
              Clear material and claim + record expiry audit                        COMMIT
   Due     -> Command bus -> AccessControl DeliverUserInvitation
@@ -225,7 +252,42 @@ Yii account:deliver-invitations (only committed, completed bootstrap)
 | Worker scans, handler registration and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [BootstrapInvitations](../src/Adapter/Persistence/Account/Repository/BootstrapInvitations.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [MailpitInvitationProvider](../src/Adapter/Mail/Account/MailpitInvitationProvider.php) |
 
 The view omits setup, retry timing and failure events. On contradictory recovery evidence, bootstrap stops
-before the next command. It does not depict activation, sign-in, scheduling or production mail.
+before the next command. It does not depict activation, sign-in, password recovery, scheduling or production mail.
+
+## Password change and recovery flow
+
+Existing implementation at this document's revision. Read each branch from top to bottom. Arrows show runtime
+steps; `COMMIT` marks a durable write. The browser routes share exact HTTPS origin checks, but use different proofs.
+
+```text
+Browser -> Yii password change
+  Live bearer principal + same-origin JSON checks -> charge operation and peer -> decode body
+  AccessControl verifies current password -> change authority + revoke target sessions + audit   COMMIT
+
+Browser -> Yii reset request / reset completion
+  Same-origin JSON + nonce-bound CSRF proof -> decode body -> charge budget
+  Request: AccessControl issues eligible reset work                                                COMMIT
+           Yii returns the same acknowledgement whether or not work was issued
+  Completion: AccessControl checks current one-time proof
+              -> consume grant + change authority + revoke target sessions + audit                 COMMIT
+
+Operator -> Yii account:deliver-invitations (reset scan, separate from bootstrap)
+  Due: AccessControl claims eligible committed work                                                 COMMIT
+       Yii rechecks that exact attempt's claim, current generation and issuing authority
+       Yii releases the short writer lock -> local Mailpit                                         no DB transaction
+       AccessControl checks the matching claim -> records outcome + audit                           COMMIT
+  Expired: AccessControl retires eligible work + records audit                                      COMMIT; no send
+```
+
+| Branch | Source |
+| --- | --- |
+| Change admission and dispatch | [ChangePasswordAction](../src/Adapter/Http/Action/Api/ChangePasswordAction.php) |
+| Reset browser admission and dispatch | [AccountMutationInput](../src/Adapter/Http/Middleware/Account/AccountMutationInput.php), [PasswordRecoveryAction](../src/Adapter/Http/Action/Api/PasswordRecoveryAction.php) |
+| Bounded reset scan, claim handoff and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [PasswordResetGrants](../src/Adapter/Persistence/Account/Repository/PasswordResetGrants.php), [MailpitPasswordResetProvider](../src/Adapter/Mail/Account/MailpitPasswordResetProvider.php) |
+
+The view omits validation details, retry timing and response cookie handling. A reset can become obsolete after
+send authorization; an authorized SMTP call cannot be recalled. A lost acknowledgement is not proof that mail
+was not sent. Neither scheduling nor production mail is shown.
 
 ## Prepare the console assets
 

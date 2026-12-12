@@ -83,13 +83,26 @@ final readonly class AccountSessionResponder
             409 => AccountResponse::failure('State conflict.'),
             500 => JSendEnvelope::error('Internal server error.'),
         };
-        $deletion = '=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0'.AccountTransport::COOKIE_SCOPE;
-        $headers = ['Set-Cookie' => [self::REFRESH_COOKIE.$deletion, AccountTransport::NONCE_COOKIE.$deletion]];
+        $headers = ['Set-Cookie' => $this->expiredCookies()];
         if ($status === 401) {
             $headers['WWW-Authenticate'] = 'Bearer';
         }
 
         return $this->responses->fromEnvelope($envelope, $status, $headers);
+    }
+
+    /**
+     * Returns only the documented password-operation acknowledgement
+     *
+     * @phpstan-param 'accepted'|'changed'|'completed' $field
+     */
+    public function acknowledged(string $field, bool $clear = false): ResponseInterface
+    {
+        return $this->responses->fromEnvelope(
+            JSendEnvelope::success(new AccountResponse([$field => true])),
+            200,
+            $clear ? ['Set-Cookie' => $this->expiredCookies()] : []
+        );
     }
 
     /**
@@ -108,5 +121,17 @@ final readonly class AccountSessionResponder
         return $this->responses->fromEnvelope(JSendEnvelope::fail(new AccountResponse([
             'fields' => ['body.password' => [AccountPasswordPolicy::GUIDANCE]]
         ])), 422);
+    }
+
+    /**
+     * Returns expiry headers for the account session and nonce cookies
+     *
+     * @return list<string>
+     */
+    private function expiredCookies(): array
+    {
+        $deletion = '=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0'.AccountTransport::COOKIE_SCOPE;
+
+        return [self::REFRESH_COOKIE.$deletion, AccountTransport::NONCE_COOKIE.$deletion];
     }
 }
