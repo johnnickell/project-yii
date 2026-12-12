@@ -164,7 +164,9 @@ final class AccountApiTest extends TestCase
             new ServerRequest('GET', self::ORIGIN.self::CSRF, ['Cookie' => str_repeat('a', 4097)]), 400
         ];
         yield 'unknown form' => [new ServerRequest('GET', self::ORIGIN.self::FORM.'private-fixture'), 404];
-        yield 'missing path' => [new ServerRequest('GET', self::ORIGIN.'/api/private-fixture'), 404];
+        yield 'missing path preferred as JSON' => [new ServerRequest('GET', self::ORIGIN.'/api/private-fixture', [
+            'Accept' => 'application/json'
+        ]), 404];
         yield 'wrong method' => [new ServerRequest('POST', self::ORIGIN.self::CSRF), 405];
     }
 

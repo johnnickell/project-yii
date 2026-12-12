@@ -39,7 +39,6 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $preferred = $this->preferred($request);
         $path = rtrim($request->getUri()->getPath(), '/');
         if (
             str_starts_with($path, '/dist/')
@@ -52,7 +51,7 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
             return $this->responses->createResponse(404);
         }
 
-        if ($preferred === 'application/json') {
+        if ($this->preferred($request) === 'application/json') {
             [$status, $envelope, $headers] = new SafeHttpErrorPolicy(true)->present(new ResourceNotFound());
             $response = $this->json->fromEnvelope($envelope, $status, $headers)
                 ->withHeader('Cache-Control', 'no-store')->withHeader('Vary', self::VARY);
@@ -60,7 +59,7 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
             return $request->getMethod() === 'HEAD' ? $response->withBody($this->streams->createStream()) : $response;
         }
 
-        return $this->documentResponse($request, $preferred === 'text/html');
+        return $this->documentResponse($request);
     }
 
     /**
@@ -87,14 +86,14 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
     }
 
     /**
-     * Returns the shell only for an HTML document request
+     * Returns the default shell for eligible document requests
      */
-    private function documentResponse(ServerRequestInterface $request, bool $html): ResponseInterface
+    private function documentResponse(ServerRequestInterface $request): ResponseInterface
     {
         $method = $request->getMethod();
         $destination = $request->getHeaderLine('Sec-Fetch-Dest');
         if (
-            $html && ($method === 'GET' || $method === 'HEAD')
+            ($method === 'GET' || $method === 'HEAD')
             && ($destination === '' || $destination === 'document')
         ) {
             return $this->shell->respond($method === 'HEAD');

@@ -178,9 +178,9 @@ final class HttpApplicationProviderTest extends TestCase
     }
 
     /**
-     * Tests configured route dispatch and not-found responses
+     * Tests that the configured application serves the shell on a document miss
      */
-    public function testItDispatchesTheConfiguredRouteAndReturnsNotFoundElsewhere(): void
+    public function testItServesTheShellOnDocumentMisses(): void
     {
         $root = dirname(__DIR__, 4);
         $provider = new HttpApplicationProvider(new ProviderContext(
@@ -197,7 +197,7 @@ final class HttpApplicationProviderTest extends TestCase
         $home = $application->handle(new ServerRequest('GET', '/', ['Accept' => 'text/html']));
         self::assertSame(200, $home->getStatusCode());
         self::assertSame('no-store', $home->getHeaderLine('Cache-Control'));
-        self::assertSame(404, $container->get(ConsoleDocumentAction::class)
+        self::assertSame(200, $container->get(ConsoleDocumentAction::class)
             ->handle(new ServerRequest('GET', '/missing'))->getStatusCode());
 
         $console = new ConfiguredApplicationFactory($root)->createApplication()

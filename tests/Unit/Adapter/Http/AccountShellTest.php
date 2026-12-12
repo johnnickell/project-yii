@@ -70,17 +70,12 @@ final class AccountShellTest extends TestCase
     public function testNonDocumentsAndHeadDoNotReadManifest(): void
     {
         $shell = $this->shell(static fn (): never => self::fail('Manifest should not be read.'));
-        $accept = ['Accept' => 'text/html'];
-        $head = $shell->handle(new ServerRequest('HEAD', '/activate', $accept));
+        $head = $shell->handle(new ServerRequest('HEAD', '/activate'));
         self::assertSame(200, $head->getStatusCode());
         self::assertSame('', (string) $head->getBody());
         self::assertSame(404, $shell->handle(new ServerRequest('GET', '/activate', [
-            ...$accept, 'Sec-Fetch-Dest' => 'script'
+            'Sec-Fetch-Dest' => 'script'
         ]))->getStatusCode());
-        self::assertSame(404, $shell->handle(new ServerRequest('GET', '/activate', [
-            'Accept' => 'text/html;q=0, */*'
-        ]))->getStatusCode());
-        self::assertSame(404, $shell->handle(new ServerRequest('GET', '/activate'))->getStatusCode());
     }
 
     /**
@@ -103,10 +98,10 @@ final class AccountShellTest extends TestCase
     {
         yield 'JSON outside API' => ['GET', '/notapage', 'text/html;q=0.2, application/json;q=0.8', 'application/json'];
         yield 'JSON HEAD' => ['HEAD', '/api/v1/not/a/real/route', 'application/json', 'application/json'];
-        yield 'missing Accept' => ['GET', '/notapage', '', null];
-        yield 'wildcard Accept' => ['GET', '/notapage', '*/*', null];
-        yield 'non-document method' => ['POST', '/notapage', 'text/html', null];
-        yield 'reserved asset' => ['GET', '/dist/no.js', 'text/html', null];
+        yield 'JSON first on tie' => ['GET', '/notapage', 'application/json, text/html', 'application/json'];
+        yield 'non-document method' => ['POST', '/notapage', '*/*', null];
+        yield 'non-document JSON method' => ['OPTIONS', '/notapage', 'application/json', 'application/json'];
+        yield 'reserved asset' => ['GET', '/dist/no.js', '*/*', null];
         yield 'private report path' => ['GET', '/openapi.json', 'text/html', null];
     }
 

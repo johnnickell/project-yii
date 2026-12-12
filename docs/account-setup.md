@@ -348,9 +348,10 @@ npm --prefix client ci
 
 Twig reads `public/dist/.vite/manifest.json`. Deploy the whole generated `public/dist/` directory together;
 it is not checked into Git. The PHP build, tests and startup do not generate frontend assets. Yii does not register page routes for `/`,
-`/login`, `/account` or `/activate`. On a true route miss, an HTML-preferring `GET` or `HEAD` document request gets
-the shell unless the path is reserved for assets or operations. React can show Not Found even though the initial
-shell document returned HTTP `200`. A JSON preference gets a JSON `404`. Native method handling still applies
+`/login`, `/account` or `/activate`. On a true route miss, an eligible `GET` or `HEAD` document request gets
+the HTML shell by default, including with a missing or wildcard-only `Accept`. Reserved asset and operational
+paths do not get the shell. React can show Not Found even though the initial document returned HTTP `200`.
+If concrete `application/json` wins the `Accept` preference, the server returns a redacted JSend `404`. Native method handling still applies
 to configured and API routes. Do not use a Node development
 server or an alternate origin for account verification. After preparing assets, verifying HTTPS and issuing the
 first invitation, open the captured link at that exact origin. Opening the link alone does not activate the account.

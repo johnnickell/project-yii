@@ -34,10 +34,11 @@ latest recovery generation and issuing authority under a short writer lock. It r
 Mailpit outside the transaction. See the [password flow](docs/account-setup.md#password-change-and-recovery-flow).
 No scheduling is added here.
 
-Yii has no explicit React page routes, including `/`. Only after a true native route miss can a `GET` or
-`HEAD` document request that explicitly prefers HTML receive the shared shell. Reserved asset and operational
-paths are excluded. Configured routes and actual API routes still use Yii's own method handling. JSON preferences get a redacted JSON `404`; a missing or wildcard-only
-`Accept` does not opt into the shell. The shell responder uses Fight Common's `TemplateEngine` with the configured
+Yii has no explicit React page routes, including `/`. After a true native route miss, an eligible `GET` or
+`HEAD` document request gets the shared HTML shell by default, including with a missing or wildcard-only `Accept`.
+A concrete `application/json` preference instead gets a redacted JSend `404`. HTML and JSON preferences are
+ranked by positive quality, with header order breaking ties. Reserved asset and operational paths are excluded.
+Configured routes and actual API routes still use Yii's own method handling. The shell responder uses Fight Common's `TemplateEngine` with the configured
 Twig renderer. The React host owns page selection, including Not Found, and same-document navigation. Its session
 owner remains scoped to the workspace. Browser verification still requires a qualified HTTPS origin.
 See [client preparation](docs/account-setup.md#prepare-the-console-assets).

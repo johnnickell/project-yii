@@ -74,8 +74,9 @@ final class HttpApplicationJourneyTest extends TestCase
 
         $outsideConfiguredRoute = $factory
             ->createApplication($parameters)
-            ->handle(new ServerRequest('GET', 'https://yii.example.test/'));
+            ->handle(new ServerRequest('GET', 'https://yii.example.test/', ['Accept' => 'application/json']));
         self::assertSame(404, $outsideConfiguredRoute->getStatusCode());
+        self::assertSame('application/json', $outsideConfiguredRoute->getHeaderLine('Content-Type'));
 
         $container = $factory->createContainer($parameters);
 
