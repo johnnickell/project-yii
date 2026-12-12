@@ -17,7 +17,7 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Active Work | [TASK-00038](tasks/00038-TASK.md) | Clarify account code and use Fight CQRS contracts directly | in-progress | — |
+| Ready Frontier | [TASK-00021](tasks/00021-TASK.md) | View and Revoke Own Sessions | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.

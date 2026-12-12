@@ -23,14 +23,10 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Active Work | [TASK-00038](00038-TASK.md) | Clarify account code and use Fight CQRS contracts directly | in-progress | — |
+| Ready Frontier | [TASK-00021](00021-TASK.md) | View and Revoke Own Sessions | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
-
-The maintainer ranked [TASK-00038 — Clarify account code and use Fight CQRS contracts directly](00038-TASK.md)
-first. It follows the password slice in [TASK-00020](00020-TASK.md) and starts only after that slice is integrated
-into `develop`. This priority does not bypass dependencies or already active work.
 
 [Publication closeout](../CONVENTIONS.md#publication-closeout) retires the former delivery-marker/queue and
 recurring reconciliation duties described in the historical checkpoint below. Land closes accepted TASK/current
@@ -106,9 +102,7 @@ work routing.
 ## Active Work
 
 <!-- planning:active -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00038](00038-TASK.md) | Clarify account code and use Fight CQRS contracts directly | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | in-progress | [TASK-00020](00020-TASK.md) | — |
+None.
 <!-- /planning:active -->
 
 ## Ready Frontier
@@ -173,6 +167,7 @@ None.
 | 1 | [TASK-00017](00017-TASK.md) | Prepare Yii and Apply Managed Policy | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | — | https://github.com/johnnickell/project-yii/pull/36 |
 | 1 | [TASK-00035](00035-TASK.md) | Constrain Yii dependency checks to the agreed PHP layers | — | done | — | https://github.com/johnnickell/project-yii/pull/39 |
 | 1 | [TASK-00037](00037-TASK.md) | Align Yii application layers and adapters with the Fight CQRS standard | — | done | [TASK-00019](00019-TASK.md) | https://github.com/johnnickell/project-yii/pull/45 |
+| 1 | [TASK-00038](00038-TASK.md) | Clarify account code and use Fight CQRS contracts directly | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00020](00020-TASK.md) | — |
 | 2 | [TASK-00012](00012-TASK.md) | Bind Shared Engineering and Agent Workflows to Yii | [TICKET-00005 — Adopt Shared Engineering and Agent Workflow Conventions](../tickets/00005-TICKET.md) | done | [TASK-00011](00011-TASK.md) | https://github.com/johnnickell/project-yii/pull/14 |
 | 2 | [TASK-00018](00018-TASK.md) | Invite the First Administrator | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00017](00017-TASK.md) | https://github.com/johnnickell/project-yii/pull/37 |
 | 3 | [TASK-00008](00008-TASK.md) | Install and Verify the Stable Fight Package Baseline | [TICKET-00003 — Adopt Stable Fight Common and AccessControl Contracts](../tickets/00003-TICKET.md) | done | [TASK-00007](00007-TASK.md), [TASK-00011](00011-TASK.md) | https://github.com/johnnickell/project-yii/pull/15 |
