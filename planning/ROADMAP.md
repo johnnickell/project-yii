@@ -17,7 +17,7 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Ready Frontier | [TASK-00019](tasks/00019-TASK.md) | Activate and Sign In Through the Yii Console | ready-for-agent | — |
+| Ready Frontier | [TASK-00020](tasks/00020-TASK.md) | Change or Recover a Password | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.
@@ -87,7 +87,9 @@ The [broader starter map](wayfinder/yii-access-control-application-map.md) has c
 approved and linked [EPIC-00004](epics/00004-EPIC.md) for the Yii human-account and administration slice.
 The owner accepted all four TICKETs and their 18 implementation TASKs. Planning is complete. The verified CLI
 foundation now covers PostgreSQL and managed policy in [TASK-00017](tasks/00017-TASK.md), and first-administrator
-invitation, recovery and manual local delivery in [TASK-00018](tasks/00018-TASK.md). Use the [Board](tasks/BOARD.md)
+invitation, recovery and manual local delivery in [TASK-00018](tasks/00018-TASK.md). Independent Review and QA
+also verified the first browser account journey in [TASK-00019](tasks/00019-TASK.md). Password and session
+management, scheduled delivery, and the administration slices remain open. Use the [Board](tasks/BOARD.md)
 for work routing.
 
 ## Completed / Released

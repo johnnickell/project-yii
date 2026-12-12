@@ -183,28 +183,25 @@ final class RoleCatalogTest extends AccountDatabaseTestCase
     /**
      * Rejects catalog operations not registered for this policy slice
      */
-    #[DataProvider('unsupportedCatalogCalls')]
-    public function testDoesNotExposeListing(string $operation): void
+    public function testDoesNotExposeListing(): void
     {
         [$db] = $this->database();
         $catalog = new RoleCatalog(new AccountSql($db), new PermissionCatalog(new AccountSql($db)));
 
         $this->expectException(LogicException::class);
-        match ($operation) {
-            'list' => $catalog->getAll(Pagination::strict()),
-            default => $catalog->getByIds([]),
-        };
+        $catalog->getAll(Pagination::strict());
     }
 
     /**
-     * Returns the excluded repository queries
-     *
-     * @return iterable<string, array{string}>
+     * Returns no Roles without reading storage when given no Role identities
      */
-    public static function unsupportedCatalogCalls(): iterable
+    public function testEmptyRoleBatchDoesNotReadStorage(): void
     {
-        yield 'paged list' => ['list'];
-        yield 'batch by ID' => ['batch'];
+        $db = $this->createMock(\Yiisoft\Db\Driver\Pdo\PdoConnectionInterface::class);
+        $db->expects(self::never())->method('createCommand');
+        $sql = new AccountSql($db);
+
+        self::assertSame([], new RoleCatalog($sql, new PermissionCatalog($sql))->getByIds([]));
     }
 
     /**

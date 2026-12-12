@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../client"
+
+case "${1:-}" in
+    build) exec npm run build ;;
+    *) printf 'Usage: ./bin/client build\n' >&2; exit 64 ;;
+esac

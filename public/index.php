@@ -7,6 +7,7 @@ error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Http\RequestTransport;
 use Nyholm\Psr7\ServerRequest;
+use Nyholm\Psr7\Stream;
 use Nyholm\Psr7\Uri;
 
 require dirname(__DIR__).'/vendor/autoload.php';
@@ -23,17 +24,19 @@ if ($secure) {
 $scheme = $secure ? 'https' : 'http';
 $uri = new Uri($scheme.'://'.($server['HTTP_HOST'] ?? 'localhost').($server['REQUEST_URI'] ?? '/'));
 $request = new ServerRequest(
-    $_SERVER['REQUEST_METHOD'] ?? 'GET',
+    $server['REQUEST_METHOD'] ?? 'GET',
     $uri,
     getallheaders() ?: [],
-    file_get_contents('php://input'),
+    Stream::create(fopen('php://input', 'rb')),
     serverParams: array_intersect_key($server, ['HTTPS' => true, 'REMOTE_ADDR' => true])
 );
 $response = $application->handle($request);
 
 http_response_code($response->getStatusCode());
 foreach ($response->getHeaders() as $name => $values) {
-    header($name.': '.implode(', ', $values), false);
+    foreach ($values as $value) {
+        header($name.': '.$value, false);
+    }
 }
 
 echo $response->getBody();

@@ -1,8 +1,56 @@
 # Prepare PostgreSQL and invite the first administrator
 
 This local operator procedure prepares the account catalog, applies the managed policy, and invites the first
-administrator. It does not activate accounts, enable sign-in, expose account HTTP or Agent operations, or establish
-stable User authority.
+administrator. The invitation is consumed through the browser, not by an operator command. The account API provides
+CSRF bootstrap, public form metadata, activation, sign-in, bearer-only `/api/v1/me`, refresh and logout. It does not
+expose Agent operations or establish stable User authority. See the [account console flow](engineering/account-console-flow.md)
+for the browser, Yii and AccessControl responsibilities during sign-in and recovery.
+
+The account API stays closed unless `YII_ACCOUNT_ORIGIN` names the exact verified HTTPS origin seen by Yii.
+CSRF bootstrap separately requires `YII_ACCOUNT_CSRF_KEY`, a private 32-byte key encoded as 64 lowercase hex
+characters. Keep it out of source, logs and the browser. Forwarded headers do not establish the HTTPS origin;
+if the preview terminates HTTPS upstream without conveying that origin through a qualified path, do not use it
+for account verification. See [TASK-00016](../planning/tasks/00016-TASK.md).
+
+For the local Compose runtime, create the selected checkout's ignored `var/account.env` with mode `0600`.
+Put the three `YII_ACCOUNT_*` settings in that file, one `NAME=value` per line, then run the normal startup
+command for that checkout to apply them to PHP. Use two independently generated keys and the exact verified
+origin. Do not copy a file from the primary checkout or print the rendered Compose environment. Without the
+file the app still starts, but the account API remains closed. Compose 2.24 or newer supports this optional
+service environment file.
+
+The bearer endpoint uses a separate `YII_ACCOUNT_JWT_KEY` for this installation (also 64 lowercase hex
+characters). Do not reuse another key. Replacing this signing key immediately refuses access tokens signed by
+the old key; it does not revoke persisted sessions. The endpoint reads current User and session authority, not
+Role or Permission claims from a token. Access tokens expire after 15 minutes and stay in browser memory.
+Ordinary sessions allow 1 day idle and 2 days total. Remembered sessions allow 30 days idle and 1 calendar year
+from creation. The secure auth cookies are host-only and scoped to `/api/v1/auth`; only the remembered refresh
+cookie persists across browser restarts. Login and activation rotate both cookies. Refresh updates only the
+refresh cookie; a bounded conflict returns `409` with no token or cookie change. Do not replay the old request.
+A refresh `500` clears both cookies without proving that PostgreSQL revoked the session.
+
+## Export the private account API contract
+
+With this checkout's Compose `app` service running and its application dependencies installed, install the
+locked Swagger-PHP development tool separately, then export:
+
+```sh
+./bin/composer --working-dir=scripts/openapi install --no-interaction --prefer-dist --no-progress --no-scripts
+./bin/openapi export
+./bin/openapi check /absolute/path/to/retained/symfony/openapi.json
+```
+
+The command uses the configured Yii route collection and scans the installed public AccessControl schema
+carriers once. It writes `var/reports/account-openapi.json` outside the web root. Do not commit, publish or
+serve the artifact. The application install, `./bin/build`, and CI neither install the tool nor generate the
+export.
+
+`check` first verifies that the local artifact is current, then compares seven operations with the
+[digest-pinned WF-003 snapshot](../planning/wayfinder/tickets/WF-003-yii-adr-and-shared-openapi-contract.md#accepted-symfony-evidence).
+It compares structured wire metadata, not prose or live responses. It accounts for Yii's cookie names and
+requires `Set-Cookie` on refresh `500`. It also requires the two approved logout exceptions: Yii documents
+`Set-Cookie` on `409` and `500` because it clears both cookies on those post-admission failures. The pinned
+snapshot omits those two logout headers; all other wire comparisons are unchanged.
 
 ## Prepare one checkout
 
@@ -52,8 +100,11 @@ never regenerate it to fix an existing database or import main data into a workt
 ./bin/console account:policy apply --confirm
 ```
 
-For a staged install, version 1 creates the catalog, version 2 adds references, the membership constraint and audit,
-and version 3 adds pending Users, recoverable invitation delivery and the first-administrator reservation.
+For a staged install, version 1 creates the catalog. Version 2 adds references, the membership constraint and audit.
+Version 3 adds pending Users, recoverable invitation delivery and the first-administrator reservation. Version 4
+adds activation consumption, User authentication state and refresh session digest history. Version 5 adds the
+rolling endpoint, peer and login email attempt limits. The budget stores keyed bucket identifiers, not raw emails
+or peer addresses.
 Run `./bin/console account:migrate` to reach the current schema before using these commands. Migrations are
 forward-only; running the current version again makes no schema change.
 
@@ -114,7 +165,9 @@ stop and investigate; do not clear the reservation, backfill evidence, reissue, 
 An interruption can leave a committed invitation before Yii acknowledges it, but a Role assignment cannot commit
 until that acknowledgement. Bootstrap stops if it finds assignment evidence before the invitation acknowledgement.
 Delivery state must still be unchanged from issuance before completion. After completion, normal delivery or
-expiry does not prevent the same operator command from verifying the original invitation and assignment.
+expiry does not prevent the same operator command from verifying the original invitation and assignment. Once the
+administrator activates, the invitation is consumed and the bootstrap command stops rather than issuing another.
+Use the account sign-in screen for an activated administrator.
 
 ## Deliver committed invitation work to local Mailpit
 
@@ -122,6 +175,12 @@ expiry does not prevent the same operator command from verifying the original in
 ./bin/runtime docker compose up --detach --wait mailpit
 ./bin/console account:deliver-invitations
 ```
+
+Use the exact verified HTTPS origin configured in `var/account.env` for this checkout. The worker refuses to
+claim work without a valid HTTPS origin, and never takes the origin
+from a request or the recipient. The message uses an `/activate` link with the invitation data in the fragment,
+which the browser does not send in the initial page request. Do not issue a new invitation for an
+already-delivered generation just to get a new link.
 
 Mailpit is a private service in this checkout's Compose project, with no published SMTP or inbox ports. This
 command uses only its local SMTP endpoint; production delivery is out of scope. The worker scans one bounded
@@ -167,6 +226,24 @@ Yii account:deliver-invitations (only committed, completed bootstrap)
 
 The view omits setup, retry timing and failure events. On contradictory recovery evidence, bootstrap stops
 before the next command. It does not depict activation, sign-in, scheduling or production mail.
+
+## Prepare the console assets
+
+From the selected checkout, install the locked client dependencies once using Node.js 22.12+ and npm,
+then explicitly build the client:
+
+```sh
+npm --prefix client ci
+./bin/client build
+```
+
+Twig reads `public/dist/.vite/manifest.json`. Deploy the whole generated `public/dist/` directory together;
+it is not checked into Git. The PHP build, tests and startup do not generate frontend assets. The starter
+reserves only `/login`, `/account` and `/activate` for HTML document requests. Do not use a Node development
+server or an alternate origin for account verification. After preparing assets, verifying HTTPS and issuing the
+first invitation, open the captured link at that exact origin. Opening the link alone does not activate the account.
+Submit a confirmed replacement password, verify the account page, then sign out and sign in again. Do not copy
+invitation fragments, cookies, passwords or access tokens into logs or evidence.
 
 ## Restart or stop
 

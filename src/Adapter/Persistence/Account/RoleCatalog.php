@@ -65,7 +65,16 @@ final readonly class RoleCatalog implements RoleRepository
     /** @inheritDoc */
     public function getByIds(array $ids): array
     {
-        throw new LogicException('Only managed-policy catalog operations are configured.');
+        if ($ids === []) {
+            return [];
+        }
+
+        $values = array_map(static fn (RoleId $id): string => $id->toString(), $ids);
+
+        return array_map($this->hydrate(...), $this->sql->all(
+            self::SELECT_ROLES.' WHERE r.id = ANY(CAST(:ids AS uuid[])) ORDER BY r.id',
+            ['ids' => '{'.implode(',', $values).'}']
+        ));
     }
 
     /** @inheritDoc */

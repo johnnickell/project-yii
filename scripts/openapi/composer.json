@@ -1,0 +1,13 @@
+{
+    "name": "johnnickell/project-yii-openapi-tool",
+    "description": "Private development-only OpenAPI generator for Project Yii",
+    "license": "proprietary",
+    "require": {
+        "php": "~8.5.0",
+        "zircote/swagger-php": "6.11.0"
+    },
+    "config": {
+        "allow-plugins": false,
+        "vendor-dir": "../../var/cache/openapi/vendor"
+    }
+}

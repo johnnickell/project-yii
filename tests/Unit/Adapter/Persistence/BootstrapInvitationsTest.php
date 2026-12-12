@@ -100,6 +100,28 @@ final class BootstrapInvitationsTest extends AccountDatabaseTestCase
     }
 
     /**
+     * Records consumed authority once and removes the queued delivery material
+     */
+    public function testConsumptionSurvivesReadback(): void
+    {
+        $repository = $this->repository();
+        $grant = $this->issue();
+        self::assertTrue($repository->add($grant));
+
+        $at = self::time()->modify('+1 second');
+        $consumed = $grant->consume($at);
+        self::assertTrue($repository->replace($grant, $consumed));
+        self::assertFalse($repository->replace($grant, $consumed));
+
+        $restored = $repository->getLatestByUserId($grant->getUserId());
+        self::assertNotNull($restored);
+        self::assertEquals($at, $restored->getConsumedAt());
+        self::assertFalse($restored->isUsableAt($at));
+        self::assertSame(CredentialDeliveryStatus::INVALIDATED, $restored->getDelivery()->getStatus());
+        self::assertFalse($restored->getDelivery()->hasRecoverableMaterial());
+    }
+
+    /**
      * Does not accept a no-op or a claim whose time was valid only for another generation
      */
     public function testRefusesSubstitutedUpdates(): void
