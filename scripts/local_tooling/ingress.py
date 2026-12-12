@@ -4,8 +4,9 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .preparation import resolve
+from .ingress_client import ensure, executable, preview, supplier as discover
 from .resources import Hold, require
+from .runtime import selected
 
 
 def main():
@@ -16,31 +17,33 @@ def main():
     parser.add_argument('--certificate-action', choices=('setup', 'renew', 'restore', 'status', 'remove'))
     args = parser.parse_args()
 
-    from .ingress_client import supplier as discover
     supplier = args.supplier or discover()
     require(supplier is not None, 'Select --supplier or install a local ingress supplier first')
-    require(supplier.is_absolute() and supplier == supplier.resolve()
-            and (supplier / 'scripts/local_ingress.py').is_file(), 'Select an exact Fight Agent OS supplier checkout')
+    ingress = executable(supplier, 'ingress')
     root = Path.cwd().resolve()
-    canonical = resolve(root)[0]
-    selector = args.worktree or (str(root) if args.action != 'herd-config' and root != canonical else None)
-    safe, checkout, _, _ = resolve(root, selector)
-    command = [supplier / 'bin/ingress', args.action, '--consumer-root', str(safe)]
+    selector = args.worktree
+    safe, checkout, project, _, isolated = selected(root, selector, main=args.action == 'herd-config')
+    command = [ingress, args.action, '--consumer-root', str(safe)]
     if args.action == 'herd-config':
         require(not args.worktree, 'Herd config includes all registered previews for this framework')
     else:
         if selector is not None:
-            require(checkout != safe and str(checkout) == selector, 'Select an exact isolated worktree path')
+            require(isolated and str(checkout) == selector, 'Select an exact isolated worktree path')
+        if isolated:
             command += ['--worktree', str(checkout)]
     if args.certificate_action:
         require(args.action == 'certificate', 'Certificate action belongs to the certificate command')
         command += ['--certificate-action', args.certificate_action]
+    if args.action == 'preview':
+        binding = ensure(supplier, safe, checkout)
+        preview(supplier, safe, checkout, project, binding)
+        return 0
     return subprocess.run(command, cwd=supplier).returncode
 
 
 if __name__ == '__main__':
     try:
         sys.exit(main())
-    except (Hold, OSError, ValueError, subprocess.SubprocessError) as error:
+    except (Hold, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print('Framework ingress incomplete: ' + str(error), file=sys.stderr)
         sys.exit(1)

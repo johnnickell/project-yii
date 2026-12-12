@@ -44,7 +44,8 @@ final readonly class RoutingProvider implements ServiceProviderInterface
 
         return [
             RouteCollection::class       => $routes,
-            UrlGeneratorInterface::class => new NativeUrlGenerator($routes),
+            UrlGeneratorInterface::class => static fn (CurrentRoute $currentRoute): UrlGeneratorInterface =>
+                new NativeUrlGenerator($routes, $currentRoute),
             CurrentRoute::class          => CurrentRoute::class
         ];
     }
