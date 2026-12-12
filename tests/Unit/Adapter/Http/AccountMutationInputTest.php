@@ -144,6 +144,9 @@ final class AccountMutationInputTest extends TestCase
     public static function invalidPasswordInputs(): iterable
     {
         yield 'missing address' => ['request', '{}'];
+        yield 'blank address' => ['request', '{"email":""}'];
+        yield 'non-string address' => ['request', '{"email":123}'];
+        yield 'email exceeds byte limit' => ['request', '{"email":"'.str_repeat('é', 128).'@example.test"}'];
         yield 'invalid address' => ['request', '{"email":"not-email"}'];
         yield 'noncanonical address' => ['request', '{"email":"Member@EXAMPLE.TEST"}'];
         yield 'body-supplied target' => ['change', '{"user_id":"fixture"}'];

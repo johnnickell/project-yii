@@ -28,9 +28,9 @@ use Fight\Common\Adapter\ServiceContainer\Yii\ViewServiceProvider;
 return [
     'routing-policy'               => ['class' => RoutingProvider::class, 'runtime' => true],
     'view-policy'                  => ['class' => ViewProvider::class, 'runtime' => true],
+    'synchronous-messaging-policy' => SynchronousMessagingProvider::class,
     'http-application'             => ['class' => HttpApplicationProvider::class, 'runtime' => true],
     'security-and-validation'      => ['class' => SecurityAndValidationProvider::class, 'runtime' => true],
-    'synchronous-messaging-policy' => SynchronousMessagingProvider::class,
     'messenger-fallback-policy'    => MessengerFallbackProvider::class,
     'persistence-policy'           => PersistenceProvider::class,
     'cache-policy'                 => CacheProvider::class,

@@ -36,13 +36,12 @@ use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHand
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\ExpirePasswordResetDeliveryHandler;
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
-use Fight\Common\Adapter\Messaging\Command\Sync\Routing\InMemoryCommandRouter;
-use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
 use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
 use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Adapter\Messaging\Query\Routing\InMemoryQueryRouter;
 use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
+use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use Symfony\Component\Mailer\Mailer;
@@ -86,7 +85,8 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
             AccountPolicyCommand::class      => $this->policyCommand(...),
             FirstAdministratorCommand::class => $this->bootstrapCommand(...),
             EventDispatcher::class           => ServiceAwareEventDispatcher::class,
-            DeliverInvitationsCommand::class => $this->deliveryCommand(...)
+            DeliverInvitationsCommand::class => $this->deliveryCommand(...),
+            ...$this->commandHandlerDefinitions()
         ];
     }
 
@@ -101,163 +101,233 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     }
 
     /**
-     * Registers the two released policy handlers with private, shared-connection repositories
+     * Configures policy preview and apply to use their shared buses
      */
-    private function policyCommand(PdoConnectionInterface $db, AccountSql $sql): AccountPolicyCommand
-    {
-        $permissions = new PermissionCatalog($sql);
-        $roles = new RoleCatalog($sql, $permissions);
-        $planner = new ManagedPolicyPlanner(
-            $permissions,
-            $roles,
-            new PolicyUserReferences($sql),
-            new PolicyAgentReferences($sql)
-        );
-        $queries = $this->policyQueries($planner);
-        $commands = new InMemoryCommandRouter();
-        $commands->registerHandler(
-            ReconcileManagedPolicyHandler::commandRegistration(),
-            new ReconcileManagedPolicyHandler(
-                $permissions,
-                $roles,
-                $planner,
-                new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql),
-                new SimpleEventDispatcher(),
-                new UtcClock(),
-                new PolicyAuditRepository($sql)
-            )
-        );
-
+    private function policyCommand(
+        AccountSql $sql,
+        ManagedPolicyPlanner $planner,
+        SynchronousCommandBus $commandBus
+    ): AccountPolicyCommand {
         return new AccountPolicyCommand(
             $sql,
             fn (): string|false => ($this->readFile)('config/account-policy.json'),
-            $queries,
-            new RoutingCommandBus($commands)
+            $this->policyQueries($planner),
+            $commandBus
         );
     }
 
     /**
-     * Registers the exact package operations permitted by the reserved bootstrap
+     * Configures bootstrap with the same writer and command bus as the released handlers
      */
-    private function bootstrapCommand(PdoConnectionInterface $db, AccountSql $sql): FirstAdministratorCommand
-    {
-        $users = new PendingAccountUsers($sql);
-        $grants = new BootstrapInvitations($sql);
-        $audit = new PolicyAuditRepository($sql);
-        $permissions = new PermissionCatalog($sql);
-        $roles = new RoleCatalog($sql, $permissions);
-        $planner = new ManagedPolicyPlanner($permissions, $roles, $users, new PolicyAgentReferences($sql));
-        $transaction = new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql);
+    private function bootstrapCommand(
+        PolicyTransaction $transaction,
+        FirstAdministratorReservation $reservation,
+        PermissionCatalog $permissions,
+        RoleCatalog $roles,
+        PendingAccountUsers $users,
+        PolicyAgentReferences $agents,
+        SynchronousCommandBus $commandBus
+    ): FirstAdministratorCommand {
         $bootstrap = new FirstAdministratorBootstrap(
             $transaction,
-            new FirstAdministratorReservation($sql, $users, $grants),
-            $this->policyQueries($planner),
+            $reservation,
+            $this->policyQueries(new ManagedPolicyPlanner($permissions, $roles, $users, $agents)),
             fn (): string|false => ($this->readFile)('config/account-policy.json')
         );
-        $credentials = $this->credentials();
-        $clock = new UtcClock();
-        $events = new SimpleEventDispatcher();
-        $router = new InMemoryCommandRouter();
-        $router->registerHandler(
-            InvitePendingUserHandler::commandRegistration(),
-            new InvitePendingUserHandler(
+
+        return new FirstAdministratorCommand(static function (EmailAddress $email) use ($bootstrap, $commandBus): void {
+            $bootstrap->run($email, $commandBus);
+        });
+    }
+
+    /**
+     * Registers the console commands and their shared writer, repositories and transport
+     *
+     * @return array<string, mixed>
+     */
+    private function commandHandlerDefinitions(): array
+    {
+        return [
+            ...SynchronousMessagingProvider::commandDefinitions([
+                ReconcileManagedPolicyHandler::commandRegistration()      => ReconcileManagedPolicyHandler::class,
+                InvitePendingUserHandler::commandRegistration()           => InvitePendingUserHandler::class,
+                AssignRoleToUserHandler::commandRegistration()            => AssignRoleToUserHandler::class,
+                ExpireInvitationDeliveryHandler::commandRegistration()    => ExpireInvitationDeliveryHandler::class,
+                DeliverUserInvitationHandler::commandRegistration()       => DeliverUserInvitationHandler::class,
+                ExpirePasswordResetDeliveryHandler::commandRegistration() => ExpirePasswordResetDeliveryHandler::class,
+                DeliverPasswordResetHandler::commandRegistration()        => DeliverPasswordResetHandler::class
+            ]),
+            UtcClock::class                           => UtcClock::class,
+            BootstrapInvitations::class               => BootstrapInvitations::class,
+            FirstAdministratorReservation::class      => FirstAdministratorReservation::class,
+            PendingAccountUsers::class                => PendingAccountUsers::class,
+            PermissionCatalog::class                  => PermissionCatalog::class,
+            RoleCatalog::class                        => RoleCatalog::class,
+            PolicyUserReferences::class               => PolicyUserReferences::class,
+            PolicyAgentReferences::class              => PolicyAgentReferences::class,
+            PolicyAuditRepository::class              => PolicyAuditRepository::class,
+            PasswordResetDeliveryClaim::class         => PasswordResetDeliveryClaim::class,
+            SqlPasswordResetGrantRepository::class    => static fn (
+                AccountSql $sql,
+                PasswordResetDeliveryClaim $claim
+            ): SqlPasswordResetGrantRepository => new SqlPasswordResetGrantRepository($sql, $claim),
+            PolicyTransaction::class                  => static fn (
+                PdoConnectionInterface $db,
+                AccountSql $sql
+            ): PolicyTransaction => new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql),
+            ManagedPolicyPlanner::class               => static fn (
+                PermissionCatalog $permissions,
+                RoleCatalog $roles,
+                PolicyUserReferences $users,
+                PolicyAgentReferences $agents
+            ): ManagedPolicyPlanner => new ManagedPolicyPlanner($permissions, $roles, $users, $agents),
+            LocalInvitationCredentials::class         => $this->credentials(...),
+            Mailer::class                             => static fn (): Mailer =>
+                new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false')),
+            MailpitInvitationProvider::class          => fn (
+                Mailer $mailer,
+                BootstrapInvitations $grants
+            ): MailpitInvitationProvider => new MailpitInvitationProvider($mailer, $grants, $this->accountOrigin),
+            MailpitPasswordResetProvider::class       => fn (
+                Mailer $mailer,
+                AccountSql $sql,
+                SqlPasswordResetGrantRepository $grants,
+                PendingAccountUsers $users,
+                UtcClock $clock,
+                PasswordResetDeliveryClaim $claim
+            ): MailpitPasswordResetProvider => new MailpitPasswordResetProvider(
+                $mailer,
+                $sql,
+                $grants,
+                $users,
+                $clock,
+                $this->accountOrigin,
+                $claim
+            ),
+            ReconcileManagedPolicyHandler::class      => static fn (
+                PermissionCatalog $permissions,
+                RoleCatalog $roles,
+                ManagedPolicyPlanner $planner,
+                PolicyTransaction $transaction,
+                UtcClock $clock,
+                PolicyAuditRepository $audit
+            ): ReconcileManagedPolicyHandler => new ReconcileManagedPolicyHandler(
+                $permissions,
+                $roles,
+                $planner,
+                $transaction,
+                new SimpleEventDispatcher(),
+                $clock,
+                $audit
+            ),
+            InvitePendingUserHandler::class           => static fn (
+                PendingAccountUsers $users,
+                BootstrapInvitations $grants,
+                PolicyTransaction $transaction,
+                LocalInvitationCredentials $credentials,
+                UtcClock $clock,
+                PolicyAuditRepository $audit
+            ): InvitePendingUserHandler => new InvitePendingUserHandler(
                 $users,
                 $grants,
                 $transaction,
                 $credentials,
                 $credentials,
                 $clock,
+                new SimpleEventDispatcher(),
+                $audit
+            ),
+            AssignRoleToUserHandler::class            => static fn (
+                PendingAccountUsers $users,
+                RoleCatalog $roles,
+                UtcClock $clock,
+                PolicyTransaction $transaction,
+                PolicyAuditRepository $audit
+            ): AssignRoleToUserHandler => new AssignRoleToUserHandler(
+                $users,
+                $roles,
+                $clock,
+                $transaction,
+                new SimpleEventDispatcher(),
+                $audit
+            ),
+            ExpireInvitationDeliveryHandler::class    => static fn (
+                BootstrapInvitations $grants,
+                PolicyTransaction $transaction,
+                EventDispatcher $events,
+                PolicyAuditRepository $audit
+            ): ExpireInvitationDeliveryHandler => new ExpireInvitationDeliveryHandler(
+                $grants,
+                $transaction,
                 $events,
                 $audit
+            ),
+            DeliverUserInvitationHandler::class       => static fn (
+                BootstrapInvitations $grants,
+                PolicyTransaction $transaction,
+                LocalInvitationCredentials $credentials,
+                MailpitInvitationProvider $mail,
+                UtcClock $clock,
+                EventDispatcher $events,
+                PolicyAuditRepository $audit
+            ): DeliverUserInvitationHandler => new DeliverUserInvitationHandler(
+                $grants,
+                $transaction,
+                $credentials,
+                $mail,
+                $clock,
+                $events,
+                $audit
+            ),
+            ExpirePasswordResetDeliveryHandler::class => static fn (
+                SqlPasswordResetGrantRepository $grants,
+                PolicyTransaction $transaction,
+                EventDispatcher $events,
+                PolicyAuditRepository $audit
+            ): ExpirePasswordResetDeliveryHandler => new ExpirePasswordResetDeliveryHandler(
+                $grants,
+                $transaction,
+                $events,
+                $audit
+            ),
+            DeliverPasswordResetHandler::class        => fn (
+                SqlPasswordResetGrantRepository $grants,
+                PolicyTransaction $transaction,
+                MailpitPasswordResetProvider $mail,
+                UtcClock $clock,
+                EventDispatcher $events,
+                PendingAccountUsers $users,
+                PolicyAuditRepository $audit
+            ): DeliverPasswordResetHandler => new DeliverPasswordResetHandler(
+                $grants,
+                $transaction,
+                new LocalInvitationCredentials(fn (): string|false => ($this->readFile)('var/password-reset.key')),
+                $mail,
+                $clock,
+                $events,
+                $users,
+                $audit
             )
-        );
-        $router->registerHandler(
-            AssignRoleToUserHandler::commandRegistration(),
-            new AssignRoleToUserHandler($users, $roles, $clock, $transaction, $events, $audit)
-        );
-        $bus = new RoutingCommandBus($router);
-
-        return new FirstAdministratorCommand(static function (EmailAddress $email) use ($bootstrap, $bus): void {
-            $bootstrap->run($email, $bus);
-        });
+        ];
     }
 
     /**
-     * Registers the released invitation and reset workers with the paired private Mailpit service
+     * Configures the worker with its repositories and the shared command bus
      */
     private function deliveryCommand(
-        PdoConnectionInterface $db,
         AccountSql $sql,
-        EventDispatcher $eventDispatcher
+        UtcClock $clock,
+        BootstrapInvitations $activationGrantRepository,
+        FirstAdministratorReservation $reservation,
+        SynchronousCommandBus $commandBus,
+        SqlPasswordResetGrantRepository $passwordResetGrantRepository
     ): DeliverInvitationsCommand {
-        $activationGrantRepository = new BootstrapInvitations($sql);
-        $auditRepository = new PolicyAuditRepository($sql);
-        $clock = new UtcClock();
-        $transaction = new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql);
-        $commandRouter = new InMemoryCommandRouter();
-        $mailer = new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false'));
-        $commandRouter->registerHandler(
-            ExpireInvitationDeliveryHandler::commandRegistration(),
-            new ExpireInvitationDeliveryHandler(
-                $activationGrantRepository,
-                $transaction,
-                $eventDispatcher,
-                $auditRepository
-            )
-        );
-        $commandRouter->registerHandler(
-            DeliverUserInvitationHandler::commandRegistration(),
-            new DeliverUserInvitationHandler(
-                $activationGrantRepository,
-                $transaction,
-                $this->credentials(),
-                new MailpitInvitationProvider($mailer, $activationGrantRepository, $this->accountOrigin),
-                $clock,
-                $eventDispatcher,
-                $auditRepository
-            )
-        );
-
-        $userRepository = new PendingAccountUsers($sql);
-        $deliveryClaim = new PasswordResetDeliveryClaim();
-        $passwordResetGrantRepository = new SqlPasswordResetGrantRepository($sql, $deliveryClaim);
-        $commandRouter->registerHandler(
-            ExpirePasswordResetDeliveryHandler::commandRegistration(),
-            new ExpirePasswordResetDeliveryHandler(
-                $passwordResetGrantRepository,
-                $transaction,
-                $eventDispatcher,
-                $auditRepository
-            )
-        );
-        $commandRouter->registerHandler(
-            DeliverPasswordResetHandler::commandRegistration(),
-            new DeliverPasswordResetHandler(
-                $passwordResetGrantRepository,
-                $transaction,
-                new LocalInvitationCredentials(fn (): string|false => ($this->readFile)('var/password-reset.key')),
-                new MailpitPasswordResetProvider(
-                    $mailer,
-                    $sql,
-                    $passwordResetGrantRepository,
-                    $userRepository,
-                    $clock,
-                    $this->accountOrigin,
-                    $deliveryClaim
-                ),
-                $clock,
-                $eventDispatcher,
-                $userRepository,
-                $auditRepository
-            )
-        );
-
         return new DeliverInvitationsCommand(
             $sql,
             $clock,
             $activationGrantRepository,
-            new FirstAdministratorReservation($sql, $userRepository, $activationGrantRepository),
-            new RoutingCommandBus($commandRouter),
+            $reservation,
+            $commandBus,
             $passwordResetGrantRepository
         );
     }

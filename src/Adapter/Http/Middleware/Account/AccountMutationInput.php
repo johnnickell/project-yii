@@ -6,10 +6,13 @@ namespace App\Adapter\Http\Middleware\Account;
 
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Action\Api\AccountMutationAction;
+use App\Adapter\Http\Action\Api\Password\PasswordRecoveryAction;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\InvalidInput;
+use Fight\Common\Application\Validation\Exception\ValidationException;
+use Fight\Common\Application\Validation\ValidationService;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use JsonException;
@@ -29,8 +32,11 @@ final readonly class AccountMutationInput
     /**
      * Constructs AccountMutationInput
      */
-    public function __construct(private AccountTransport $transport, private Clock $clock)
-    {
+    public function __construct(
+        private AccountTransport $transport,
+        private Clock $clock,
+        private ValidationService $validation = new ValidationService()
+    ) {
     }
 
     /**
@@ -44,13 +50,15 @@ final readonly class AccountMutationInput
         string $action = AccountMutationAction::class
     ): ServerRequestInterface {
         $metadata = new ReflectionMethod($action, $operation)->getAttributes(Validation::class);
-        $form = ($metadata[0] ?? null)?->newInstance()->formName() ?? '';
+        $validation = ($metadata[0] ?? null)?->newInstance();
+        $form = $validation?->formName() ?? '';
         $validators = [
             'login'                     => $this->login(...),
             'invitation_activation'     => $this->activation(...),
             'empty_account_mutation'    => $this->emptyMutation(...),
             'password_change'           => $this->changePassword(...),
-            'password_reset_request'    => $this->resetRequest(...),
+            'password_reset_request'    => fn (ServerRequestInterface $input): array =>
+                $this->resetRequest($input, $validation?->rules() ?? []),
             'password_reset_completion' => $this->resetCompletion(...)
         ];
         $validate = $validators[$form] ?? throw new LogicException('Account mutation validation is not configured.');
@@ -134,13 +142,25 @@ final readonly class AccountMutationInput
     /**
      * Maps the canonical recovery destination without reading any account state
      *
+     * @phpstan-param array<int, array{field: string, label: string, rules: string}> $rules
+     *
      * @return array{email: EmailAddress}
      */
-    private function resetRequest(#[SensitiveParameter] ServerRequestInterface $request): array
+    private function resetRequest(#[SensitiveParameter] ServerRequestInterface $request, array $rules): array
     {
-        $input = $this->object($request, 2048);
-        $email = $input->email ?? null;
-        if (count(get_object_vars($input)) !== 1 || !is_string($email) || strlen($email) > 254) {
+        $input = get_object_vars($this->object($request, 2048));
+        if (count($input) !== 1 || !array_key_exists('email', $input)) {
+            throw new InvalidInput();
+        }
+
+        try {
+            $this->validation->validate($input, $rules);
+        } catch (ValidationException) {
+            throw new InvalidInput();
+        }
+        $email = $input['email'];
+        // Common measures characters; the existing wire contract also caps encoded bytes.
+        if (!is_string($email) || strlen($email) > PasswordRecoveryAction::RESET_EMAIL_LIMIT) {
             throw new InvalidInput();
         }
 

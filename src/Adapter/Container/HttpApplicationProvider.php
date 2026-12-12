@@ -50,8 +50,6 @@ use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
 use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
-use Fight\Common\Adapter\Messaging\Command\Sync\Routing\ServiceAwareCommandRouter;
-use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
 use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
 use Fight\Common\Adapter\Middleware\Psr15\JSendErrorMiddleware;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
@@ -322,15 +320,9 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
             ),
             LocalInvitationCredentials::class   => fn (): LocalInvitationCredentials =>
                 new LocalInvitationCredentials(fn (): string|false => $this->readFile('var/password-reset.key')),
-            CommandBus::class                   => static function (ContainerInterface $container): CommandBus {
-                $commandRouter = new ServiceAwareCommandRouter($container);
-                $commandRouter->registerHandler(
-                    RequestPasswordResetHandler::commandRegistration(),
-                    RequestPasswordResetHandler::class
-                );
-
-                return new RoutingCommandBus($commandRouter);
-            },
+            ...SynchronousMessagingProvider::commandDefinitions([
+                RequestPasswordResetHandler::commandRegistration() => RequestPasswordResetHandler::class
+            ]),
             RequestPasswordResetHandler::class  => $this->resetRequestHandler(...)
         ];
     }

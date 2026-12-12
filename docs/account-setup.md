@@ -292,6 +292,16 @@ checks composition and common passwords after decoding, before `PasswordManageme
 configured synchronous command bus; password change and completion use `PasswordManagement` directly for their
 transaction-dependent results. Refused writes do not change account authority or sessions; charged attempts still count.
 
+For reset requests, `PasswordRecoveryAction::request()` declares the email field rules in `#[Validation]`.
+After origin and CSRF admission, Yii checks the JSON shape, applies those rules with Fight Common's `ValidationService`,
+and maps the canonical `EmailAddress`. `GET /api/v1/validations/password_reset_request` projects the browser-safe
+rules from the same attribute into the existing versioned form JSON. The byte limit, canonical spelling, attempt
+limits and reset eligibility remain authoritative on the server. Other form definitions are unchanged.
+
+Each Yii entry point registers its released handlers by service ID and uses one container-managed synchronous
+command bus. The web entry point registers reset issuance; the console registers policy apply, first-administrator
+bootstrap, and invitation and reset delivery. Handler services resolve on dispatch, so HTTP never composes Mailpit.
+
 The reset repository uses the configured Yii DB connection. It keeps precise SQL for atomic generation changes,
 the fenced authority checks and the ordered, bounded due and expiry scans. The worker passes only its written claim
 in memory to Mailpit; the committed claim, authority and latest generation are still read under the writer lock.

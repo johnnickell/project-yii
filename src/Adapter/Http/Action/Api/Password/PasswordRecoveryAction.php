@@ -30,6 +30,8 @@ use SensitiveParameter;
  */
 final readonly class PasswordRecoveryAction
 {
+    public const int RESET_EMAIL_LIMIT = 254;
+
     /**
      * Constructs PasswordRecoveryAction
      */
@@ -46,7 +48,17 @@ final readonly class PasswordRecoveryAction
     /**
      * Returns an acknowledgement without exposing whether recovery work was created
      */
-    #[Validation('password_reset_request')]
+    #[Validation('password_reset_request', rules: [[
+        'field'  => 'email',
+        'label'  => 'email',
+        'rules'  => 'required|type[string]|min_length[1]|max_length['.self::RESET_EMAIL_LIMIT.']',
+        'errors' => [
+            'required'   => 'Enter your email.',
+            'type'       => 'Enter text.',
+            'min_length' => 'Enter your email.',
+            'max_length' => 'Enter no more than '.self::RESET_EMAIL_LIMIT.' characters.'
+        ]
+    ]])]
     public function request(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{email: EmailAddress} $input */

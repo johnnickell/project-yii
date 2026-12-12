@@ -36,6 +36,7 @@ use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
@@ -210,6 +211,7 @@ final class PasswordRecoveryActionTest extends AccountDatabaseTestCase
         ]));
         $commandBus = $container->get(CommandBus::class);
         self::assertInstanceOf(RoutingCommandBus::class, $commandBus);
+        self::assertSame($commandBus, $container->get(SynchronousCommandBus::class));
         $commandBus->execute(new RequestPasswordReset(EmailAddress::fromString('unlisted@example.test')));
     }
 
