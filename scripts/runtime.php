@@ -10,19 +10,14 @@ require __DIR__.'/Tooling/bootstrap.php';
 
 umask(0077);
 $args = array_slice($argv, 1);
-$actionIndex = 0;
-while (isset($args[$actionIndex])) {
-    if ($args[$actionIndex] === '--worktree') {
-        $actionIndex += 2;
-    } elseif (str_starts_with($args[$actionIndex], '--worktree=')) {
-        ++$actionIndex;
-    } else {
-        break;
-    }
-}
+$upValues = ['task'];
+$upFlags = ['build-only'];
+$finishValues = ['outcome', 'published-oid', 'pr'];
+$actionIndex = Arguments::actionIndex($args, ['worktree', ...$upValues, ...$finishValues], $upFlags);
+$prefix = array_slice($args, 0, $actionIndex);
 $action = array_splice($args, $actionIndex, 1)[0] ?? null;
 $usage = <<<'TEXT'
-    Usage: ./bin/runtime [--worktree PATH] ACTION [options]
+    Usage: ./bin/runtime [options] ACTION [options]
       up [--build-only] [--task TASK-NNNNN]
       down | inspect
       docker [--worktree PATH] COMMAND [ARG ...]
@@ -30,13 +25,7 @@ $usage = <<<'TEXT'
       image-name ROLE
       finish --worktree PATH --outcome FILE --published-oid OID --pr URL
     TEXT;
-if (
-    in_array(
-        $action,
-        ['--help', '-h'],
-        true
-    ) || ($action !== 'docker' && in_array($args, [['--help'], ['-h']], true))
-) {
+if (in_array($action, ['--help', '-h'], true) && !in_array('--', $prefix, true)) {
     echo $usage."\n";
     exit(0);
 }
@@ -46,19 +35,27 @@ if (!in_array($action, ['up', 'down', 'inspect', 'docker', 'image-name', 'finish
 }
 try {
     $values = match ($action) {
-        'up' => ['task'],
-        'finish' => ['outcome', 'published-oid', 'pr'],
+        'up' => $upValues,
+        'finish' => $finishValues,
         default => [],
     };
+    if ($action === 'docker') {
+        // Only the checkout selector is a wrapper option before Docker, not a native argument.
+        Arguments::options($prefix, ['worktree']);
+    }
     [
         $options,
         $command
     ] = Arguments::options(
         $args,
         ['worktree', ...$values],
-        $action === 'up' ? ['build-only'] : [],
+        $action === 'up' ? $upFlags : [],
         $action === 'docker'
     );
+    if (isset($options['help'])) {
+        echo $usage."\n";
+        exit(0);
+    }
     Native::require(
         in_array($action, ['docker', 'image-name'], true) || $command === [],
         'Unexpected '.$action.' arguments'
