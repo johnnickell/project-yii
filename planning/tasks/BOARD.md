@@ -28,6 +28,10 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 
 ## Now
 
+The maintainer ranked [TASK-00038 — Clarify account code and use Fight CQRS contracts directly](00038-TASK.md)
+first. It follows the password slice in [TASK-00020](00020-TASK.md) and starts only after that slice is integrated
+into `develop`. This priority does not bypass dependencies or already active work.
+
 [Publication closeout](../CONVENTIONS.md#publication-closeout) retires the former delivery-marker/queue and
 recurring reconciliation duties described in the historical checkpoint below. Land closes accepted TASK/current
 docs, validates its exact live subject and retires eligible owned local resources during delivery. Human merge
@@ -122,6 +126,7 @@ None.
 <!-- planning:waiting -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00038](00038-TASK.md) | Clarify account code and use Fight CQRS contracts directly | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00020](00020-TASK.md) | — |
 | 6 | [TASK-00022](00022-TASK.md) | Schedule Invitation and Reset Delivery | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00020](00020-TASK.md) | — |
 | 8 | [TASK-00024](00024-TASK.md) | Create, Rename, and Remove Custom Roles | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md) | — |
 | 9 | [TASK-00025](00025-TASK.md) | Manage Role–Permission Membership | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md) | — |
