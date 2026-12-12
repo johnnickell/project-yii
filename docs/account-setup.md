@@ -306,6 +306,32 @@ The reset repository uses the configured Yii DB connection. It keeps precise SQL
 the fenced authority checks and the ordered, bounded due and expiry scans. The worker passes only its written claim
 in memory to Mailpit; the committed claim, authority and latest generation are still read under the writer lock.
 
+### Synchronous dispatch by entry point
+
+**Existing implementation:** `e02ac08838084ca810c9c9c78c43618d53ee7798`. Arrows show runtime calls or outcomes,
+not static dependencies. `CommandBus` and `SynchronousCommandBus` resolve to the same bus within each Yii container.
+
+```mermaid
+flowchart TD
+    HTTP["Yii HTTP: PasswordRecoveryAction"] -->|Admitted reset request| WebBus["Fight Common: HTTP bus and router"]
+    WebBus -->|Resolve and invoke by service ID| Reset["AccessControl: RequestPasswordResetHandler"]
+    CLI["Yii console: AccountConsoleProvider"] -->|1. Resolve delivery worker| Origin{"Configured HTTPS origin valid?"}
+    Origin -->|No| Stop["Refuse before scanning queued work"]
+    Origin -->|Yes| Worker["DeliverInvitationsCommand"]
+    Worker -->|2. Scan then dispatch| ConsoleBus["Fight Common: console bus and router"]
+    ConsoleBus -->|3. Resolve and invoke by service ID| Delivery["AccessControl: invitation or reset delivery or expiry handler"]
+    Delivery -->|4. Return after synchronous handling| Worker
+```
+
+| Edge | Source trace |
+| --- | --- |
+| HTTP → reset handler | [`PasswordRecoveryAction::request()`](../src/Adapter/Http/Action/Api/Password/PasswordRecoveryAction.php) dispatches the checked reset command. [`HttpApplicationProvider::passwordDefinitions()`](../src/Adapter/Container/HttpApplicationProvider.php) registers only reset issuance. |
+| CLI → worker or refusal | [`AccountConsoleProvider::deliveryCommand()`](../src/Adapter/Container/AccountConsoleProvider.php) checks `YII_ACCOUNT_ORIGIN` when resolving only this worker. The check runs before [`DeliverInvitationsCommand::execute()`](../src/Adapter/Console/DeliverInvitationsCommand.php) scans or dispatches. |
+| Worker → handler → worker | [`SynchronousMessagingProvider::commandDefinitions()`](../src/Adapter/Container/SynchronousMessagingProvider.php) sets the alias and routes commands to container-managed handlers. `AccountConsoleProvider::commandHandlerDefinitions()` owns the console map. The worker reads persisted status only after dispatch returns. |
+
+This view omits policy preview/apply, first-administrator bootstrap, the reset form response, and individual SQL,
+audit and mail steps. It describes call order, not transaction contention or delivery guarantees.
+
 The view omits retry timing and response cookie details. A reset can become obsolete after
 send authorization; an authorized SMTP call cannot be recalled. A lost acknowledgement is not proof that mail
 was not sent. Neither scheduling nor production mail is shown.
