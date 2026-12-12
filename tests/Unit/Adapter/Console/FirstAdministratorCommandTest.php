@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\Adapter\Persistence;
+namespace App\Tests\Unit\Adapter\Console;
 
 use App\Adapter\Console\FirstAdministratorCommand;
 use App\Adapter\Persistence\Account\AccountSchemaUnavailable;

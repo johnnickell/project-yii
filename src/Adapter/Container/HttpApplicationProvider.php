@@ -5,23 +5,26 @@ declare(strict_types=1);
 namespace App\Adapter\Container;
 
 use App\Adapter\Account\RandomRefreshCredentials;
-use App\Adapter\Http\Account\AccountApiBoundary;
-use App\Adapter\Http\Account\AccountIdentityAction;
-use App\Adapter\Http\Account\AccountMutationAction;
-use App\Adapter\Http\Account\AccountMutationInput;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
-use App\Adapter\Http\Account\AccountSessionResponder;
-use App\Adapter\Http\Account\AccountShell;
 use App\Adapter\Http\Account\AccountTransport;
-use App\Adapter\Http\Account\PublicAccountAction;
-use App\Adapter\Http\HomeHandler;
+use App\Adapter\Http\Action\Api\AccountIdentityAction;
+use App\Adapter\Http\Action\Api\AccountMutationAction;
+use App\Adapter\Http\Action\Api\PublicAccountAction;
+use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
+use App\Adapter\Http\Action\Web\HomeAction;
+use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
+use App\Adapter\Http\Middleware\Account\AccountMutationInput;
+use App\Adapter\Http\Responder\Api\AccountReadResponder;
+use App\Adapter\Http\Responder\Api\AccountSessionResponder;
+use App\Adapter\Http\Responder\Web\AccountShellResponder;
+use App\Adapter\Http\Responder\Web\HomeResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
-use App\Adapter\Persistence\Account\AccountRefreshSessions;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\BootstrapInvitations;
-use App\Adapter\Persistence\Account\PendingAccountUsers;
-use App\Adapter\Persistence\Account\PolicyAuditRepository;
 use App\Adapter\Persistence\Account\PolicyTransaction;
+use App\Adapter\Persistence\Account\Repository\AccountRefreshSessions;
+use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
+use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
+use App\Adapter\Persistence\Account\Repository\PolicyAuditRepository;
 use App\Adapter\Persistence\Account\UtcClock;
 use DateInterval;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
@@ -41,6 +44,7 @@ use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Application\Templating\TemplateEngine;
 use LogicException;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Container\ContainerInterface;
@@ -57,9 +61,7 @@ use Yiisoft\Router\FastRoute\UrlMatcher as NativeUrlMatcher;
 use Yiisoft\Router\Middleware\Router;
 use Yiisoft\Router\RouteCollection;
 use Yiisoft\Router\UrlMatcherInterface;
-use Yiisoft\View\WebView;
 use Yiisoft\Yii\Http\Application;
-use Yiisoft\Yii\Http\Handler\NotFoundHandler;
 
 /**
  * Class HttpApplicationProvider
@@ -85,12 +87,13 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
     public function getDefinitions(): array
     {
         return [
-            HomeHandler::class              => fn (
-                WebView $view,
+            HomeAction::class               => HomeAction::class,
+            HomeResponder::class            => fn (
+                TemplateEngine $templates,
                 ResponseFactoryInterface $responseFactory,
                 StreamFactoryInterface $streamFactory
-            ): HomeHandler => new HomeHandler(
-                $view,
+            ): HomeResponder => new HomeResponder(
+                $templates,
                 $this->context->parameters['app.route_name'],
                 $responseFactory,
                 $streamFactory
@@ -101,12 +104,13 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
             JSendResponseFactory::class     => JSendResponseFactory::class,
             JsonRequestMiddleware::class    => JsonRequestMiddleware::class,
             JSendErrorMiddleware::class     => JSendErrorMiddleware::class,
-            AccountShell::class             => fn (
-                WebView $view,
+            ConsoleDocumentAction::class    => ConsoleDocumentAction::class,
+            AccountShellResponder::class    => fn (
+                TemplateEngine $templates,
                 ResponseFactoryInterface $responses,
                 StreamFactoryInterface $streams
-            ): AccountShell => new AccountShell(
-                $view,
+            ): AccountShellResponder => new AccountShellResponder(
+                $templates,
                 $responses,
                 $streams,
                 function (): string|false {
@@ -119,16 +123,17 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 $this->context->parameters['app.account_origin'],
                 $this->context->parameters['app.account_csrf_key']
             ),
+            AccountReadResponder::class     => AccountReadResponder::class,
             PublicAccountAction::class      => static fn (
                 AccountTransport $transport,
-                JSendResponseFactory $responses
-            ): PublicAccountAction => new PublicAccountAction($transport, $responses, new UtcClock()),
+                AccountReadResponder $responder
+            ): PublicAccountAction => new PublicAccountAction($transport, $responder, new UtcClock()),
             AccountIdentityAction::class    => fn (
                 AccountTransport $transport,
-                JSendResponseFactory $responses
+                AccountReadResponder $responder
             ): AccountIdentityAction => new AccountIdentityAction(
                 $transport,
-                $responses,
+                $responder,
                 new UtcClock(),
                 fn (): JwtDecoder => new JwtDecoder($this->accountJwtKey()),
                 $this->connection(...)
@@ -153,7 +158,7 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 new Application(
                     $container->get(MiddlewareDispatcher::class),
                     null,
-                    new NotFoundHandler($container->get(ResponseFactoryInterface::class))
+                    $container->get(ConsoleDocumentAction::class)
                 )
         ];
     }
@@ -176,12 +181,12 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
     private function accountMutationDefinitions(): array
     {
         return [
+            AccountMutationInput::class       => static fn (AccountTransport $transport): AccountMutationInput =>
+                new AccountMutationInput($transport, new UtcClock()),
             AccountMutationAction::class      => static fn (
-                AccountTransport $transport,
                 JSendResponseFactory $responses,
                 ContainerInterface $container
             ): AccountMutationAction => new AccountMutationAction(
-                new AccountMutationInput($transport, new UtcClock()),
                 new AccountSessionResponder($responses),
                 static fn (): AccountAttemptBudget => $container->get(AccountAttemptBudget::class),
                 static fn (): AccountPasswordPolicy => $container->get(AccountPasswordPolicy::class),

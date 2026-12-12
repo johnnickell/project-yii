@@ -9,15 +9,15 @@ use App\Adapter\Console\FirstAdministratorCommand;
 use App\Adapter\Container\AccountConsoleProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\BootstrapInvitations;
-use App\Adapter\Persistence\Account\FirstAdministratorBootstrap;
-use App\Adapter\Persistence\Account\FirstAdministratorReservation;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
 use App\Adapter\Persistence\Account\PendingAccountUser;
-use App\Adapter\Persistence\Account\PendingAccountUsers;
 use App\Adapter\Persistence\Account\PolicyTransaction;
+use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
+use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
+use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
 use App\Adapter\Persistence\Account\StoredInvitationDelivery;
 use App\Adapter\Persistence\Account\StoredInvitationGrant;
+use App\Application\AccessControl\Bootstrap\FirstAdministratorBootstrap;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyChangeAction;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyPlan;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedRoleDefinition;
@@ -348,7 +348,6 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
         $sql = new AccountSql($db);
 
         return new FirstAdministratorBootstrap(
-            $sql,
             new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql),
             new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), new BootstrapInvitations($sql)),
             $query,

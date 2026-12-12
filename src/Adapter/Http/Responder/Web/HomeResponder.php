@@ -2,25 +2,23 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http;
+namespace App\Adapter\Http\Responder\Web;
 
+use Fight\Common\Application\Templating\TemplateEngine;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
-use Psr\Http\Server\RequestHandlerInterface;
-use Yiisoft\View\WebView;
 
 /**
- * Class HomeHandler
+ * Class HomeResponder
  */
-final readonly class HomeHandler implements RequestHandlerInterface
+final readonly class HomeResponder
 {
     /**
-     * Constructs HomeHandler
+     * Constructs HomeResponder
      */
     public function __construct(
-        private WebView $view,
+        private TemplateEngine $templates,
         private string $routeName,
         private ResponseFactoryInterface $responseFactory,
         private StreamFactoryInterface $streamFactory
@@ -28,13 +26,13 @@ final readonly class HomeHandler implements RequestHandlerInterface
     }
 
     /**
-     * @inheritDoc
+     * Renders the configured home page
      */
-    public function handle(ServerRequestInterface $request): ResponseInterface
+    public function respond(): ResponseInterface
     {
         return $this->responseFactory->createResponse(200)
             ->withHeader('Content-Type', 'text/html; charset=utf-8')
             ->withHeader('X-Route-Name', $this->routeName)
-            ->withBody($this->streamFactory->createStream($this->view->render('//home.twig')));
+            ->withBody($this->streamFactory->createStream($this->templates->render('home.twig')));
     }
 }

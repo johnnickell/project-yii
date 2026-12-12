@@ -16,22 +16,30 @@ User authentication state and refresh rotation or revocation on the shared write
 store keeps an ordered one-way digest history, not the original credentials. Agent operations and realtime are
 not established yet.
 
-Account API requests pass the redacted JSON and exact HTTPS origin boundary before Yii routing. Matched public
-reads then check browser request metadata: CSRF bootstrap issues a nonce-bound proof, and form metadata exposes
-only the supported fields. Neither operation loads account state. `GET /api/v1/me` reads the live User, session,
+Yii selects account API operations with its native router. Matched-route middleware checks the exact HTTPS
+origin before the action; an outer boundary presents redacted JSON errors. Public reads then check browser
+request metadata: CSRF bootstrap issues a nonce-bound proof, and form metadata exposes only the supported fields. Neither operation loads account state. `GET /api/v1/me` reads the live User, session,
 and current Role and Permission names through a request-local AccessControl provider. It uses the provisional
-WF-006 constructor binding and does not qualify stable protected User Permission checks. Missing routes stay
-`404`, and wrong methods keep Yii's `405` and `Allow` response. API requests do not use the legacy eager JSON parser.
-The four cookie mutations check nonce-bound CSRF before reading the body. They apply the operation and native-peer
+WF-006 constructor binding and does not qualify stable protected User Permission checks. Wrong methods keep Yii's `405` and `Allow` response. Account API requests do not use the legacy eager JSON
+parser. For the four cookie mutations the matched action's `Validation` form selects the strict input mapper;
+nonce-bound CSRF is checked before that mapper reads or validates the body. They apply the operation and native-peer
 limits, then call the released authentication or session lifecycle on one fenced PostgreSQL writer with restricted
 audit. The login email limit commits on a separate connection, so a rejected password still counts. Successful
 activation and login replace both cookies; refresh replaces only the refresh cookie. The bounded refresh conflict
 returns no access token or cookie change; cookie clearing after a server failure does not assert revocation.
 
-The Yii account shell reserves only `GET` and `HEAD` HTML documents at `/login`, `/activate` and `/account`.
-Twig reads the local asset manifest. The client host owns same-document navigation above the screens and keeps
-one React Foundation session owner for the workspace. Full browser verification still requires a qualified HTTPS
-origin. See [client preparation](docs/account-setup.md#prepare-the-console-assets).
+Yii retains the original native method boundaries at `/login`, `/activate` and `/account`. After a true route
+miss, an explicit HTML preference on a `GET` or `HEAD` document request serves the same console shell, except
+on reserved asset and operational paths. JSON preferences get a redacted JSON `404`; a missing or wildcard-only
+`Accept` does not opt into the shell. The shell responder uses Fight Common's `TemplateEngine` with the configured
+Twig renderer. The React host owns page selection, including Not Found, and same-document navigation. Its session
+owner remains scoped to the workspace. Browser verification still requires a qualified HTTPS origin.
+See [client preparation](docs/account-setup.md#prepare-the-console-assets).
+
+Yii owns the first-administrator bootstrap orchestration in `Application/AccessControl/Bootstrap`, behind an
+adapter that admits a trusted console operator. Its Domain reservation contract describes the durable progress
+and fence without importing Yii. The PostgreSQL repository implements it; private Mailpit transport is separate
+from the invitation repository. Other account use cases continue to use the published package services directly.
 
 The web entrypoint and behavioral tests share `ConfiguredApplicationFactory`. Project-owned bounded providers supply
 policy and collaborators; Fight Common's Yii providers remain directly registered from the Composer dependency.

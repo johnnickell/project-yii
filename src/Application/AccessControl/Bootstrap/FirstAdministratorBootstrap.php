@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Account;
+namespace App\Application\AccessControl\Bootstrap;
 
+use App\Domain\AccessControl\Bootstrap\FirstAdministratorReservationStore;
 use Closure;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
@@ -34,9 +35,8 @@ final readonly class FirstAdministratorBootstrap
      * @phpstan-param Closure(): (string|false) $readPolicy
      */
     public function __construct(
-        private AccountSql $sql,
         private TransactionalUnitOfWork $transaction,
-        private FirstAdministratorReservation $reservation,
+        private FirstAdministratorReservationStore $reservation,
         private QueryBus $queries,
         private Closure $readPolicy
     ) {
@@ -82,8 +82,7 @@ final readonly class FirstAdministratorBootstrap
      */
     public function run(EmailAddress $email, SynchronousCommandBus $commands): void
     {
-        $this->sql->requireSchema();
-        $this->sql->firstAdministratorLock(function () use ($email, $commands): void {
+        $this->reservation->exclusively(function () use ($email, $commands): void {
             $this->transaction->commitTransactional(function () use ($email): void {
                 $role = $this->reservedRole();
                 if ($this->reservation->current() === null) {

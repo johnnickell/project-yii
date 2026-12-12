@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Adapter\Http;
 
-use App\Adapter\Http\Account\AccountMutationInput;
+use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
+use App\Adapter\Container\RoutingProvider;
 use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
+use LogicException;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,11 +24,39 @@ use Psr\Http\Message\StreamInterface;
  */
 #[CoversClass(AccountMutationInput::class)]
 #[CoversClass(AccountTransport::class)]
+#[CoversClass(RoutingProvider::class)]
 final class AccountMutationInputTest extends TestCase
 {
     private const string ORIGIN = 'https://yii.example.test';
     private const string USER = '26ec60d8-150b-4dbf-a403-16bdab6488b4';
     private const int NOW = 1767261600;
+
+    /**
+     * Refuses to prepare an action that has no declared validation.
+     */
+    public function testMissingValidationDeclarationIsAConfigurationError(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->input()->prepare($this->request('{}'), '__construct');
+    }
+
+    /**
+     * Sends a validly admitted but invalid cookie-only request through the registered middleware.
+     */
+    public function testMatchedMiddlewareRefusesUnexpectedFieldsBeforeTheAction(): void
+    {
+        $nonce = str_repeat('12', 32);
+        $proof = self::transport()->proof($nonce, time())['proof'];
+        $request = $this->request('{"unexpected":true}', ['X-CSRF-Proof' => $proof]);
+        $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
+            'app.account_origin'   => self::ORIGIN,
+            'app.account_csrf_key' => str_repeat('ab', 32)
+        ]);
+
+        $response = $application->handle($request->withUri($request->getUri()->withPath('/api/v1/auth/logout')));
+        self::assertSame(400, $response->getStatusCode());
+        self::assertFalse($response->hasHeader('Set-Cookie'));
+    }
 
     /**
      * Preserves the submitted password and explicit remember choice

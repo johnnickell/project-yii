@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Adapter\Container;
 
-use App\Adapter\Http\Account\AccountIdentityAction;
-use App\Adapter\Http\Account\AccountMutationAction;
-use App\Adapter\Http\Account\AccountShell;
-use App\Adapter\Http\Account\PublicAccountAction;
+use App\Adapter\Http\Action\Api\AccountIdentityAction;
+use App\Adapter\Http\Action\Api\AccountMutationAction;
+use App\Adapter\Http\Action\Api\PublicAccountAction;
+use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
+use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
+use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Yiisoft\Di\ServiceProviderInterface;
 use Yiisoft\Router\CurrentRoute;
 use Yiisoft\Router\FastRoute\UrlGenerator as NativeUrlGenerator;
@@ -46,21 +51,29 @@ final readonly class RoutingProvider implements ServiceProviderInterface
                 ->middleware(JsonRequestMiddleware::class)
                 ->action($this->context->parameters['app.route_action'])
         );
+        $admit = [AccountApiBoundary::class, 'admit'];
         $collector->addRoute(Route::get('/api/v1/auth/csrf')->name('account_csrf')
-            ->action([PublicAccountAction::class, 'csrf']));
+            ->middleware($admit)->action([PublicAccountAction::class, 'csrf']));
         $collector->addRoute(Route::get('/api/v1/validations/{formName}')->name('account_form_schema')
-            ->action([PublicAccountAction::class, 'form']));
+            ->middleware($admit)->action([PublicAccountAction::class, 'form']));
         $collector->addRoute(Route::get('/api/v1/me')->name('account_me')
-            ->action([AccountIdentityAction::class, 'handle']));
+            ->middleware($admit)->action([AccountIdentityAction::class, 'handle']));
         foreach (['activate', 'login', 'refresh', 'logout'] as $operation) {
             $collector->addRoute(Route::post('/api/v1/auth/'.$operation)->name('account_'.$operation)
-                ->action([AccountMutationAction::class, $operation]));
+                ->middleware(
+                    $admit,
+                    static fn (
+                        ServerRequestInterface $request,
+                        RequestHandlerInterface $handler,
+                        AccountMutationInput $input
+                    ): ResponseInterface => $handler->handle($input->prepare($request, $operation))
+                )->action([AccountMutationAction::class, $operation]));
         }
         foreach (['login', 'activate', 'account'] as $page) {
             $path = '/'.$page;
             if ($path !== $this->context->parameters['app.route_path']) {
                 $collector->addRoute(Route::methods(['GET', 'HEAD'], $path)->name('console_'.$page)
-                    ->action([AccountShell::class, 'handle']));
+                    ->action([ConsoleDocumentAction::class, 'document']));
             }
         }
         $routes = new RouteCollection($collector);

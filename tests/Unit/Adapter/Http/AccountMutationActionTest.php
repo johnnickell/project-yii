@@ -6,12 +6,14 @@ namespace App\Tests\Unit\Adapter\Http;
 
 use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Container\ProviderContext;
-use App\Adapter\Http\Account\AccountApiBoundary;
-use App\Adapter\Http\Account\AccountMutationAction;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
-use App\Adapter\Http\Account\AccountSessionResponder;
 use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Action\Api\AccountMutationAction;
+use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
+use App\Adapter\Http\Middleware\Account\AccountMutationInput;
+use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
+use App\Adapter\Persistence\Account\UtcClock;
 use App\Tests\Unit\Adapter\Persistence\AccountDatabaseTestCase;
 use DateInterval;
 use DateTimeImmutable;
@@ -50,6 +52,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -61,6 +64,7 @@ use Throwable;
  */
 #[CoversClass(AccountApiBoundary::class)]
 #[CoversClass(AccountMutationAction::class)]
+#[CoversClass(AccountMutationInput::class)]
 #[CoversClass(AccountPasswordPolicy::class)]
 #[CoversClass(AccountSessionResponder::class)]
 #[CoversClass(HttpApplicationProvider::class)]
@@ -146,6 +150,16 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
     {
         $this->expectException(LogicException::class);
         new AccountPasswordPolicy(false, hash('sha256', ''));
+    }
+
+    /**
+     * Refuses to resolve the budget or lifecycle when route validation was not run.
+     */
+    public function testActionFailsClosedWithoutMatchedValidation(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('did not run its validation middleware');
+        $this->action()->refresh(new ServerRequest('POST', self::ORIGIN.'/api/v1/auth/refresh'));
     }
 
     /**
@@ -292,11 +306,7 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
         $definition = $provider->getDefinitions()[AccountMutationAction::class];
         self::assertIsCallable($definition);
         $psr = new Psr17Factory();
-        $action = $definition(
-            new AccountTransport(self::ORIGIN, self::KEY),
-            new JSendResponseFactory($psr, $psr),
-            $container
-        );
+        $action = $definition(new JSendResponseFactory($psr, $psr), $container);
         self::assertInstanceOf(AccountMutationAction::class, $action);
 
         return $action;
@@ -420,19 +430,22 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
         array $fields,
         bool $withRefresh = false,
         ?string $peer = '192.0.2.4'
-    ): ServerRequest {
+    ): ServerRequestInterface {
         $proof = new AccountTransport(self::ORIGIN, self::KEY)->proof(self::KEY, time());
         $cookie = AccountTransport::NONCE_COOKIE.'='.self::KEY;
         if ($withRefresh) {
             $cookie .= '; __Secure-yii_account_refresh='.self::KEY;
         }
 
-        return new ServerRequest('POST', self::ORIGIN.'/api/v1/auth/'.$operation, [
+        $request = new ServerRequest('POST', self::ORIGIN.'/api/v1/auth/'.$operation, [
             'Cookie'       => $cookie,
             'Origin'       => self::ORIGIN,
             'Content-Type' => 'application/json',
             'X-CSRF-Proof' => $proof['proof']
         ], json_encode((object) $fields, JSON_THROW_ON_ERROR), '1.1', ['REMOTE_ADDR' => $peer]);
+
+        return new AccountMutationInput(new AccountTransport(self::ORIGIN, self::KEY), new UtcClock())
+            ->prepare($request, $operation);
     }
 
     /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Account;
+namespace App\Adapter\Http\Responder\Api;
 
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
 use Fight\Common\Domain\Type\Arrayable;

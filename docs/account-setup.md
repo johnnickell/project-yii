@@ -220,9 +220,9 @@ Yii account:deliver-invitations (only committed, completed bootstrap)
 
 | Steps | Source |
 | --- | --- |
-| Admission, verify, resume and complete | [FirstAdministratorCommand](../src/Adapter/Console/FirstAdministratorCommand.php), [FirstAdministratorBootstrap](../src/Adapter/Persistence/Account/FirstAdministratorBootstrap.php), [FirstAdministratorReservation](../src/Adapter/Persistence/Account/FirstAdministratorReservation.php) |
-| Shared fence and audit persistence | [AccountSql](../src/Adapter/Persistence/Account/AccountSql.php), [PolicyTransaction](../src/Adapter/Persistence/Account/PolicyTransaction.php), [PolicyAuditRepository](../src/Adapter/Persistence/Account/PolicyAuditRepository.php) |
-| Worker scans, handler registration and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [BootstrapInvitations](../src/Adapter/Persistence/Account/BootstrapInvitations.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [MailpitInvitationProvider](../src/Adapter/Persistence/Account/MailpitInvitationProvider.php) |
+| Admission, verify, resume and complete | [FirstAdministratorCommand](../src/Adapter/Console/FirstAdministratorCommand.php), [FirstAdministratorBootstrap](../src/Application/AccessControl/Bootstrap/FirstAdministratorBootstrap.php), [FirstAdministratorReservation](../src/Adapter/Persistence/Account/Repository/FirstAdministratorReservation.php) |
+| Shared fence and audit persistence | [AccountSql](../src/Adapter/Persistence/Account/AccountSql.php), [PolicyTransaction](../src/Adapter/Persistence/Account/PolicyTransaction.php), [PolicyAuditRepository](../src/Adapter/Persistence/Account/Repository/PolicyAuditRepository.php) |
+| Worker scans, handler registration and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [BootstrapInvitations](../src/Adapter/Persistence/Account/Repository/BootstrapInvitations.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [MailpitInvitationProvider](../src/Adapter/Mail/Account/MailpitInvitationProvider.php) |
 
 The view omits setup, retry timing and failure events. On contradictory recovery evidence, bootstrap stops
 before the next command. It does not depict activation, sign-in, scheduling or production mail.
@@ -239,7 +239,10 @@ npm --prefix client ci
 
 Twig reads `public/dist/.vite/manifest.json`. Deploy the whole generated `public/dist/` directory together;
 it is not checked into Git. The PHP build, tests and startup do not generate frontend assets. The starter
-reserves only `/login`, `/account` and `/activate` for HTML document requests. Do not use a Node development
+keeps the existing `GET` and `HEAD` routes at `/login`, `/account` and `/activate`. A true route miss with an
+explicit HTML document preference also gets the console shell, unless it is a reserved asset or operational path.
+The browser can show Not Found even though the initial shell document returned HTTP `200`. JSON clients receive
+a server `404` instead. Do not use a Node development
 server or an alternate origin for account verification. After preparing assets, verifying HTTPS and issuing the
 first invitation, open the captured link at that exact origin. Opening the link alone does not activate the account.
 Submit a confirmed replacement password, verify the account page, then sign out and sign in again. Do not copy

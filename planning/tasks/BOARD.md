@@ -23,7 +23,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Ready Frontier | [TASK-00037](00037-TASK.md) | Align Yii application layers and adapters with the Fight CQRS standard | ready-for-agent | — |
+| Active Work | [TASK-00037](00037-TASK.md) | Align Yii application layers and adapters with the Fight CQRS standard | in-progress | — |
 <!-- /planning:next -->
 
 ## Now
@@ -102,7 +102,9 @@ work routing.
 ## Active Work
 
 <!-- planning:active -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00037](00037-TASK.md) | Align Yii application layers and adapters with the Fight CQRS standard | — | in-progress | [TASK-00019](00019-TASK.md) | — |
 <!-- /planning:active -->
 
 ## Ready Frontier
@@ -110,7 +112,6 @@ None.
 <!-- planning:ready -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00037](00037-TASK.md) | Align Yii application layers and adapters with the Fight CQRS standard | — | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | 4 | [TASK-00020](00020-TASK.md) | Change or Recover a Password | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | 5 | [TASK-00021](00021-TASK.md) | View and Revoke Own Sessions | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | 7 | [TASK-00023](00023-TASK.md) | Browse Roles and Permissions | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |

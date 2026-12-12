@@ -2,58 +2,69 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Account;
+namespace App\Adapter\Http\Responder\Api;
 
-use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedUserPrincipal;
+use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalPermission;
+use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalRole;
+use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
 use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Yiisoft\Router\CurrentRoute;
 
 /**
- * Class PublicAccountAction
- *
- * Reads public account metadata without performing account lookup or writes.
+ * Class AccountReadResponder
  */
-final readonly class PublicAccountAction
+final readonly class AccountReadResponder
 {
     /**
-     * Constructs PublicAccountAction
+     * Constructs AccountReadResponder
      */
-    public function __construct(
-        private AccountTransport $transport,
-        private JSendResponseFactory $responses,
-        private Clock $clock
-    ) {
+    public function __construct(private JSendResponseFactory $responses)
+    {
     }
 
     /**
-     * Issues a nonce-bound proof; the nonce itself is present only in the cookie
+     * Returns a safe read outcome
+     *
+     * @param AccountResponse $view
+     * @param array<string, string> $headers
      */
-    public function csrf(ServerRequestInterface $request): ResponseInterface
+    public function respond(AccountResponse $view, array $headers = []): ResponseInterface
     {
-        $this->transport->assertRead($request);
-        $nonce = $this->transport->nonce($request);
-        $headers = [];
-        if ($nonce === null) {
-            $nonce = bin2hex(random_bytes(32));
-            $headers['Set-Cookie'] = AccountTransport::newNonceCookie($nonce);
-        }
-
-        $proof = $this->transport->proof($nonce, $this->clock->now()->getTimestamp());
-
-        return $this->responses->fromEnvelope(JSendEnvelope::success(new AccountResponse($proof)), 200, $headers);
+        return $this->responses->fromEnvelope(JSendEnvelope::success($view), 200, $headers);
     }
 
     /**
-     * Returns only the named public form contract
+     * Projects the current package principal without disclosing account internals
      */
-    public function form(ServerRequestInterface $request, CurrentRoute $route): ResponseInterface
+    public function identity(User $user, AuthenticatedUserPrincipal $principal): AccountResponse
     {
-        $this->transport->assertRead($request);
-        $name = $route->getArgument('formName');
+        $roles = array_map(
+            static fn (PrincipalRole $role): string => $role->getName()->toString(),
+            $principal->getRoles()
+        );
+        $permissions = array_map(
+            static fn (PrincipalPermission $permission): string => $permission->getName()->toString(),
+            $principal->getPermissions()
+        );
+        sort($roles, SORT_STRING);
+        sort($permissions, SORT_STRING);
+
+        return new AccountResponse([
+            'user_id'     => $user->getId()->toString(),
+            'email'       => $user->getEmail()->toString(),
+            'roles'       => $roles,
+            'permissions' => $permissions
+        ]);
+    }
+
+    /**
+     * Returns only a known public form schema
+     */
+    public function form(?string $name): ResponseInterface
+    {
         $fields = match ($name) {
             'login' => ['email' => $this->field('email', 1, 254), 'password' => $this->field('password', 1, 128)],
             'password_reset_request' => ['email' => $this->field('email', 1, 254)],
@@ -66,7 +77,7 @@ final readonly class PublicAccountAction
         $schema = ['schema_version' => 1, 'form_name' => $name, 'fields' => $fields];
         $schema['revision'] = hash('sha256', json_encode($schema, JSON_THROW_ON_ERROR));
 
-        return $this->responses->fromEnvelope(JSendEnvelope::success(new AccountResponse($schema)), 200);
+        return $this->respond(new AccountResponse($schema));
     }
 
     /**

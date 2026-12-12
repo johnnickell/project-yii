@@ -2,16 +2,21 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Account;
+namespace App\Adapter\Http\Action\Api;
 
+use App\Adapter\Http\Account\AccountPasswordPolicy;
+use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Domain\AccessControl\Audit\AnonymousId;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\RateLimitExceeded;
 use Fight\Common\Application\Error\Exception\StateConflict;
+use LogicException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use SensitiveParameter;
@@ -20,7 +25,7 @@ use Throwable;
 /**
  * Class AccountMutationAction
  *
- * Admits each cookie mutation before resolving its released lifecycle service.
+ * Dispatches checked cookie mutations to their released lifecycle services.
  */
 final readonly class AccountMutationAction
 {
@@ -33,7 +38,6 @@ final readonly class AccountMutationAction
      * @phpstan-param Closure(): SessionLifecycle $sessions
      */
     public function __construct(
-        private AccountMutationInput $input,
         private AccountSessionResponder $sessionResponse,
         private Closure $budget,
         private Closure $passwords,
@@ -45,9 +49,11 @@ final readonly class AccountMutationAction
     /**
      * Exchanges a pending invitation for an ordinary authenticated session
      */
+    #[Validation('invitation_activation')]
     public function activate(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
-        $input = $this->input->activation($request);
+        /** @var array{user: UserId, credential: string, password: string} $input */
+        $input = $this->validated($request);
         ($this->budget)()->admit('activate', $request->getServerParams()['REMOTE_ADDR'] ?? null);
         if (!($this->passwords)()->accepts($input['password'])) {
             return $this->sessionResponse->passwordRefused();
@@ -70,9 +76,11 @@ final readonly class AccountMutationAction
     /**
      * Creates one authenticated session with the selected persistence policy
      */
+    #[Validation('login')]
     public function login(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
-        $input = $this->input->login($request);
+        /** @var array{email: string, password: string, remember: bool} $input */
+        $input = $this->validated($request);
         ($this->budget)()->admit('login', $request->getServerParams()['REMOTE_ADDR'] ?? null);
         $tokens = ($this->authentication)()->login($input['email'], $input['password'], $input['remember']);
 
@@ -82,9 +90,10 @@ final readonly class AccountMutationAction
     /**
      * Attempts rotation once; a classified concurrent loser never changes cookies
      */
+    #[Validation('empty_account_mutation')]
     public function refresh(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
-        $this->input->emptyMutation($request);
+        $this->validated($request);
         try {
             ($this->budget)()->admit('refresh', $request->getServerParams()['REMOTE_ADDR'] ?? null);
             $credential = $this->sessionResponse->credential($request);
@@ -111,9 +120,10 @@ final readonly class AccountMutationAction
     /**
      * Ends the presented session without disclosing whether it existed
      */
+    #[Validation('empty_account_mutation')]
     public function logout(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
-        $this->input->emptyMutation($request);
+        $this->validated($request);
         try {
             ($this->budget)()->admit('logout', $request->getServerParams()['REMOTE_ADDR'] ?? null);
             $credential = $this->sessionResponse->credential($request);
@@ -131,5 +141,20 @@ final readonly class AccountMutationAction
         }
 
         return $this->sessionResponse->clear(200);
+    }
+
+    /**
+     * Returns the checked input or stops a misconfigured route before any writes
+     *
+     * @return array<string, mixed>
+     */
+    private function validated(#[SensitiveParameter] ServerRequestInterface $request): array
+    {
+        $input = $request->getAttribute(Validation::class);
+        if (!is_array($input)) {
+            throw new LogicException('The matched mutation did not run its validation middleware.');
+        }
+
+        return $input;
     }
 }

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\PolicyAgentReferences;
-use App\Adapter\Persistence\Account\PolicyUserReferences;
+use App\Adapter\Persistence\Account\Repository\PolicyAgentReferences;
+use App\Adapter\Persistence\Account\Repository\PolicyUserReferences;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\Agent\Agent;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentCredentialId;

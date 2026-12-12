@@ -2,26 +2,26 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Account;
+namespace App\Adapter\Http\Action\Api;
 
-use App\Adapter\Persistence\Account\AccountRefreshSessions;
+use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Account\BearerAccountContext;
+use App\Adapter\Http\Responder\Api\AccountReadResponder;
+use App\Adapter\Http\Responder\Api\AccountResponse;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\PendingAccountUsers;
-use App\Adapter\Persistence\Account\PermissionCatalog;
 use App\Adapter\Persistence\Account\PolicyTransaction;
-use App\Adapter\Persistence\Account\RoleCatalog;
+use App\Adapter\Persistence\Account\Repository\AccountRefreshSessions;
+use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
+use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
+use App\Adapter\Persistence\Account\Repository\RoleCatalog;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\CurrentPrincipalProvider;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\Authorization\Exception\PrincipalResolutionException;
-use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalPermission;
-use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalRole;
-use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
 use Fight\Common\Application\Auth\Security\TokenDecoder;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
-use Fight\Common\Application\Http\JSend\JSendEnvelope;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -43,7 +43,7 @@ final readonly class AccountIdentityAction
      */
     public function __construct(
         private AccountTransport $transport,
-        private JSendResponseFactory $responses,
+        private AccountReadResponder $responder,
         private Clock $clock,
         private Closure $decoder,
         private Closure $connection
@@ -72,35 +72,19 @@ final readonly class AccountIdentityAction
         $transaction = new PolicyTransaction(new YiiTransactionalUnitOfWork($connection), $sql);
 
         try {
-            $view = $transaction->commitTransactional(static function () use ($principals, $users): AccountResponse {
+            $view = $transaction->commitTransactional(function () use ($principals, $users): AccountResponse {
                 $principal = $principals->getCurrentPrincipal();
                 $user = $users->getById($principal->getUserId());
                 if ($user === null) {
                     throw new LogicException('The resolved User disappeared inside the account transaction.');
                 }
 
-                $roles = array_map(
-                    static fn (PrincipalRole $role): string => $role->getName()->toString(),
-                    $principal->getRoles()
-                );
-                $permissions = array_map(
-                    static fn (PrincipalPermission $permission): string => $permission->getName()->toString(),
-                    $principal->getPermissions()
-                );
-                sort($roles, SORT_STRING);
-                sort($permissions, SORT_STRING);
-
-                return new AccountResponse([
-                    'user_id'     => $user->getId()->toString(),
-                    'email'       => $user->getEmail()->toString(),
-                    'roles'       => $roles,
-                    'permissions' => $permissions
-                ]);
+                return $this->responder->identity($user, $principal);
             });
         } catch (PrincipalResolutionException) {
             throw new AuthenticationRequired();
         }
 
-        return $this->responses->fromEnvelope(JSendEnvelope::success($view), 200);
+        return $this->responder->respond($view);
     }
 }

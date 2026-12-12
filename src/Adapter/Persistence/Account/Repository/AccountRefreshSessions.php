@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Account;
+namespace App\Adapter\Persistence\Account\Repository;
 
+use App\Adapter\Persistence\Account\AccountSql;
+use App\Adapter\Persistence\Account\StoredRefreshSession;
 use DateTimeImmutable;
 use DateTimeZone;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;

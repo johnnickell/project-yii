@@ -5,24 +5,25 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Http;
 
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
-use App\Adapter\Http\HomeHandler;
-use Nyholm\Psr7\ServerRequest;
+use App\Adapter\Http\Action\Web\HomeAction;
+use App\Adapter\Http\Responder\Web\HomeResponder;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Class HomeHandlerTest
+ * Class HomeActionTest
  */
-#[CoversClass(HomeHandler::class)]
-final class HomeHandlerTest extends TestCase
+#[CoversClass(HomeAction::class)]
+#[CoversClass(HomeResponder::class)]
+final class HomeActionTest extends TestCase
 {
     /**
      * Tests rendered home response content and metadata
      */
     public function testItReturnsTheRenderedHomeResponse(): void
     {
-        $handler = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createContainer()->get(HomeHandler::class);
-        $response = $handler->handle(new ServerRequest('GET', '/'));
+        $action = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createContainer()->get(HomeAction::class);
+        $response = $action->handle();
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('text/html; charset=utf-8', $response->getHeaderLine('Content-Type'));

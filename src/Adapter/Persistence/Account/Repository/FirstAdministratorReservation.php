@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Account;
+namespace App\Adapter\Persistence\Account\Repository;
 
+use App\Adapter\Persistence\Account\AccountSql;
+use App\Domain\AccessControl\Bootstrap\FirstAdministratorReservationStore;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
@@ -23,7 +25,7 @@ use LogicException;
  *
  * Reads bootstrap progress from committed package writes and their restricted audit.
  */
-final readonly class FirstAdministratorReservation
+final readonly class FirstAdministratorReservation implements FirstAdministratorReservationStore
 {
     private const string TABLE = 'account_first_administrator';
 
@@ -35,6 +37,13 @@ final readonly class FirstAdministratorReservation
         private PendingAccountUsers $users,
         private BootstrapInvitations $invitations
     ) {
+    }
+
+    /** @inheritDoc */
+    public function exclusively(callable $operation): void
+    {
+        $this->sql->requireSchema();
+        $this->sql->firstAdministratorLock($operation);
     }
 
     /**

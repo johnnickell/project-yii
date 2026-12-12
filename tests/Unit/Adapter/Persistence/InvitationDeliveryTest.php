@@ -6,13 +6,13 @@ namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Account\AccountOrigin;
 use App\Adapter\Console\DeliverInvitationsCommand;
+use App\Adapter\Mail\Account\MailpitInvitationProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\BootstrapInvitations;
-use App\Adapter\Persistence\Account\FirstAdministratorReservation;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
-use App\Adapter\Persistence\Account\MailpitInvitationProvider;
-use App\Adapter\Persistence\Account\PendingAccountUsers;
+use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
+use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
+use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;

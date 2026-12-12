@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Account;
+namespace App\Adapter\Http\Middleware\Account;
 
+use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Responder\Api\AccountResponse;
 use Fight\Common\Adapter\Http\Error\SafeHttpErrorPolicy;
 use Fight\Common\Adapter\Http\Error\SafeHttpMetadata;
 use Fight\Common\Adapter\Http\Error\SafeHttpPresentation;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
-use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -35,6 +36,16 @@ final readonly class AccountApiBoundary implements MiddlewareInterface
     ) {
     }
 
+    /**
+     * Checks origin only after Yii has selected an account operation and before invoking it
+     */
+    public function admit(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $this->transport->assertOrigin($request);
+
+        return $handler->handle($request);
+    }
+
     /** @inheritDoc */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
@@ -45,12 +56,7 @@ final readonly class AccountApiBoundary implements MiddlewareInterface
 
         $policy = new SafeHttpErrorPolicy(true);
         try {
-            $this->transport->assertOrigin($request);
             $response = $handler->handle($request);
-            if ($response->getStatusCode() === 404 && !$response->hasHeader('Content-Type')) {
-                throw new ResourceNotFound();
-            }
-
             if ($response->getStatusCode() === 405) {
                 $response = $this->responses->fromEnvelope(
                     AccountResponse::failure('Method not allowed.'),

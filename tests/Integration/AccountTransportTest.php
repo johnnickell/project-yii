@@ -51,12 +51,13 @@ final class AccountTransportTest extends TestCase
     public function testRouteAndMethodErrorsKeepTheirStatusAndAllow(): void
     {
         $headers = ['Accept' => 'text/html'];
-        $missing = $this->request('GET', '/api/v1/missing', $headers);
+        $missing = $this->request('GET', '/api/v1/missing', ['Accept' => 'application/json']);
         $method = $this->request('POST', '/api/v1/auth/csrf', $headers);
         self::assertSame(404, $missing->getStatusCode());
         self::assertSame(405, $method->getStatusCode());
         self::assertSame('GET', $method->getHeaderLine('Allow'));
         self::assertSame('application/json', $missing->getHeaderLine('Content-Type'));
+        self::assertSame('{"status":"fail","data":{"message":"Resource not found."}}', (string) $missing->getBody());
         self::assertSame('application/json', $method->getHeaderLine('Content-Type'));
     }
 

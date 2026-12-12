@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Console;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\FirstAdministratorReservation;
+use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;

@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Account;
+namespace App\Adapter\Http\Responder\Api;
 
+use App\Adapter\Http\Account\AccountPasswordPolicy;
+use App\Adapter\Http\Account\AccountTransport;
 use DateTimeZone;
 use Fight\AccessControl\Application\AccessControl\User\Security\TokenSet;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;

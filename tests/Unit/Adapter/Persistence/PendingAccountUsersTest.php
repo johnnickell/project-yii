@@ -6,7 +6,7 @@ namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\PendingAccountUser;
-use App\Adapter\Persistence\Account\PendingAccountUsers;
+use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;

@@ -8,21 +8,21 @@ use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
 use App\Adapter\Console\DeliverInvitationsCommand;
 use App\Adapter\Console\FirstAdministratorCommand;
+use App\Adapter\Mail\Account\MailpitInvitationProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\BootstrapInvitations;
-use App\Adapter\Persistence\Account\FirstAdministratorBootstrap;
-use App\Adapter\Persistence\Account\FirstAdministratorReservation;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
-use App\Adapter\Persistence\Account\MailpitInvitationProvider;
-use App\Adapter\Persistence\Account\PendingAccountUsers;
-use App\Adapter\Persistence\Account\PermissionCatalog;
-use App\Adapter\Persistence\Account\PolicyAgentReferences;
-use App\Adapter\Persistence\Account\PolicyAuditRepository;
 use App\Adapter\Persistence\Account\PolicyTransaction;
-use App\Adapter\Persistence\Account\PolicyUserReferences;
-use App\Adapter\Persistence\Account\RoleCatalog;
+use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
+use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
+use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
+use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
+use App\Adapter\Persistence\Account\Repository\PolicyAgentReferences;
+use App\Adapter\Persistence\Account\Repository\PolicyAuditRepository;
+use App\Adapter\Persistence\Account\Repository\PolicyUserReferences;
+use App\Adapter\Persistence\Account\Repository\RoleCatalog;
 use App\Adapter\Persistence\Account\UtcClock;
+use App\Application\AccessControl\Bootstrap\FirstAdministratorBootstrap;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
@@ -141,7 +141,6 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
         $planner = new ManagedPolicyPlanner($permissions, $roles, $users, new PolicyAgentReferences($sql));
         $transaction = new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql);
         $bootstrap = new FirstAdministratorBootstrap(
-            $sql,
             $transaction,
             new FirstAdministratorReservation($sql, $users, $grants),
             $this->policyQueries($planner),

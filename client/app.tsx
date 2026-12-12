@@ -33,6 +33,15 @@ function Account({ session, email }: { session: AccountSession; email: string })
   </section>;
 }
 
+function NotFound() {
+  usePageTitle('Not Found');
+
+  return <section aria-labelledby="not-found-title">
+    <h1 id="not-found-title">Not Found</h1>
+    <p>This page does not exist.</p>
+  </section>;
+}
+
 type LocationProps = { path: string; navigate: (path: string, replace?: boolean) => void };
 
 function Workspace({ session, path, navigate }: LocationProps & { session: AccountSession }) {
@@ -65,7 +74,7 @@ function Workspace({ session, path, navigate }: LocationProps & { session: Accou
 
 function SessionHost({ path, navigate }: LocationProps) {
   const { session, retired } = useAccountSession(startSession);
-  if (path === '/activate') return null;
+  if (path === '/activate' || !pages.has(path)) return null;
   if (retired) return <p><a href={location.pathname + location.search}>Reload this page</a> to resume securely.</p>;
   if (session) return <Workspace session={session} path={path} navigate={navigate} />;
   return <p role="status">Starting the console…</p>;
@@ -73,11 +82,11 @@ function SessionHost({ path, navigate }: LocationProps) {
 
 function App() {
   const [path, setPath] = useState(location.pathname);
-  const [openedWorkspace, setOpenedWorkspace] = useState(!activationPage);
+  const [openedWorkspace, setOpenedWorkspace] = useState(!activationPage && pages.has(location.pathname));
   const main = useRef<HTMLElement>(null);
   const update = useCallback(() => {
     setPath(location.pathname);
-    if (location.pathname !== '/activate') setOpenedWorkspace(true);
+    if (location.pathname !== '/activate' && pages.has(location.pathname)) setOpenedWorkspace(true);
   }, []);
   useEffect(() => {
     const discard = () => {
@@ -121,6 +130,7 @@ function App() {
           <a href="/account" aria-current={path === '/account' ? 'page' : undefined}>Account</a>
           <a href="/login" aria-current={path === '/login' ? 'page' : undefined}>Sign in</a>
         </nav>}
+        {!pages.has(path) && <NotFound />}
         {openedWorkspace && <SessionHost path={path} navigate={navigate} />}
       </main>
     </div>

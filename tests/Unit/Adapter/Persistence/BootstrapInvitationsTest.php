@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\BootstrapInvitations;
+use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
 use App\Adapter\Persistence\Account\StoredInvitationDelivery;
 use App\Adapter\Persistence\Account\StoredInvitationGrant;
 use DateInterval;

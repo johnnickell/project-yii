@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Persistence\Account;
+namespace App\Adapter\Persistence\Account\Repository;
 
+use App\Adapter\Persistence\Account\AccountSql;
 use DateTimeImmutable;
 use DateTimeZone;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;

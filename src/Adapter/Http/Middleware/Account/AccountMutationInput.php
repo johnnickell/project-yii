@@ -2,15 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Account;
+namespace App\Adapter\Http\Middleware\Account;
 
+use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Action\Api\AccountMutationAction;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Domain\Exception\DomainException;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use JsonException;
+use LogicException;
 use Psr\Http\Message\ServerRequestInterface;
+use ReflectionMethod;
 use SensitiveParameter;
 use stdClass;
 
@@ -26,6 +31,23 @@ final readonly class AccountMutationInput
      */
     public function __construct(private AccountTransport $transport, private Clock $clock)
     {
+    }
+
+    /**
+     * Runs the matched action's declared validation before handing it the checked input
+     */
+    public function prepare(ServerRequestInterface $request, string $operation): ServerRequestInterface
+    {
+        $metadata = new ReflectionMethod(AccountMutationAction::class, $operation)->getAttributes(Validation::class);
+        $form = ($metadata[0] ?? null)?->newInstance()->formName() ?? '';
+        $validators = [
+            'login'                  => $this->login(...),
+            'invitation_activation'  => $this->activation(...),
+            'empty_account_mutation' => $this->emptyMutation(...)
+        ];
+        $validate = $validators[$form] ?? throw new LogicException('Account mutation validation is not configured.');
+
+        return $request->withAttribute(Validation::class, $validate($request));
     }
 
     /**
@@ -89,12 +111,16 @@ final readonly class AccountMutationInput
 
     /**
      * Requires an empty JSON object for a cookie-only operation
+     *
+     * @return array{}
      */
-    public function emptyMutation(#[SensitiveParameter] ServerRequestInterface $request): void
+    public function emptyMutation(#[SensitiveParameter] ServerRequestInterface $request): array
     {
         if (get_object_vars($this->object($request, 2048)) !== []) {
             throw new InvalidInput();
         }
+
+        return [];
     }
 
     /**

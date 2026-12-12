@@ -2,29 +2,28 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Account;
+namespace App\Adapter\Http\Responder\Web;
 
 use Closure;
+use Fight\Common\Application\Templating\TemplateEngine;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
-use Yiisoft\View\WebView;
 
 /**
- * Class AccountShell
+ * Class AccountShellResponder
  *
- * Renders the console document for Yii's exact account page routes.
+ * Renders the console document without deciding which request gets it.
  */
-final readonly class AccountShell
+final readonly class AccountShellResponder
 {
     /**
-     * Constructs AccountShell
+     * Constructs AccountShellResponder
      *
      * @phpstan-param Closure(): (string|false) $readManifest
      */
     public function __construct(
-        private WebView $view,
+        private TemplateEngine $templates,
         private ResponseFactoryInterface $responses,
         private StreamFactoryInterface $streams,
         private Closure $readManifest
@@ -32,49 +31,22 @@ final readonly class AccountShell
     }
 
     /**
-     * Returns the account document only for HTML navigation
+     * Returns the account document, without rendering a body for HEAD
      */
-    public function handle(ServerRequestInterface $request): ResponseInterface
+    public function respond(bool $headersOnly): ResponseInterface
     {
-        if (!$this->acceptsDocument($request)) {
-            return $this->responses->createResponse(404)->withHeader('Vary', 'Accept, Sec-Fetch-Dest');
-        }
-
         $response = $this->responses->createResponse(200)
             ->withHeader('Content-Type', 'text/html; charset=utf-8')
             ->withHeader('Cache-Control', 'no-store')
             ->withHeader('Referrer-Policy', 'no-referrer')
             ->withHeader('Vary', 'Accept, Sec-Fetch-Dest');
-        if ($request->getMethod() === 'HEAD') {
+        if ($headersOnly) {
             return $response;
         }
 
-        $html = $this->view->render('//account.twig', $this->assets());
+        $html = $this->templates->render('account.twig', $this->assets());
 
         return $response->withBody($this->streams->createStream($html));
-    }
-
-    /**
-     * Returns whether the request explicitly accepts an HTML document
-     */
-    private function acceptsDocument(ServerRequestInterface $request): bool
-    {
-        $destination = $request->getHeaderLine('Sec-Fetch-Dest');
-        if ($destination !== '' && $destination !== 'document') {
-            return false;
-        }
-
-        foreach (explode(',', $request->getHeaderLine('Accept')) as $mediaRange) {
-            $parameters = array_map(trim(...), explode(';', strtolower($mediaRange)));
-            if (array_shift($parameters) !== 'text/html') {
-                continue;
-            }
-
-            return array_all($parameters, static fn (string $parameter): bool =>
-                preg_match('/^q\s*=\s*(?:1(?:\.0{0,3})?|0\.(?!0+$)\d{1,3})$/D', $parameter) === 1);
-        }
-
-        return false;
     }
 
     /**

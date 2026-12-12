@@ -5,19 +5,22 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Http;
 
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
-use App\Adapter\Http\Account\AccountShell;
+use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
+use App\Adapter\Http\Responder\Web\AccountShellResponder;
 use Closure;
+use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Application\Templating\TemplateEngine;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Yiisoft\View\WebView;
 
 /**
  * Class AccountShellTest
  */
-#[CoversClass(AccountShell::class)]
+#[CoversClass(AccountShellResponder::class)]
+#[CoversClass(ConsoleDocumentAction::class)]
 final class AccountShellTest extends TestCase
 {
     /**
@@ -29,7 +32,7 @@ final class AccountShellTest extends TestCase
             'file' => 'assets/app-Hash.js',
             'css'  => ['assets/app-Hash.css', 'https://off-origin.example/test.css']
         ]], JSON_THROW_ON_ERROR));
-        $request = new ServerRequest('GET', '/account', ['Accept' => 'Text/HTML;q=0.5, application/json']);
+        $request = new ServerRequest('GET', '/account', ['Accept' => 'Text/HTML;q=0.8, application/json;q=0.5']);
         $body = (string) $shell->handle($request)->getBody();
         self::assertStringContainsString('src="/dist/assets/app-Hash.js"', $body);
         self::assertStringContainsString('href="/dist/assets/app-Hash.css"', $body);
@@ -81,15 +84,44 @@ final class AccountShellTest extends TestCase
     }
 
     /**
+     * Negotiates true route misses regardless of namespace, without rendering a rejected document.
+     */
+    #[DataProvider('misses')]
+    public function testMissResponse(string $method, string $path, string $accept, ?string $type): void
+    {
+        $shell = $this->shell(static fn (): never => self::fail('Manifest should not be read.'));
+        $response = $shell->handle(new ServerRequest($method, $path, ['Accept' => $accept]));
+        self::assertSame(404, $response->getStatusCode());
+        self::assertSame($type ?? '', $response->getHeaderLine('Content-Type'));
+        $json = '{"status":"fail","data":{"message":"Resource not found."}}';
+        $body = $method === 'HEAD' || $type === null ? '' : $json;
+        self::assertSame($body, (string) $response->getBody());
+    }
+
+    /** @return iterable<string, array{string, string, string, ?string}> */
+    public static function misses(): iterable
+    {
+        yield 'JSON outside API' => ['GET', '/notapage', 'text/html;q=0.2, application/json;q=0.8', 'application/json'];
+        yield 'JSON HEAD' => ['HEAD', '/api/v1/not/a/real/route', 'application/json', 'application/json'];
+        yield 'missing Accept' => ['GET', '/notapage', '', null];
+        yield 'wildcard Accept' => ['GET', '/notapage', '*/*', null];
+        yield 'non-document method' => ['POST', '/notapage', 'text/html', null];
+        yield 'reserved asset' => ['GET', '/dist/no.js', 'text/html', null];
+        yield 'private report path' => ['GET', '/openapi.json', 'text/html', null];
+    }
+
+    /**
      * Builds a shell using the configured Twig view and a manifest fixture
      *
      * @phpstan-param Closure(): (string|false) $readManifest
      */
-    private function shell(Closure $readManifest): AccountShell
+    private function shell(Closure $readManifest): ConsoleDocumentAction
     {
         $container = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createContainer();
         $factory = new Psr17Factory();
 
-        return new AccountShell($container->get(WebView::class), $factory, $factory, $readManifest);
+        $shell = new AccountShellResponder($container->get(TemplateEngine::class), $factory, $factory, $readManifest);
+
+        return new ConsoleDocumentAction($shell, $factory, $factory, new JSendResponseFactory($factory, $factory));
     }
 }
