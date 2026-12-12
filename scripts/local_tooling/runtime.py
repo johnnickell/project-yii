@@ -234,7 +234,7 @@ def main(root):
         return subprocess.run(['docker', *argv], cwd=root).returncode
     provider, binding = None, None
     if args.action == 'up':
-        from .ingress_client import ensure, preview, require_no_known_enrollment, require_unbound, supplier
+        from .ingress_client import ensure, preview, require_unbound, supplier
 
         require(not argv, 'Unexpected up arguments')
         safe, checkout, project, entry, isolated = selected(root, args.worktree, main=True)
@@ -251,7 +251,7 @@ def main(root):
         if configuration(root).get('https_preview'):
             provider = supplier()
             if provider is None:
-                require_no_known_enrollment(checkout)
+                require_unbound(checkout, supplier_discovered=False)
         guard(safe, checkout, project)
         if provider is not None:
             binding = ensure(provider, safe, checkout, args.task)

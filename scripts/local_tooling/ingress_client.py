@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-from .resources import query, require, text, write_private
+from .resources import Hold, query, require, text, write_private
 
 
 def config_path():
@@ -101,16 +101,20 @@ def saved_origin(checkout):
         return False
 
 
-def require_no_known_enrollment(checkout):
-    marker = git_admin(checkout) / 'fight-local-checkout-id'
-    require(not (saved_origin(checkout) or marker.exists() or marker.is_symlink()),
-            'Fight ingress supplier not discovered for this enrolled checkout; '
-            'set FIGHT_INGRESS_SUPPLIER or restore local-domain discovery')
-
-
-def require_unbound(checkout):
-    require(not saved_origin(checkout), 'Fight returned no binding for a checkout with saved HTTPS origin; '
-            'reconcile the selected supplier and enrollment before retrying')
+def require_unbound(checkout, *, supplier_discovered=True):
+    if saved_origin(checkout):
+        evidence = 'saved HTTPS origin'
+    else:
+        marker = git_admin(checkout) / 'fight-local-checkout-id'
+        if not (marker.exists() or marker.is_symlink()):
+            return
+        evidence = 'a Fight checkout marker'
+    if not supplier_discovered:
+        raise Hold('Fight ingress supplier not discovered for this enrolled checkout; '
+                   'set FIGHT_INGRESS_SUPPLIER or restore local-domain discovery')
+    # Fight status has no retirement record that can disambiguate a retained marker.
+    raise Hold(f'Fight returned no binding for a checkout with {evidence}; '
+               'verify the selected supplier with bin/local-domain status and reconcile enrollment before retrying')
 
 
 def owned_container(checkout, project, service):

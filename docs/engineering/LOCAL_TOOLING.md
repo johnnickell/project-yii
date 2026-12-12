@@ -174,10 +174,14 @@ An explicit TASK that conflicts with the selected TASK branch or existing bindin
 Fight the exact `id:host` from `local-domain ensure` using `bin/ingress preview --expect-binding`. It never
 retries without that expectation. Main uses its explicitly assigned base name. If discovery is missing for a
 checkout with a saved HTTPS origin or Fight checkout marker, startup stops before Compose. Restore discovery
-or set `FIGHT_INGRESS_SUPPLIER`; do not erase the saved state to make startup proceed. If a configured supplier
-reports no binding for a saved origin, reconcile the selected supplier and enrollment before retrying. A changed
-binding, invalid certificate, or broken route prevents HTTPS readiness. Startup does not enroll trust, restart
-shared services, or import data.
+or set `FIGHT_INGRESS_SUPPLIER`. If a configured supplier returns no binding but the checkout has either a saved
+origin or a Fight checkout marker, startup and standalone preview stop rather than falling back. Verify the
+intended supplier with its `bin/local-domain status` and reconcile the checkout's enrollment before retrying.
+Fight can retain the Git marker after explicit retirement, and status does not distinguish a retired binding
+from a missing row in the wrong registry. Yii therefore does not start an unbound preview from that ambiguous
+checkout or discard either piece of evidence. Follow Fight's scoped retirement procedure; do not erase the
+marker or saved origin to make startup proceed. A changed binding, invalid certificate, or broken route prevents
+HTTPS readiness. Startup does not enroll trust, restart shared services, or import data.
 
 The enrolled request path is browser → shared Fight ingress → checkout TLS gateway → owned Unix socket →
 private relay → Yii Nginx → PHP. The gateway checks the TLS server name and exact Host. Yii qualifies the
@@ -194,7 +198,8 @@ The local Docker operator and the selected checkout's private bridge members are
 
 `bin/ingress` can use the same discovery pointer when `--supplier` is omitted. Standalone `preview` reads
 `bin/local-domain status` instead of registering a name. It pins an existing binding, or delegates the
-supplier's legacy `<project>.localhost` preview for an unbound linked checkout. The supplier cannot pin the
+supplier's legacy `<project>.localhost` preview for a linked checkout with no binding, saved origin, or Fight
+checkout marker. The supplier cannot pin the
 absence of a binding, so finish any enrollment changes before running standalone preview. Yii does not report
 an unexpected ready URL or replace its saved origin.
 The supplier's local-domain plan/remove operation retires bindings explicitly
