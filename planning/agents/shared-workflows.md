@@ -142,10 +142,12 @@ through nested references. A changed target, binding or requirement needs reconc
 
 ## Bound target and required retirement
 
-Before reconciliation, pre-publication and final handoff bind the live GitHub default against Yii's `develop`
-policy and existing subject PR using the resolved provider's `.pi/skills/land/scripts/bind-target.py` with target
-`--root`, `--policy develop` and existing `--pr`/`--head`. Retain the observation and use the bound base throughout;
-stale `origin/HEAD` is not authority. Default/policy/PR conflicts need explicit disposition, not silent retargeting.
+Before reconciliation, immediately before publication, and at final handoff, follow the resolved provider's
+`docs/engineering/LANDING.md#bind-the-publication-target` procedure. Run the provider-owned `bin/bind-land-target`
+with `--root` set to the selected Yii checkout and `--policy develop`. If the subject PR exists, also pass its exact
+URL as `--pr` and its intended head branch as `--head`. Retain the binding result in the ignored delivery receipt
+and use the verified base throughout. If binding fails or the live default, policy, or PR target disagrees, stop
+publication and report the conflict. Do not fall back to a stale `origin/HEAD` or silently retarget the PR.
 
 Consume the provider's `docs/engineering/LANDING.md` cleanup-only intake, inventory/preservation, live-consumer,
 Git/Docker retirement and postcondition/resume contract (TASK-00534 plus qualified TASK-00537), alongside Yii's

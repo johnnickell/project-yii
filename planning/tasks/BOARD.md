@@ -23,10 +23,14 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Ready Frontier | [TASK-00021](00021-TASK.md) | View and Revoke Own Sessions | ready-for-agent | — |
+| Ready Frontier | [TASK-00038](00038-TASK.md) | Clarify account code and use Fight CQRS contracts directly | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
+
+The maintainer ranked [TASK-00038 — Clarify account code and use Fight CQRS contracts directly](00038-TASK.md)
+first. It follows the password slice in [TASK-00020](00020-TASK.md) and starts only after that slice is integrated
+into `develop`. This priority does not bypass dependencies or already active work.
 
 [Publication closeout](../CONVENTIONS.md#publication-closeout) retires the former delivery-marker/queue and
 recurring reconciliation duties described in the historical checkpoint below. Land closes accepted TASK/current
@@ -110,6 +114,7 @@ None.
 <!-- planning:ready -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00038](00038-TASK.md) | Clarify account code and use Fight CQRS contracts directly | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00020](00020-TASK.md) | — |
 | 5 | [TASK-00021](00021-TASK.md) | View and Revoke Own Sessions | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | 6 | [TASK-00022](00022-TASK.md) | Schedule Invitation and Reset Delivery | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00020](00020-TASK.md) | — |
 | 7 | [TASK-00023](00023-TASK.md) | Browse Roles and Permissions | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
