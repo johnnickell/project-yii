@@ -23,7 +23,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Ready Frontier | [TASK-00019](00019-TASK.md) | Activate and Sign In Through the Yii Console | ready-for-agent | — |
+| Active Work | [TASK-00036](00036-TASK.md) | Speed up worktree cleanup and move repository tooling to PHP | in-progress | — |
 <!-- /planning:next -->
 
 ## Now
@@ -102,7 +102,9 @@ work routing.
 ## Active Work
 
 <!-- planning:active -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | [TASK-00036](00036-TASK.md) | Speed up worktree cleanup and move repository tooling to PHP | — | in-progress | — | — |
 <!-- /planning:active -->
 
 ## Ready Frontier
@@ -111,7 +113,6 @@ None.
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | 3 | [TASK-00019](00019-TASK.md) | Activate and Sign In Through the Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md) | — |
-| — | [TASK-00036](00036-TASK.md) | Speed up worktree cleanup and move repository tooling to PHP | — | ready-for-agent | — | — |
 <!-- /planning:ready -->
 
 ## Waiting

@@ -37,7 +37,7 @@ $phase = static function (string $name, array $command, int $successExit = 0): v
     }
 };
 
-$runtimeCheck = 'for tool in composer php-fpm python3 grep; do ';
+$runtimeCheck = 'for tool in composer php-fpm git grep; do ';
 $runtimeCheck .= 'command -v "$tool" >/dev/null || ';
 $runtimeCheck .= '{ echo >&2 "Missing runtime tool: $tool; rebuild/recreate with ./bin/up."; exit 1; }; done';
 $phase('Runtime prerequisites', ['sh', '-ec', $runtimeCheck]);
