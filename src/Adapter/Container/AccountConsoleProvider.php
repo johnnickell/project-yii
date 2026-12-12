@@ -9,12 +9,14 @@ use App\Adapter\Console\AccountPolicyCommand;
 use App\Adapter\Console\DeliverInvitationsCommand;
 use App\Adapter\Console\FirstAdministratorCommand;
 use App\Adapter\Mail\Account\MailpitInvitationProvider;
+use App\Adapter\Mail\Account\MailpitPasswordResetProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
 use App\Adapter\Persistence\Account\PolicyTransaction;
 use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
 use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
+use App\Adapter\Persistence\Account\Repository\PasswordResetGrants;
 use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
 use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
 use App\Adapter\Persistence\Account\Repository\PolicyAgentReferences;
@@ -29,6 +31,8 @@ use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\Service\ManagedPolicyPlanner;
+use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
+use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\ExpirePasswordResetDeliveryHandler;
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\InMemoryCommandRouter;
@@ -46,7 +50,7 @@ use Yiisoft\Di\ServiceProviderInterface;
 /**
  * Class AccountConsoleProvider
  *
- * Registers only local account policy, first-administrator and invitation delivery console commands.
+ * Registers only local account policy, first-administrator and credential delivery console commands.
  */
 final readonly class AccountConsoleProvider implements ServiceProviderInterface
 {
@@ -175,7 +179,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     }
 
     /**
-     * Registers only the released invitation worker, with the paired private Mailpit service
+     * Registers the released invitation and reset workers with the paired private Mailpit service
      */
     private function deliveryCommand(PdoConnectionInterface $db, AccountSql $sql): DeliverInvitationsCommand
     {
@@ -185,6 +189,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
         $events = new SimpleEventDispatcher();
         $transaction = new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql);
         $router = new InMemoryCommandRouter();
+        $mailer = new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false'));
         $router->registerHandler(
             ExpireInvitationDeliveryHandler::commandRegistration(),
             new ExpireInvitationDeliveryHandler($grants, $transaction, $events, $audit)
@@ -196,7 +201,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 $transaction,
                 $this->credentials(),
                 new MailpitInvitationProvider(
-                    new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false')),
+                    $mailer,
                     $grants,
                     $this->accountOrigin
                 ),
@@ -206,12 +211,40 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
             )
         );
 
+        $users = new PendingAccountUsers($sql);
+        $resets = new PasswordResetGrants($sql);
+        $router->registerHandler(
+            ExpirePasswordResetDeliveryHandler::commandRegistration(),
+            new ExpirePasswordResetDeliveryHandler($resets, $transaction, $events, $audit)
+        );
+        $router->registerHandler(
+            DeliverPasswordResetHandler::commandRegistration(),
+            new DeliverPasswordResetHandler(
+                $resets,
+                $transaction,
+                new LocalInvitationCredentials(fn (): string|false => ($this->readFile)('var/password-reset.key')),
+                new MailpitPasswordResetProvider(
+                    $mailer,
+                    $sql,
+                    $resets,
+                    $clock,
+                    $this->accountOrigin,
+                    $resets->takeWrittenClaim(...)
+                ),
+                $clock,
+                $events,
+                $users,
+                $audit
+            )
+        );
+
         return new DeliverInvitationsCommand(
             $sql,
             $clock,
             $grants,
-            new FirstAdministratorReservation($sql, new PendingAccountUsers($sql), $grants),
-            new RoutingCommandBus($router)
+            new FirstAdministratorReservation($sql, $users, $grants),
+            new RoutingCommandBus($router),
+            $resets
         );
     }
 

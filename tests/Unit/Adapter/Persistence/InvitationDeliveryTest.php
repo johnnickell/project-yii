@@ -28,6 +28,7 @@ use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDelive
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\DueCredentialDelivery;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\EncryptedCredentialMaterial;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\ExpiredCredentialDelivery;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
@@ -240,7 +241,8 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
             new PendingAccountUsers($sql),
             new BootstrapInvitations($sql)
         );
-        $worker = new CommandTester(new DeliverInvitationsCommand($sql, $clock, $grants, $reservation, $bus));
+        $resets = $this->createStub(PasswordResetGrantRepository::class);
+        $worker = new CommandTester(new DeliverInvitationsCommand($sql, $clock, $grants, $reservation, $bus, $resets));
 
         self::assertSame($exit, $worker->execute([]));
     }

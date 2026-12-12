@@ -69,6 +69,9 @@ final class AccountRefreshSessionsTest extends AccountDatabaseTestCase
         self::assertNull($sessions->getById($original->getId()));
         $sessions->add($original);
         self::assertTrue($sessions->getByCredential($first)?->matchesCredential($first));
+        $active = $sessions->getAllActiveByUserId($original->getUserId(), self::time());
+        self::assertCount(1, $active);
+        self::assertTrue($active[0]->matchesCredential($first));
 
         $rotatedAt = self::time()->modify('+1 second');
         $rotated = $original->rotate($second, $rotatedAt, $rotatedAt->modify('+1 day'));
@@ -107,7 +110,6 @@ final class AccountRefreshSessionsTest extends AccountDatabaseTestCase
 
         match ($operation) {
             'list' => $sessions->getByUserId($session->getUserId(), self::time(), new Pagination()),
-            'bulk' => $sessions->getAllActiveByUserId($session->getUserId(), self::time()),
             default => $sessions->add($session->revoke())
         };
     }
@@ -116,7 +118,6 @@ final class AccountRefreshSessionsTest extends AccountDatabaseTestCase
     public static function unsupported(): iterable
     {
         yield 'list page' => ['list'];
-        yield 'read all' => ['bulk'];
         yield 'insert a revoked session' => ['revoked'];
     }
 

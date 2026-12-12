@@ -6,6 +6,8 @@ namespace App\Adapter\Container;
 
 use App\Adapter\Http\Action\Api\AccountIdentityAction;
 use App\Adapter\Http\Action\Api\AccountMutationAction;
+use App\Adapter\Http\Action\Api\ChangePasswordAction;
+use App\Adapter\Http\Action\Api\PasswordRecoveryAction;
 use App\Adapter\Http\Action\Api\PublicAccountAction;
 use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
 use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
@@ -69,6 +71,21 @@ final readonly class RoutingProvider implements ServiceProviderInterface
                     ): ResponseInterface => $handler->handle($input->prepare($request, $operation))
                 )->action([AccountMutationAction::class, $operation]));
         }
+        $recovery = PasswordRecoveryAction::class;
+        foreach (['password-reset' => 'request', 'password-reset/complete' => 'complete'] as $path => $operation) {
+            $name = 'account_'.str_replace(['-', '/'], '_', $path);
+            $collector->addRoute(Route::post('/api/v1/auth/'.$path)->name($name)
+                ->middleware(
+                    $admit,
+                    static fn (
+                        ServerRequestInterface $request,
+                        RequestHandlerInterface $handler,
+                        AccountMutationInput $input
+                    ): ResponseInterface => $handler->handle($input->prepare($request, $operation, $recovery))
+                )->action([$recovery, $operation]));
+        }
+        $collector->addRoute(Route::post('/api/v1/auth/password/change')->name('account_password_change')
+            ->middleware($admit)->action([ChangePasswordAction::class, 'handle']));
         foreach (['login', 'activate', 'account'] as $page) {
             $path = '/'.$page;
             if ($path !== $this->context->parameters['app.route_path']) {

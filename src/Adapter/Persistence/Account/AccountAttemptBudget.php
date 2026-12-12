@@ -51,19 +51,29 @@ final readonly class AccountAttemptBudget implements LoginThrottle
     /**
      * Checks the operation and the native peer, never a forwarded or client-supplied address
      *
-     * @phpstan-param 'activate'|'login'|'refresh'|'logout' $operation
+     * @phpstan-param (
+     *     'activate'|'login'|'refresh'|'logout'|'password_reset'|'password_reset_complete'|'password_change'
+     * ) $operation
      */
-    public function admit(string $operation, mixed $peer): void
-    {
+    public function admit(
+        string $operation,
+        mixed $peer,
+        #[SensitiveParameter] ?EmailAddress $resetEmail = null
+    ): void {
         $address = is_string($peer) ? inet_pton($peer) : false;
         if ($address === false) {
             throw new RateLimitExceeded(retryDelaySeconds: 60);
         }
 
-        $this->charge([
+        $limits = [
             'endpoint:'.$operation          => 300,
             'peer:'.$operation.':'.$address => $operation === 'activate' ? 10 : 20
-        ]);
+        ];
+        if ($resetEmail !== null) {
+            $limits['reset-email:'.$resetEmail->canonical()] = 3;
+        }
+
+        $this->charge($limits);
     }
 
     /**

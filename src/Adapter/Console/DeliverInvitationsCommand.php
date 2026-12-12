@@ -7,13 +7,20 @@ namespace App\Adapter\Console;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
 use App\Domain\AccessControl\Bootstrap\FirstAdministratorPhase;
+use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvitationDelivery;
+use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\ExpiredCredentialDelivery;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\Command\DeliverPasswordReset;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\Command\ExpirePasswordResetDelivery;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDeliveryId;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
+use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use LogicException;
 use Symfony\Component\Console\Command\Command;
@@ -36,7 +43,8 @@ final class DeliverInvitationsCommand extends Command
         private readonly Clock $clock,
         private readonly ActivationGrantRepository $invitations,
         private readonly FirstAdministratorReservation $reservation,
-        private readonly SynchronousCommandBus $commands
+        private readonly SynchronousCommandBus $commands,
+        private readonly PasswordResetGrantRepository $resets
     ) {
         parent::__construct('account:deliver-invitations');
     }
@@ -44,7 +52,7 @@ final class DeliverInvitationsCommand extends Command
     /** @inheritDoc */
     protected function configure(): void
     {
-        $this->setDescription('Retire expired invitation work and attempt due deliveries to local Mailpit.');
+        $this->setDescription('Process due invitation and reset work in local Mailpit and retire expired delivery.');
     }
 
     /** @inheritDoc */
@@ -89,11 +97,61 @@ final class DeliverInvitationsCommand extends Command
                 $retired
             ));
 
-            return $delivered === count($due) && $retired === count($expired) ? self::SUCCESS : self::FAILURE;
+            $resetsComplete = $this->processResets($at, $output);
+
+            $invitationsComplete = $delivered === count($due) && $retired === count($expired);
+
+            return $resetsComplete && $invitationsComplete ? self::SUCCESS : self::FAILURE;
         } catch (Throwable) {
-            $output->writeln('Invitation processing stopped. Check local storage and Mailpit before the next scan.');
+            $output->writeln('Credential processing stopped. Check local storage and Mailpit before the next scan.');
 
             return self::FAILURE;
         }
+    }
+
+    /**
+     * Processes one bounded page of each kind of committed reset work
+     */
+    private function processResets(DateTimeImmutable $at, OutputInterface $output): bool
+    {
+        $expired = $this->resets->findExpired($at, 25);
+        $due = $this->resets->findDue($at, 25);
+        $actor = SystemId::generate();
+        $recorded = 0;
+        $skipped = 0;
+        foreach ([...$expired, ...$due] as $item) {
+            $id = $item->getDeliveryId();
+            if (!$id instanceof PasswordResetDeliveryId) {
+                throw new LogicException('Discovered work does not belong to password recovery.');
+            }
+
+            $user = $item->getUserId();
+            $isExpiry = $item instanceof ExpiredCredentialDelivery;
+            try {
+                $command = match ($isExpiry) {
+                    true  => new ExpirePasswordResetDelivery($actor, $user, $id, $at),
+                    false => new DeliverPasswordReset($actor, $user, $id)
+                };
+                $this->commands->execute($command);
+            } catch (StateConflict) {
+                // Work may have been superseded, consumed or claimed after the scan.
+                ++$skipped;
+                continue;
+            }
+
+            $status = $this->resets->getByDeliveryId($id)?->getDelivery()->getStatus();
+            $expected = $isExpiry ? CredentialDeliveryStatus::EXPIRED : CredentialDeliveryStatus::DELIVERED;
+            $recorded += (int) ($status === $expected);
+        }
+
+        $output->writeln(sprintf(
+            'Password reset work: %d due, %d expired; %d recorded, %d conflicts.',
+            count($due),
+            count($expired),
+            $recorded,
+            $skipped
+        ));
+
+        return $recorded === count($due) + count($expired);
     }
 }

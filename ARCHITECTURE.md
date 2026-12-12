@@ -10,8 +10,8 @@ selected local asynchronous fallback; stable Yii Queue integration is explicitly
 The [account setup console](docs/account-setup.md) migrates PostgreSQL and runs the released managed-policy,
 pending invitation and Role assignment operations with restricted atomic audit. A single durable reservation
 binds first-administrator recovery to the confirmed identity. A separate bounded console worker claims committed
-invitation work and sends only to local Mailpit, outside the account transaction. The link uses the configured
-HTTPS origin and fragment data from the claimed invitation. PostgreSQL can persist activation consumption,
+invitation and reset work and sends only to local Mailpit, outside the account transaction. Each link uses the
+configured HTTPS origin and fragment data from the claimed generation. PostgreSQL can persist activation consumption,
 User authentication state and refresh rotation or revocation on the shared writer transaction. The refresh
 store keeps an ordered one-way digest history, not the original credentials. Agent operations and realtime are
 not established yet.
@@ -21,12 +21,18 @@ origin before the action; an outer boundary presents redacted JSON errors. Publi
 request metadata: CSRF bootstrap issues a nonce-bound proof, and form metadata exposes only the supported fields. Neither operation loads account state. `GET /api/v1/me` reads the live User, session,
 and current Role and Permission names through a request-local AccessControl provider. It uses the provisional
 WF-006 constructor binding and does not qualify stable protected User Permission checks. Wrong methods keep Yii's `405` and `Allow` response. Account API requests do not use the legacy eager JSON
-parser. For the four cookie mutations the matched action's `Validation` form selects the strict input mapper;
+parser. For cookie mutations the matched action's `Validation` form selects the strict input mapper;
 nonce-bound CSRF is checked before that mapper reads or validates the body. They apply the operation and native-peer
 limits, then call the released authentication or session lifecycle on one fenced PostgreSQL writer with restricted
 audit. The login email limit commits on a separate connection, so a rejected password still counts. Successful
 activation and login replace both cookies; refresh replaces only the refresh cookie. The bounded refresh conflict
 returns no access token or cookie change; cookie clearing after a server failure does not assert revocation.
+Password change uses the live bearer principal and charges its budget after JSON transport admission but before
+decoding. Reset completion uses one current possession proof, not the refresh cookie. AccessControl controls both
+transitions and revokes the target's sessions in the same transaction. The manual worker verifies its exact claim,
+latest recovery generation and issuing authority under a short writer lock. It releases that lock before calling
+Mailpit outside the transaction. See the [password flow](docs/account-setup.md#password-change-and-recovery-flow).
+No scheduling is added here.
 
 Yii retains the original native method boundaries at `/login`, `/activate` and `/account`. These matched
 routes serve the shell when a document explicitly accepts HTML, even if it lists JSON at a higher quality.

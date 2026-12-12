@@ -1,4 +1,4 @@
-"""Compare the seven Yii operations with the exact WF-003 private Symfony snapshot."""
+"""Compare the ten Yii operations with the exact WF-003 private Symfony snapshot."""
 
 import hashlib
 import json
@@ -6,7 +6,10 @@ import sys
 from pathlib import Path
 
 BASELINE = "3404c344ae8fd70a0d8f8eabffbe095b330031da824dc8acd5b31a6b6cca4e29"
-IDS = {"account_" + name for name in ("csrf", "form_schema", "activate", "login", "me", "refresh", "logout")}
+IDS = {"account_" + name for name in (
+    "csrf", "form_schema", "activate", "login", "me", "refresh", "logout", "password_reset",
+    "password_reset_complete", "password_change",
+)}
 METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 NAMED_MAPS = {"properties", "patternProperties", "headers", "content", "responses"}
 PROSE = {"description", "summary", "title", "tags"}
@@ -84,7 +87,7 @@ def main():
             print(failure, file=sys.stderr)
         print(f"WF-003 comparison found {len(failures)} structured difference(s); not accepted as equivalent.", file=sys.stderr)
         return 1
-    print("WF-003 comparison passed for seven operations (with approved Yii cookie names and "
+    print("WF-003 comparison passed for ten operations (with approved Yii cookie names and "
           "Set-Cookie on refresh 500 and logout 409 and 500).")
     return 0
 

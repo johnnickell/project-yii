@@ -141,6 +141,25 @@ final readonly class AccountSql
     }
 
     /**
+     * Executes the admitted operation with the account writer lock held
+     *
+     * @param callable(): T $operation
+     *
+     * @template T
+     * @return T
+     */
+    public function withWriterLock(callable $operation): mixed
+    {
+        $this->db->createCommand('SELECT pg_advisory_lock('.self::FENCE_KEY.')')->execute();
+
+        try {
+            return $operation();
+        } finally {
+            $this->db->createCommand('SELECT pg_advisory_unlock('.self::FENCE_KEY.')')->queryScalar();
+        }
+    }
+
+    /**
      * Removes account records referencing the supplied identity
      */
     public function delete(string $table, string $column, string $id): void
