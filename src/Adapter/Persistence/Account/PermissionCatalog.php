@@ -52,7 +52,16 @@ final readonly class PermissionCatalog implements PermissionRepository
     /** @inheritDoc */
     public function getByIds(array $ids): array
     {
-        throw new LogicException('Only managed-policy catalog operations are configured.');
+        if ($ids === []) {
+            return [];
+        }
+
+        $values = array_map(static fn (PermissionId $id): string => $id->toString(), $ids);
+
+        return array_map($this->hydrate(...), $this->sql->all(
+            'SELECT * FROM account_permission WHERE id = ANY(CAST(:ids AS uuid[])) ORDER BY id',
+            ['ids' => '{'.implode(',', $values).'}']
+        ));
     }
 
     /** @inheritDoc */

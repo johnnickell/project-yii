@@ -314,7 +314,7 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
             'config/account-policy.json' => $policySource,
             'var/invitation.key'          => str_repeat('a', 64),
             default                       => throw new LogicException('Unexpected fixture file read.')
-        });
+        }, 'https://yii.example.test');
 
         $definitions = $provider->getDefinitions();
         $definitions[PdoConnectionInterface::class] = $this->connection();

@@ -19,7 +19,8 @@ require dirname(__DIR__).'/vendor/autoload.php';
 $application = new Application();
 $container = new Container(ContainerConfig::create()->withProviders([
     new AccountConsoleProvider(
-        static fn (string $path): string|false => @file_get_contents(dirname(__DIR__).'/'.$path)
+        static fn (string $path): string|false => @file_get_contents(dirname(__DIR__).'/'.$path),
+        getenv('YII_ACCOUNT_ORIGIN')
     )
 ]));
 $application->setCommandLoader(new CommandLoader($container, ['serve' => Serve::class]));

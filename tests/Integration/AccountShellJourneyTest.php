@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration;
+
+use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
+use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Class AccountShellJourneyTest
+ */
+#[CoversNothing]
+final class AccountShellJourneyTest extends TestCase
+{
+    /**
+     * Tests the bounded console routes through the configured application
+     */
+    #[DataProvider('requests')]
+    public function testConsoleBoundary(string $method, string $path, string $accept, int $status): void
+    {
+        $application = new ConfiguredApplicationFactory(dirname(__DIR__, 2))->createApplication();
+        $response = $application->handle(new ServerRequest($method, 'https://yii.example.test'.$path, [
+            'Accept' => $accept
+        ]));
+        self::assertSame($status, $response->getStatusCode());
+
+        if ($status === 200) {
+            self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+            self::assertSame('no-referrer', $response->getHeaderLine('Referrer-Policy'));
+            if ($method === 'HEAD') {
+                self::assertSame('', (string) $response->getBody());
+            } else {
+                self::assertStringContainsString('id="account-app"', (string) $response->getBody());
+            }
+        } elseif ($status === 405) {
+            self::assertSame('GET, HEAD', $response->getHeaderLine('Allow'));
+        }
+    }
+
+    /**
+     * Lists document requests, refused requests and normal errors outside the console
+     *
+     * @return iterable<string, array{string, string, string, int}>
+     */
+    public static function requests(): iterable
+    {
+        yield 'login' => ['GET', '/login', 'text/html', 200];
+        yield 'protected deep link' => ['GET', '/account', 'text/html', 200];
+        yield 'invitation deep link' => ['GET', '/activate', 'text/html', 200];
+        yield 'HEAD' => ['HEAD', '/account', 'text/html', 200];
+        yield 'wrong method' => ['POST', '/login', 'text/html', 405];
+        yield 'non-document' => ['GET', '/account', 'application/json', 404];
+        yield 'HTML refused' => ['GET', '/account', 'text/html;q=0, */*;q=1', 404];
+        yield 'undeclared page' => ['GET', '/account/password', 'text/html', 404];
+        yield 'missing asset' => ['GET', '/dist/nonexistent.js', 'text/html', 404];
+        yield 'missing operational route' => ['GET', '/health', 'text/html', 404];
+    }
+}

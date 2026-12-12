@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Adapter\Persistence;
 
+use App\Adapter\Account\AccountOrigin;
 use App\Adapter\Console\DeliverInvitationsCommand;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
@@ -43,6 +44,7 @@ use Symfony\Component\Mime\Email;
 #[CoversClass(DeliverInvitationsCommand::class)]
 #[CoversClass(LocalInvitationCredentials::class)]
 #[CoversClass(MailpitInvitationProvider::class)]
+#[CoversClass(AccountOrigin::class)]
 final class InvitationDeliveryTest extends AccountDatabaseTestCase
 {
     /**
@@ -102,12 +104,34 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
     public function testLocalProviderDoesNotSendOtherOrigins(): void
     {
         $mailer = $this->createMock(MailerInterface::class);
-        $id = '<fixture-delivery@example.test>';
-        $matches = static fn (Email $mail): bool => $mail->getHeaders()->get('Message-ID')?->getBodyAsString() === $id
-            && $mail->getTo()[0]->getAddress() === 'admin@example.test';
-        $mailer->expects(self::once())->method('send')->with(self::callback($matches));
-        $provider = new MailpitInvitationProvider($mailer);
         $email = EmailAddress::fromString('admin@example.test');
+        $user = UserId::generate();
+        $at = self::time();
+        $credential = 'test+fragment&value';
+        $grant = ActivationGrant::issue(
+            ActivationOrigin::PRIVATE_INVITATION,
+            $user,
+            ActivationCredential::fromString($credential),
+            $at,
+            $at->modify('+1 day'),
+            $email,
+            'synthetic ciphertext'
+        )->claimDelivery(CredentialDeliveryClaimToken::generate(), $at, $at->modify('+1 minute'));
+        $delivery = $grant->getDelivery()->getId();
+        $id = $delivery->toString();
+        $grants = $this->createMock(ActivationGrantRepository::class);
+        $grants->expects(self::exactly(2))->method('getByDeliveryId')->with($delivery)->willReturn($grant);
+        $link = 'https://yii.example.test/activate#user_id='.$user->toString().'&credential=test%2Bfragment%26value';
+        $messageId = '<'.$id.'@example.test>';
+        $matches = static function (Email $mail) use ($messageId, $link): bool {
+            self::assertSame($messageId, $mail->getHeaders()->get('Message-ID')?->getBodyAsString());
+            self::assertSame('admin@example.test', $mail->getTo()[0]->getAddress());
+            self::assertStringEndsWith($link, (string) $mail->getTextBody());
+
+            return true;
+        };
+        $mailer->expects(self::once())->method('send')->with(self::callback($matches));
+        $provider = new MailpitInvitationProvider($mailer, $grants, 'https://yii.example.test');
 
         $registration = new CredentialDeliveryInvocation(
             'activation',
@@ -118,13 +142,35 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
         );
         $invitation = new CredentialDeliveryInvocation(
             'activation',
-            'fixture-delivery',
+            $id,
             $email,
-            'synthetic',
+            $credential,
             ActivationOrigin::PRIVATE_INVITATION
         );
         self::assertSame(CredentialDeliveryOutcome::PERMANENT_FAILURE, $provider->deliver($registration));
+        self::assertSame(CredentialDeliveryOutcome::PERMANENT_FAILURE, $provider->deliver(
+            new CredentialDeliveryInvocation(
+                'activation',
+                $id,
+                $email,
+                'wrong fixture',
+                ActivationOrigin::PRIVATE_INVITATION
+            )
+        ));
         self::assertSame(CredentialDeliveryOutcome::DELIVERED, $provider->deliver($invitation));
+    }
+
+    /**
+     * Never sends a link when the exact HTTPS origin is not configured
+     */
+    public function testMailRequiresConfiguredHttpsOrigin(): void
+    {
+        $this->expectException(LogicException::class);
+        new MailpitInvitationProvider(
+            $this->createStub(MailerInterface::class),
+            $this->createStub(ActivationGrantRepository::class),
+            'http://yii.example.test'
+        );
     }
 
     /**

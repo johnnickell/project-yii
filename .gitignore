@@ -1,5 +1,7 @@
 # Dependencies and generated runtime state
 /vendor/
+/client/node_modules/
+/public/dist/
 /var/
 /.runs/
 /coverage/

@@ -4,20 +4,142 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Adapter\Container;
 
+use App\Adapter\Account\RandomRefreshCredentials;
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Container\ProviderContext;
+use App\Adapter\Http\Account\AccountApiBoundary;
+use App\Adapter\Http\Account\AccountIdentityAction;
+use App\Adapter\Http\Account\AccountPasswordPolicy;
+use App\Adapter\Http\Account\AccountShell;
+use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Account\BearerAccountContext;
+use App\Adapter\Persistence\Account\AccountSql;
+use DateTimeImmutable;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
+use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
+use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Application\AccessControl\User\Security\AuthenticationTokenPolicy;
+use Fight\Common\Adapter\Auth\Security\JwtEncoder;
+use Fight\Common\Adapter\Auth\Security\PhpPasswordHasher;
+use Fight\Common\Adapter\Auth\Security\PhpPasswordValidator;
+use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Application\Auth\Security\PasswordHasher;
+use Fight\Common\Application\Auth\Security\PasswordValidator;
+use LogicException;
+use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Yiisoft\Db\Pgsql\Connection;
+use Yiisoft\Di\Container;
+use Yiisoft\Di\ContainerConfig;
 use Yiisoft\Yii\Http\Application;
 
 /**
  * Class HttpApplicationProviderTest
  */
 #[CoversClass(HttpApplicationProvider::class)]
+#[CoversClass(AccountApiBoundary::class)]
+#[CoversClass(AccountIdentityAction::class)]
+#[CoversClass(BearerAccountContext::class)]
+#[CoversClass(AccountShell::class)]
+#[CoversClass(RandomRefreshCredentials::class)]
 final class HttpApplicationProviderTest extends TestCase
 {
+    /**
+     * Refuses anonymous identity requests before loading signing or storage configuration
+     */
+    public function testMeRejectsAnonymousBeforeLoadingAccountConfiguration(): void
+    {
+        $origin = 'https://yii.example.test';
+        $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
+            'app.account_origin'  => $origin,
+            'app.account_jwt_key' => false
+        ]);
+        $response = $application->handle(new ServerRequest('GET', $origin.'/api/v1/me'));
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame('Bearer', $response->getHeaderLine('WWW-Authenticate'));
+        self::assertStringNotContainsString('signing key', (string) $response->getBody());
+    }
+
+    /**
+     * Defers signing and storage setup until a bearer is presented and fails closed if setup is absent
+     */
+    #[DataProvider('identityPrerequisites')]
+    public function testIdentityPrerequisites(string|false $key, string $hint): void
+    {
+        $root = dirname(__DIR__, 4);
+        $csrf = str_repeat('ab', 32);
+        $origin = 'https://yii.example.test';
+        $provider = new HttpApplicationProvider(new ProviderContext($root.'/tests/bootstrap.php', [
+            ...require $root.'/config/project-runtime.php',
+            'app.account_jwt_key'  => $key,
+            'app.account_csrf_key' => $csrf
+        ]));
+        $definition = $provider->getDefinitions()[AccountIdentityAction::class];
+        self::assertIsCallable($definition);
+        $factory = new Psr17Factory();
+        $action = $definition(new AccountTransport($origin, $csrf), new JSendResponseFactory($factory, $factory));
+        self::assertInstanceOf(AccountIdentityAction::class, $action);
+        $now = new DateTimeImmutable();
+        $token = new JwtEncoder(str_repeat('66', 32))->encode([
+            'sub'          => '648b279a-d4a5-4bd8-8d29-7ff4ea5a0928',
+            'sid'          => '4bc61b29-bc1c-48d7-aa8c-187844f8361a',
+            'type'         => 'access',
+            'auth_version' => 1,
+            'iat'          => $now->getTimestamp()
+        ], $now->modify('+900 seconds'));
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($hint);
+        $action->handle(new ServerRequest('GET', $origin.'/api/v1/me', ['Authorization' => 'Bearer '.$token]));
+    }
+
+    /** @return iterable<string, array{string|false, string}> */
+    public static function identityPrerequisites(): iterable
+    {
+        yield 'no signing key' => [false, 'own private signing key'];
+        yield 'reused CSRF key' => [str_repeat('ab', 32), 'own private signing key'];
+        yield 'missing database setup' => [str_repeat('66', 32), 'Prepare var/postgresql.password'];
+    }
+
+    /**
+     * Resolves the released lifecycle services and explicit Yii lifetime policy without opening the database
+     */
+    public function testInstallsTheOwnedAccountMutationBindings(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $provider = new HttpApplicationProvider(new ProviderContext($root, [
+            ...require $root.'/config/project-runtime.php',
+            'app.account_jwt_key'  => str_repeat('66', 32),
+            'app.account_csrf_key' => str_repeat('ab', 32)
+        ]));
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(),
+            Connection::class        => AccountSql::connect(str_repeat('43', 32)),
+            PasswordHasher::class    => new PhpPasswordHasher(PASSWORD_ARGON2ID),
+            PasswordValidator::class => new PhpPasswordValidator(PASSWORD_ARGON2ID)
+        ]));
+        self::assertInstanceOf(UserAuthentication::class, $container->get(UserAuthentication::class));
+        self::assertInstanceOf(SessionLifecycle::class, $container->get(SessionLifecycle::class));
+        self::assertInstanceOf(AccountPasswordPolicy::class, $container->get(AccountPasswordPolicy::class));
+
+        $policy = $container->get(AuthenticationTokenPolicy::class);
+        $now = new DateTimeImmutable('2026-01-31T10:01:00+00:00');
+        self::assertEquals($now->modify('+15 minutes'), $policy->accessExpiresAt($now));
+        self::assertEquals($now->modify('+1 day'), $policy->refreshIdleExpiresAt($now, false));
+        self::assertEquals($now->modify('+2 days'), $policy->refreshAbsoluteExpiresAt($now, false));
+        self::assertEquals($now->modify('+30 days'), $policy->refreshIdleExpiresAt($now, true));
+        self::assertEquals($now->modify('+1 year'), $policy->refreshAbsoluteExpiresAt($now, true));
+        self::assertSame(5, $policy->refreshConflictWindow()->s);
+
+        $generator = $container->get(RefreshCredentialGenerator::class);
+        $credential = $generator->generate();
+        self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $credential->toString());
+        self::assertNotSame($credential->toString(), $generator->generate()->toString());
+    }
+
     /**
      * Tests configured route dispatch and not-found responses
      */
@@ -35,7 +157,14 @@ final class HttpApplicationProviderTest extends TestCase
             'routing-policy', 'view-policy', 'http-application', 'fight-common-routing', 'fight-common-view'
         ]);
         $application = $container->get(Application::class);
-        self::assertSame(200, $application->handle(new ServerRequest('GET', '/'))->getStatusCode());
+        $home = $application->handle(new ServerRequest('GET', '/'));
+        self::assertSame(200, $home->getStatusCode());
+        self::assertFalse($home->hasHeader('Cache-Control'));
         self::assertSame(500, $application->handle(new ServerRequest('GET', '/missing'))->getStatusCode());
+
+        $console = new ConfiguredApplicationFactory($root)->createApplication()
+            ->handle(new ServerRequest('GET', '/login', ['Accept' => 'text/html']));
+        self::assertSame(200, $console->getStatusCode());
+        self::assertStringContainsString('id="account-app"', (string) $console->getBody());
     }
 }

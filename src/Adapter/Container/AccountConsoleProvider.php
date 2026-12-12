@@ -38,12 +38,9 @@ use Fight\Common\Adapter\Messaging\Query\Routing\InMemoryQueryRouter;
 use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use LogicException;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport;
 use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
-use Yiisoft\Db\Pgsql\Connection;
-use Yiisoft\Db\Pgsql\Driver;
 use Yiisoft\Di\ServiceProviderInterface;
 
 /**
@@ -58,7 +55,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
      *
      * @phpstan-param Closure(string): (string|false) $readFile
      */
-    public function __construct(private Closure $readFile)
+    public function __construct(private Closure $readFile, private string|false $accountOrigin = false)
     {
     }
 
@@ -70,7 +67,8 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     public function getDefinitions(): array
     {
         return [
-            PdoConnectionInterface::class    => $this->connect(...),
+            PdoConnectionInterface::class    => fn (): PdoConnectionInterface =>
+                AccountSql::connect(($this->readFile)('var/postgresql.password')),
             AccountSql::class                => static fn (PdoConnectionInterface $db): AccountSql =>
                 new AccountSql($db),
             AccountMigrateCommand::class     => fn (PdoConnectionInterface $db): AccountMigrateCommand =>
@@ -92,23 +90,6 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     public function getExtensions(): array
     {
         return [];
-    }
-
-    /**
-     * Creates the checkout-local PostgreSQL connection without opening it
-     */
-    private function connect(): Connection
-    {
-        $contents = ($this->readFile)('var/postgresql.password');
-        if ($contents === false || preg_match('/\A[a-f0-9]{64}\n?\z/D', $contents) !== 1) {
-            throw new LogicException('Prepare var/postgresql.password before running account setup.');
-        }
-
-        return new Connection(new Driver(
-            'pgsql:host=postgres;port=5432;dbname=yii_account',
-            'yii_account',
-            trim($contents)
-        ));
     }
 
     /**
@@ -215,7 +196,11 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 $grants,
                 $transaction,
                 $this->credentials(),
-                new MailpitInvitationProvider(new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false'))),
+                new MailpitInvitationProvider(
+                    new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false')),
+                    $grants,
+                    $this->accountOrigin
+                ),
                 $clock,
                 $events,
                 $audit

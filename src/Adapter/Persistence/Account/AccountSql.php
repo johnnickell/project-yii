@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Adapter\Persistence\Account;
 
 use LogicException;
+use SensitiveParameter;
 use UnexpectedValueException;
 use Yiisoft\Db\Connection\ConnectionInterface;
+use Yiisoft\Db\Pgsql\Connection;
+use Yiisoft\Db\Pgsql\Driver;
 
 /**
  * Class AccountSql
@@ -22,6 +25,22 @@ final readonly class AccountSql
      */
     public function __construct(private ConnectionInterface $db)
     {
+    }
+
+    /**
+     * Creates the checkout-local account connection without opening it
+     */
+    public static function connect(#[SensitiveParameter] string|false $passwordFile): Connection
+    {
+        if ($passwordFile === false || preg_match('/\A[a-f0-9]{64}\n?\z/', $passwordFile) !== 1) {
+            throw new LogicException('Prepare var/postgresql.password before using accounts.');
+        }
+
+        return new Connection(new Driver(
+            'pgsql:host=postgres;port=5432;dbname=yii_account',
+            'yii_account',
+            rtrim($passwordFile, "\n")
+        ));
     }
 
     /**

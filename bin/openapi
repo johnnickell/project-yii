@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+set -eu
+cd "$(dirname "$0")/.."
+
+case "${1:-}:$#" in
+    export:1|check:2) ;;
+    *) echo 'Usage: ./bin/openapi export | ./bin/openapi check SYMFONY_JSON' >&2; exit 2 ;;
+esac
+
+./bin/exec php scripts/openapi/generate.php "$1"
+if [ "$1" = check ]; then
+    exec python3 -B scripts/openapi/compare.py "$2" var/reports/account-openapi.json
+fi

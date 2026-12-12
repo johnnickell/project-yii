@@ -121,28 +121,24 @@ final class PermissionCatalogTest extends AccountDatabaseTestCase
     /**
      * Refuses listing outside the admitted operations
      */
-    #[DataProvider('unsupportedCalls')]
-    public function testExcludesListing(string $operation): void
+    public function testExcludesListing(): void
     {
         [$db] = $this->database();
         $catalog = new PermissionCatalog(new AccountSql($db));
 
         $this->expectException(LogicException::class);
-        match ($operation) {
-            'list' => $catalog->getAll(Pagination::strict()),
-            default => $catalog->getByIds([]),
-        };
+        $catalog->getAll(Pagination::strict());
     }
 
     /**
-     * Returns excluded read operations
-     *
-     * @return iterable<string, array{string}>
+     * Returns no Permissions without reading storage when given no Permission identities
      */
-    public static function unsupportedCalls(): iterable
+    public function testEmptyPermissionBatchDoesNotReadStorage(): void
     {
-        yield 'paged list' => ['list'];
-        yield 'batch by ID' => ['batch'];
+        $db = $this->createMock(\Yiisoft\Db\Driver\Pdo\PdoConnectionInterface::class);
+        $db->expects(self::never())->method('createCommand');
+
+        self::assertSame([], new PermissionCatalog(new AccountSql($db))->getByIds([]));
     }
 
     /**
