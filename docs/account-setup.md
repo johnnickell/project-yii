@@ -11,6 +11,13 @@ characters. Keep it out of source, logs and the browser. Forwarded headers do no
 if the preview terminates HTTPS upstream without conveying that origin through a qualified path, do not use it
 for account verification. See [TASK-00016](../planning/tasks/00016-TASK.md).
 
+For the local Compose runtime, create the selected checkout's ignored `var/account.env` with mode `0600`.
+Put the three `YII_ACCOUNT_*` settings in that file, one `NAME=value` per line, then run the normal startup
+command for that checkout to apply them to PHP. Use two independently generated keys and the exact verified
+origin. Do not copy a file from the primary checkout or print the rendered Compose environment. Without the
+file the app still starts, but the account API remains closed. Compose 2.24 or newer supports this optional
+service environment file.
+
 The bearer endpoint uses a separate `YII_ACCOUNT_JWT_KEY` for this installation (also 64 lowercase hex
 characters). Do not reuse another key. Replacing this signing key immediately refuses access tokens signed by
 the old key; it does not revoke persisted sessions. The endpoint reads current User and session authority, not
@@ -70,7 +77,7 @@ an existing file. Keep that file private and keep the password with the matching
 
 ```sh
 mkdir -p var
-(umask 077; python3 -c 'import secrets; open("var/postgresql.password", "x").write(secrets.token_hex(32) + "\n")')
+(umask 077; php -r '$key = bin2hex(random_bytes(32))."\n"; $file = fopen($argv[1], "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);' var/postgresql.password)
 ./bin/runtime docker compose up --detach --wait postgres
 ./bin/runtime docker compose ps postgres
 ```
@@ -139,7 +146,7 @@ Create the private invitation encryption key once; keep it with the matching dat
 PostgreSQL password. Do not overwrite it to fix a failed attempt. The app image includes Sodium.
 
 ```sh
-(umask 077; python3 -c 'import secrets; open("var/invitation.key", "x").write(secrets.token_hex(32) + "\n")')
+(umask 077; php -r '$key = bin2hex(random_bytes(32))."\n"; $file = fopen($argv[1], "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);' var/invitation.key)
 ./bin/console account:first-admin admin@example.test --confirm-email=admin@example.test
 ```
 
@@ -165,14 +172,14 @@ Use the account sign-in screen for an activated administrator.
 
 ```sh
 ./bin/runtime docker compose up --detach --wait mailpit
-./bin/runtime docker compose exec -T -e YII_ACCOUNT_ORIGIN app php scripts/console.php account:deliver-invitations
+./bin/console account:deliver-invitations
 ```
 
-Export `YII_ACCOUNT_ORIGIN` in the invoking shell first. Use the exact verified HTTPS origin configured for this
-checkout's web app. The worker refuses to claim work without a valid HTTPS origin, and never takes the origin
+Use the exact verified HTTPS origin configured in `var/account.env` for this checkout. The worker refuses to
+claim work without a valid HTTPS origin, and never takes the origin
 from a request or the recipient. The message uses an `/activate` link with the invitation data in the fragment,
-which the browser does not send in the initial page request. The link is not usable for activation until the HTTP
-operation is wired. Do not issue a new invitation for an already-delivered generation just to get the new link.
+which the browser does not send in the initial page request. Do not issue a new invitation for an
+already-delivered generation just to get a new link.
 
 Mailpit is a private service in this checkout's Compose project, with no published SMTP or inbox ports. This
 command uses only its local SMTP endpoint; production delivery is out of scope. The worker scans one bounded
@@ -235,8 +242,7 @@ reserves only `/login`, `/account` and `/activate` for HTML document requests. D
 server or an alternate origin for account verification. After preparing assets, verifying HTTPS and issuing the
 first invitation, open the captured link at that exact origin. Opening the link alone does not activate the account.
 Submit a confirmed replacement password, verify the account page, then sign out and sign in again. Do not copy
-invitation fragments, cookies, passwords or access tokens into logs or evidence. This browser journey still needs
-verification on the enrolled HTTPS path.
+invitation fragments, cookies, passwords or access tokens into logs or evidence.
 
 ## Restart or stop
 

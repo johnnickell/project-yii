@@ -7,6 +7,9 @@ services:
         APP_UID: "${FIGHT_UID:-1000}"
         APP_GID: "${FIGHT_GID:-1000}"
     working_dir: /app
+    env_file:
+      - path: ./var/account.env
+        required: false
     volumes:
       - .:/app
 

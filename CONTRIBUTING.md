@@ -17,8 +17,8 @@ No harness/skill installation, Jev enrollment, model change or OS isolation is i
 
 For a fresh checkout, use `./bin/up`, then
 `./bin/composer install --no-interaction --prefer-dist --no-progress`, then `./bin/build`. Repeat installation after
-lock changes. All development commands run in the repository Docker services, so host PHP, Composer and Python
-versions are not prerequisites for the gate. Direct host `./bin/planning-check` still needs Python 3. Use
+lock changes. Repository wrappers use host PHP CLI 8.3 or newer with POSIX support; Composer and the application
+checks run in the repository Docker services. Use
 `./bin/down` to stop the complete Compose runtime. Image preparation requires registry access and fails closed
 if required image or writable-directory preparation fails. `./bin/up` uses a one-shot root container only to
 create/chown generated `vendor/` and `var/` for the image's non-root user; source ownership is preserved even
@@ -28,9 +28,10 @@ see [runtime refresh and checkout isolation](README.md#container-runtime-refresh
 
 ## Verification contract
 
-`./bin/build` is a thin entrypoint into `scripts/build.php` in the already-running `app` service. Missing service,
-locked development tools, enabled PCOV or runtime tools fail with setup guidance; the gate does not repair them.
-It checks offline planning freshness before expensive phases, then validates FPM, Composer metadata/lock and
+`./bin/build` checks planning on the host and reuses a qualifying application receipt. On a cache miss it runs
+`scripts/build.php` in the already-running `app` service. Missing service, locked development tools, enabled PCOV
+or runtime tools fail with setup guidance; the gate does not repair them. It checks planning again inside the
+service, then validates FPM, Composer metadata/lock and
 installed platform requirements, PHP syntax,
 Common PHPCS formatting, PHPStan, inward Deptrac boundaries and Rector dry-run before one PHPUnit invocation runs
 every configured Unit, Integration and Functional suite exactly once, followed by final offline planning

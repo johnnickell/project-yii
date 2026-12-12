@@ -6,7 +6,7 @@ For PHP changes, run the existing formatter, dependency and Unit coverage checks
 
 | Check | Command, inputs and expected result |
 | --- | --- |
-| Fight formatting | `./bin/exec php vendor/bin/phpcs` applies the locked Fight Common ruleset through [phpcs.xml.dist](../../phpcs.xml.dist). It checks maintained PHP under `config/`, `public/`, `scripts/`, `src/`, `tests/` and root `rector.php`. Exit 0 means no diagnostics; errors or warnings fail. Vendor, `var/`, `.runs/` and Composer's regenerated `config/.merge-plan.php` are outside this scope. Compare `git ls-files '*.php'` when adding a maintained PHP path and extend the scope if needed. Prefer PHP for new scripting when practical; the existing shell and Python runtime/planning tools are not part of this formatting migration. |
+| Fight formatting | `./bin/exec php vendor/bin/phpcs` applies the locked Fight Common ruleset through [phpcs.xml.dist](../../phpcs.xml.dist). It checks maintained PHP under `config/`, `public/`, `scripts/`, `src/`, `tests/` and root `rector.php`. Exit 0 means no diagnostics; errors or warnings fail. Vendor, `var/`, `.runs/` and Composer's regenerated `config/.merge-plan.php` are outside this scope. Compare `git ls-files '*.php'` when adding a maintained PHP path and extend the scope if needed. The PHP runtime, build and planning entry points are included in the `scripts/` scan; shell wrappers are not. |
 | Inward dependencies | `./bin/exec php vendor/bin/deptrac analyse --no-progress --fail-on-uncovered` reads [deptrac.yaml](../../deptrac.yaml) and analyzes static class-like references from `src/`. Pass means no disallowed or uncovered dependencies. No baseline is used. Tests, config/entry scripts and vendor source are not analyzed as dependers. Inspect dynamic wiring, namespaced helper calls and declarations outside the three App namespaces separately. |
 | Unit-only coverage | `./bin/build` runs PHPUnit once, with PCOV limited to `/app/src` and no exclusions within `src/`. Vendor, tests, and entry/tooling files outside `src/` are not in the coverage denominator. [phpunit.xml](../../phpunit.xml) includes unexecuted `src/` files and disables ignore metadata. Unit uses `CoversClass`; Integration and Functional use `CoversNothing`. The build rejects production ignore directives and applies the installed exact 100% threshold to `var/coverage/unit-clover.xml` (including method and element metrics). A failing gate, unmatched source file or class below 100% is not a pass. |
 
@@ -25,9 +25,9 @@ Use a copy of the configuration with only the scan path changed. This runs the s
   set -eu
   probe=$(mktemp -d var/deptrac-probe.XXXXXX)
   trap 'rm -f "$probe/probe.php" "$probe/deptrac.yaml"; rmdir "$probe"' EXIT
-  python3 -c 'from pathlib import Path; import sys
-p = Path(sys.argv[1])
-(p / "deptrac.yaml").write_text(Path("deptrac.yaml").read_text().replace("- ./src\n", f"- /app/{p}\n", 1))' "$probe"
+  php -r '$input = file_get_contents("deptrac.yaml");
+    $config = preg_replace("~- \\./src\\R~", "- /app/{$argv[1]}\n", $input, 1, $changed);
+    exit($changed === 1 && file_put_contents($argv[1]."/deptrac.yaml", $config) !== false ? 0 : 1);' "$probe"
   check() {
     ./bin/exec sh -c 'php vendor/bin/deptrac analyse --config-file="$1" --no-cache --no-progress --fail-on-uncovered --no-ansi' sh "$probe/deptrac.yaml"
   }

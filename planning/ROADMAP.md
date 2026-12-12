@@ -17,7 +17,6 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Needs Info | [TASK-00016](tasks/00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | needs-info | — |
 | Active Work | [TASK-00019](tasks/00019-TASK.md) | Activate and Sign In Through the Yii Console | in-progress | — |
 <!-- /planning:execution -->
 

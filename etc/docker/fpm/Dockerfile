@@ -25,7 +25,7 @@ COPY --from=git-build /opt/git/usr/local/ /usr/local/
 COPY --from=composer /usr/bin/composer /usr/bin/composer
 
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends $PHPIZE_DEPS ca-certificates curl libexpat1 libpcre2-8-0 libpq5 libpq-dev openssh-client perl zlib1g unzip python3 \
+    && apt-get install --yes --no-install-recommends $PHPIZE_DEPS ca-certificates curl libexpat1 libpcre2-8-0 libpq5 libpq-dev openssh-client perl zlib1g unzip \
     && docker-php-ext-install pdo_pgsql \
     && pecl install pcov-1.0.12 \
     && docker-php-ext-enable pcov \
