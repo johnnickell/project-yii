@@ -7,6 +7,7 @@ namespace App\Adapter\Persistence\Account\Repository;
 use App\Adapter\Persistence\Account\PendingAccountUser;
 use DateTimeImmutable;
 use DateTimeZone;
+use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\Service\PasswordResetRevocationService;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
@@ -98,6 +99,40 @@ final readonly class PendingAccountUsers extends PolicyUserReferences
     }
 
     /** @inheritDoc */
+    public function validateRecoveryAuthority(User $expected): bool
+    {
+        $this->sql->fence();
+        $current = $this->getById($expected->getId());
+
+        return $current !== null && $current->getState() === UserState::ACTIVE
+            && $current->getPasswordHash() !== null && $this->sameRecoveryUser($current, $expected);
+    }
+
+    /** @inheritDoc */
+    public function replaceAuthenticationAuthority(User $expected, User $replacement): bool
+    {
+        $this->sql->fence();
+        $hash = $replacement->getPasswordHash();
+        if ($hash === null || !$this->validateRecoveryAuthority($expected)) {
+            return false;
+        }
+
+        $next = clone $expected;
+        $next->changePassword($hash, $replacement->getUpdatedAt());
+        if (!$this->sameRecoveryUser($next, $replacement)) {
+            return false;
+        }
+
+        new PasswordResetRevocationService(new PasswordResetGrants($this->sql))->revokeFor(
+            $next->getId(),
+            $next->getUpdatedAt()
+        );
+        $this->sql->update('account_user', $next->getId()->toString(), $this->record($next));
+
+        return true;
+    }
+
+    /** @inheritDoc */
     public function replaceAuthenticationAuthorityAndAddRefreshSession(
         User $expected,
         User $replacement,
@@ -139,6 +174,16 @@ final readonly class PendingAccountUsers extends PolicyUserReferences
         new AccountRefreshSessions($this->sql)->add($refreshSession);
 
         return true;
+    }
+
+    /**
+     * Checks all persisted authority and refuses unconfigured email changes
+     */
+    private function sameRecoveryUser(User $left, User $right): bool
+    {
+        return $this->record($left) === $this->record($right) && $this->roles($left) === $this->roles($right)
+            && $right->getPendingEmailChange() === null && $right->getEmailChangeReservationRevision() === 0
+            && $right->getCanonicalEmailRevision() === 0;
     }
 
     /**

@@ -31,21 +31,24 @@ function accountDocument(RouteCollection $routes): array
     $list = static fn (array $item): array => ['type' => 'array', 'items' => $item];
     $literal = static fn (string $value): array => ['type' => 'string', 'enum' => [$value]];
     $schemas = [
-        'Access'    => $object(['access_token' => $string, 'issued_at' => $integer, 'expires_at' => $integer]),
-        'Csrf'      => $object(['proof' => $string, 'expires_at' => $integer]),
-        'Principal' => $object([
+        'Access'          => $object(['access_token' => $string, 'issued_at' => $integer, 'expires_at' => $integer]),
+        'ResetAccepted'   => $object(['accepted' => ['type' => 'boolean', 'enum' => [true]]]),
+        'ResetCompleted'  => $object(['completed' => ['type' => 'boolean', 'enum' => [true]]]),
+        'PasswordChanged' => $object(['changed' => ['type' => 'boolean', 'enum' => [true]]]),
+        'Csrf'            => $object(['proof' => $string, 'expires_at' => $integer]),
+        'Principal'       => $object([
             'user_id'     => $uuid,
             'email'       => $email,
             'roles'       => $list($ref('Fight.AccessControl.RoleName')),
             'permissions' => $list($ref('Fight.AccessControl.PermissionName'))
         ]),
-        'Form'      => $object([
+        'Form'            => $object([
             'schema_version' => $integer + ['enum' => [1]],
             'form_name'      => $forms,
             'revision'       => $string + ['pattern' => '^[0-9a-f]{64}$'],
             'fields'         => ['type' => 'object', 'additionalProperties' => $ref('FormField')]
         ]),
-        'FormField' => $object([
+        'FormField'       => $object([
             'client_field' => $string,
             'rules'        => $list($object([
                 'type'       => $string + ['enum' => ['Required', 'Type', 'MinLength', 'MaxLength', 'Same']],
@@ -54,8 +57,8 @@ function accountDocument(RouteCollection $routes): array
                 'depends_on' => $list($string)
             ]))
         ]),
-        'Fail'      => $object(['status' => $literal('fail'), 'data' => ['type' => 'object']]),
-        'Error'     => array_replace($object([
+        'Fail'            => $object(['status' => $literal('fail'), 'data' => ['type' => 'object']]),
+        'Error'           => array_replace($object([
             'status'  => $literal('error'),
             'message' => $string,
             'data'    => ['type' => ['object', 'null']]
@@ -63,28 +66,49 @@ function accountDocument(RouteCollection $routes): array
     ];
     $empty = ['type' => 'object', 'additionalProperties' => false];
     $bodies = [
-        'account_activate' => $object([
+        'account_activate'                => $object([
             'user_id'               => $uuid,
             'credential'            => $string + ['writeOnly' => true, 'minLength' => 1, 'maxLength' => 512],
             'password'              => $password,
             'password_confirmation' => $password
         ]),
-        'account_login'    => $object([
+        'account_login'                   => $object([
             'email'    => $email,
             'password' => array_replace($password, ['minLength' => 1]),
             'remember' => ['type' => 'boolean']
         ]),
-        'account_refresh'  => $empty,
-        'account_logout'   => $empty
+        'account_refresh'                 => $empty,
+        'account_logout'                  => $empty,
+        'account_password_reset'          => $object(['email' => $email]),
+        'account_password_reset_complete' => $object([
+            'user_id'               => $uuid,
+            'credential'            => $string + ['writeOnly' => true, 'minLength' => 1, 'maxLength' => 4096],
+            'password'              => $password,
+            'password_confirmation' => $password
+        ]),
+        'account_password_change'         => $object([
+            'current_password'      => array_replace($password, ['minLength' => 1]),
+            'password'              => $password,
+            'password_confirmation' => $password
+        ])
     ];
     $operations = [
-        'account_csrf'        => ['Issue a nonce-bound CSRF proof', 'Csrf', [400, 403], [200]],
-        'account_form_schema' => ['Read public form metadata', 'Form', [400, 403, 404], []],
-        'account_activate'    => ['Activate an invitation', 'Access', [400, 403, 409, 422, 429], [200]],
-        'account_login'       => ['Sign in', 'Access', [400, 401, 403, 429], [200]],
-        'account_me'          => ['Read the current principal', 'Principal', [400, 401, 403], []],
-        'account_refresh'     => ['Rotate refresh credential', 'Access', [400, 401, 403, 409, 429], [200, 401, 500]],
-        'account_logout'      => ['Sign out', null, [400, 403, 409, 429], [200, 409, 500]]
+        'account_csrf'                    => ['Issue a nonce-bound CSRF proof', 'Csrf', [400, 403], [200]],
+        'account_form_schema'             => ['Read public form metadata', 'Form', [400, 403, 404], []],
+        'account_activate'                => ['Activate an invitation', 'Access', [400, 403, 409, 422, 429], [200]],
+        'account_login'                   => ['Sign in', 'Access', [400, 401, 403, 429], [200]],
+        'account_me'                      => ['Read the current principal', 'Principal', [400, 401, 403], []],
+        'account_refresh'                 => [
+            'Rotate refresh credential', 'Access', [400, 401, 403, 409, 429], [200, 401, 500]
+        ],
+        'account_logout'                  => ['Sign out', null, [400, 403, 409, 429], [200, 409, 500]],
+        'account_password_reset'          => ['Acknowledge a reset request', 'ResetAccepted', [400, 403, 429], []],
+        'account_password_reset_complete' => [
+            'Complete a password reset', 'ResetCompleted', [400, 403, 409, 422, 429], [200]
+        ],
+        'account_password_change'         => [
+            'Change a password', 'PasswordChanged', [400, 401, 403, 409, 422, 429], [200]
+        ]
     ];
     $descriptions = [
         200 => 'Success.',
@@ -121,7 +145,8 @@ function accountDocument(RouteCollection $routes): array
         $security = [];
         $parameters = [];
         if (isset($bodies[$id])) {
-            $security = ['NonceCookie' => [], 'CsrfProof' => []];
+            $nonceSecurity = ['NonceCookie' => [], 'CsrfProof' => []];
+            $security = $id === 'account_password_change' ? ['AccessBearer' => []] : $nonceSecurity;
             if ($id === 'account_refresh') {
                 $security['RefreshCookie'] = [];
             }
@@ -156,6 +181,8 @@ function accountDocument(RouteCollection $routes): array
                 $description = match (true) {
                     $id === 'account_csrf' => 'Sets a nonce cookie only if a valid one was not presented.',
                     $id === 'account_logout' && $status !== 200 => 'Expires both cookies on post-admission failure.',
+                    $id === 'account_password_reset_complete' => 'Expires both cookies only for a matching session.',
+                    $id === 'account_password_change',
                     $id === 'account_logout', $status === 401 => 'Expires both cookies.',
                     $status === 500 => 'Expires both cookies on post-admission failure; does not assert revocation.',
                     $id === 'account_refresh' => 'Replaces only the refresh cookie.',

@@ -7,6 +7,7 @@ namespace App\Adapter\Persistence\Account;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\InvitationDeliveryCipher;
+use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\Service\PasswordResetDeliveryCipher;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\EncryptedCredentialMaterial;
 use LogicException;
@@ -17,7 +18,10 @@ use SensitiveParameter;
  *
  * Protects resumption material with a key kept outside the database and source control.
  */
-final readonly class LocalInvitationCredentials implements ActivationCredentialGenerator, InvitationDeliveryCipher
+final readonly class LocalInvitationCredentials implements
+    ActivationCredentialGenerator,
+    InvitationDeliveryCipher,
+    PasswordResetDeliveryCipher
 {
     /**
      * Constructs LocalInvitationCredentials
@@ -63,6 +67,14 @@ final readonly class LocalInvitationCredentials implements ActivationCredentialG
         );
 
         return $opening === false ? throw new LogicException('Could not open invitation delivery material.') : $opening;
+    }
+
+    /**
+     * Checks that delivery is configured before considering recovery eligibility
+     */
+    public function requireKey(): void
+    {
+        $this->key();
     }
 
     /**

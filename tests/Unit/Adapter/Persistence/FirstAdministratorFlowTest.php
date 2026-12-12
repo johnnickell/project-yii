@@ -303,6 +303,7 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
 
         self::assertSame(0, $command->execute([]));
         self::assertStringContainsString('0 eligible, 0 recorded as delivered', $command->getDisplay());
+        self::assertStringContainsString('Password reset work: 0 due, 0 expired', $command->getDisplay());
     }
 
     /**
@@ -514,7 +515,10 @@ final class FirstAdministratorFlowTest extends AccountDatabaseTestCase
             }));
         }
 
-        if (str_contains($sql, 'JOIN account_first_administrator')) {
+        if (
+            str_contains($sql, 'JOIN account_first_administrator')
+            || str_contains($sql, 'FROM account_password_reset g')
+        ) {
             return [];
         }
 

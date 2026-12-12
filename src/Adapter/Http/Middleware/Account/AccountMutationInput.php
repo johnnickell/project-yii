@@ -35,15 +35,22 @@ final readonly class AccountMutationInput
 
     /**
      * Runs the matched action's declared validation before handing it the checked input
+     *
+     * @phpstan-param class-string $action
      */
-    public function prepare(ServerRequestInterface $request, string $operation): ServerRequestInterface
-    {
-        $metadata = new ReflectionMethod(AccountMutationAction::class, $operation)->getAttributes(Validation::class);
+    public function prepare(
+        ServerRequestInterface $request,
+        string $operation,
+        string $action = AccountMutationAction::class
+    ): ServerRequestInterface {
+        $metadata = new ReflectionMethod($action, $operation)->getAttributes(Validation::class);
         $form = ($metadata[0] ?? null)?->newInstance()->formName() ?? '';
         $validators = [
-            'login'                  => $this->login(...),
-            'invitation_activation'  => $this->activation(...),
-            'empty_account_mutation' => $this->emptyMutation(...)
+            'login'                     => $this->login(...),
+            'invitation_activation'     => $this->activation(...),
+            'empty_account_mutation'    => $this->emptyMutation(...),
+            'password_reset_request'    => $this->resetRequest(...),
+            'password_reset_completion' => $this->resetCompletion(...)
         ];
         $validate = $validators[$form] ?? throw new LogicException('Account mutation validation is not configured.');
 
@@ -87,26 +94,27 @@ final readonly class AccountMutationInput
      */
     public function activation(#[SensitiveParameter] ServerRequestInterface $request): array
     {
-        $input = $this->object($request, 32768);
-        $id = $input->user_id ?? null;
-        $credential = $input->credential ?? null;
-        $password = $input->password ?? null;
+        return $this->redemption($this->object($request, 32768), false);
+    }
+
+    /**
+     * Maps a replacement and confirmation after live bearer admission
+     *
+     * @return array{current: string, password: string}
+     */
+    public function changePassword(#[SensitiveParameter] ServerRequestInterface $request): array
+    {
+        $this->transport->assertJsonMutation($request);
+        $input = $this->decode($request, 32768);
+        $current = $input->current_password ?? null;
         if (
-            count(get_object_vars($input)) !== 4 || !is_string($id) || strlen($id) !== 36
-            || !is_string($credential) || $credential === '' || mb_strlen($credential, 'UTF-8') > 512
-            || !is_string($password) || ($input->password_confirmation ?? null) !== $password
-            || mb_strlen($password, 'UTF-8') < 8 || mb_strlen($password, 'UTF-8') > 128
+            count(get_object_vars($input)) !== 3 || !is_string($current) || $current === ''
+            || mb_strlen($current, 'UTF-8') > 128
         ) {
             throw new InvalidInput();
         }
 
-        try {
-            $user = UserId::fromString($id);
-        } catch (DomainException) {
-            throw new InvalidInput();
-        }
-
-        return ['user' => $user, 'credential' => $credential, 'password' => $password];
+        return ['current' => $current, 'password' => $this->confirmed($input)];
     }
 
     /**
@@ -124,11 +132,98 @@ final readonly class AccountMutationInput
     }
 
     /**
+     * Maps the canonical recovery destination without reading any account state
+     *
+     * @return array{email: EmailAddress}
+     */
+    private function resetRequest(#[SensitiveParameter] ServerRequestInterface $request): array
+    {
+        $input = $this->object($request, 2048);
+        $email = $input->email ?? null;
+        if (count(get_object_vars($input)) !== 1 || !is_string($email) || strlen($email) > 254) {
+            throw new InvalidInput();
+        }
+
+        try {
+            $canonical = EmailAddress::fromString($email);
+        } catch (DomainException) {
+            throw new InvalidInput();
+        }
+
+        if ($canonical->canonical() !== $email) {
+            throw new InvalidInput();
+        }
+
+        return ['email' => $canonical];
+    }
+
+    /**
+     * Maps a reset possession proof after cookie admission
+     *
+     * @return array{user: UserId, credential: string, password: string}
+     */
+    private function resetCompletion(#[SensitiveParameter] ServerRequestInterface $request): array
+    {
+        return $this->redemption($this->object($request, 32768), true);
+    }
+
+    /**
+     * Maps the common redemption fields with operation-specific credential lengths
+     *
+     * @return array{user: UserId, credential: string, password: string}
+     */
+    private function redemption(#[SensitiveParameter] stdClass $input, bool $reset): array
+    {
+        $id = $input->user_id ?? null;
+        $credential = $input->credential ?? null;
+        if (
+            count(get_object_vars($input)) !== 4 || !is_string($id) || strlen($id) !== 36
+            || !is_string($credential) || $credential === ''
+            || ($reset ? strlen($credential) > 4096 : mb_strlen($credential, 'UTF-8') > 512)
+        ) {
+            throw new InvalidInput();
+        }
+
+        try {
+            $user = UserId::fromString($id);
+        } catch (DomainException) {
+            throw new InvalidInput();
+        }
+
+        return ['user' => $user, 'credential' => $credential, 'password' => $this->confirmed($input)];
+    }
+
+    /**
+     * Returns the checked candidate exactly as submitted
+     */
+    private function confirmed(#[SensitiveParameter] stdClass $input): string
+    {
+        $password = $input->password ?? null;
+        if (
+            !is_string($password) || ($input->password_confirmation ?? null) !== $password
+            || mb_strlen($password, 'UTF-8') < 8 || mb_strlen($password, 'UTF-8') > 128
+        ) {
+            throw new InvalidInput();
+        }
+
+        return $password;
+    }
+
+    /**
      * Reads one bounded JSON object with unique property names after CSRF admission
      */
     private function object(#[SensitiveParameter] ServerRequestInterface $request, int $limit): stdClass
     {
         $this->transport->assertMutation($request, $this->clock->now()->getTimestamp());
+
+        return $this->decode($request, $limit);
+    }
+
+    /**
+     * Decodes one bounded object, rejecting repeated source keys
+     */
+    private function decode(#[SensitiveParameter] ServerRequestInterface $request, int $limit): stdClass
+    {
         $stream = $request->getBody();
         $body = '';
         while (!$stream->eof() && strlen($body) <= $limit) {

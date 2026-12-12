@@ -2,7 +2,8 @@
 
 This local operator procedure prepares the account catalog, applies the managed policy, and invites the first
 administrator. The invitation is consumed through the browser, not by an operator command. The account API provides
-CSRF bootstrap, public form metadata, activation, sign-in, bearer-only `/api/v1/me`, refresh and logout. It does not
+CSRF bootstrap, public form metadata, activation, sign-in, bearer-only `/api/v1/me`, refresh, logout, password
+change and recovery. It does not
 expose Agent operations or establish stable User authority. See the [account console flow](engineering/account-console-flow.md)
 for the browser, Yii and AccessControl responsibilities during sign-in and recovery.
 
@@ -45,7 +46,7 @@ carriers once. It writes `var/reports/account-openapi.json` outside the web root
 serve the artifact. The application install, `./bin/build`, and CI neither install the tool nor generate the
 export.
 
-`check` first verifies that the local artifact is current, then compares seven operations with the
+`check` first verifies that the local artifact is current, then compares ten operations with the
 [digest-pinned WF-003 snapshot](../planning/wayfinder/tickets/WF-003-yii-adr-and-shared-openapi-contract.md#accepted-symfony-evidence).
 It compares structured wire metadata, not prose or live responses. It accounts for Yii's cookie names and
 requires `Set-Cookie` on refresh `500`. It also requires the two approved logout exceptions: Yii documents
@@ -103,8 +104,8 @@ never regenerate it to fix an existing database or import main data into a workt
 For a staged install, version 1 creates the catalog. Version 2 adds references, the membership constraint and audit.
 Version 3 adds pending Users, recoverable invitation delivery and the first-administrator reservation. Version 4
 adds activation consumption, User authentication state and refresh session digest history. Version 5 adds the
-rolling endpoint, peer and login email attempt limits. The budget stores keyed bucket identifiers, not raw emails
-or peer addresses.
+rolling endpoint, peer and identity attempt limits. Version 6 adds password-reset grants and delivery history.
+The budget stores keyed bucket identifiers, not raw emails or peer addresses.
 Run `./bin/console account:migrate` to reach the current schema before using these commands. Migrations are
 forward-only; running the current version again makes no schema change.
 
@@ -169,7 +170,7 @@ expiry does not prevent the same operator command from verifying the original in
 administrator activates, the invitation is consumed and the bootstrap command stops rather than issuing another.
 Use the account sign-in screen for an activated administrator.
 
-## Deliver committed invitation work to local Mailpit
+## Deliver committed invitation and reset work to local Mailpit
 
 ```sh
 ./bin/runtime docker compose up --detach --wait mailpit
@@ -195,6 +196,32 @@ exactly-once mail.
 Verify capture separately from the CLI. From `app`, the private Mailpit API is at
 `http://mailpit:8025/api/v1/messages`; check message count and the expected synthetic recipient and subject.
 Do not print the message body, credentials or restricted audit evidence in terminal logs or reports.
+
+## Change or recover a password
+
+Use **Change password** from the signed-in account page. The existing password is required. Success ends all
+sessions for that account and returns the browser to sign-in. A refused change does not change the password
+or end sessions. A system or network failure does not prove that the change was rolled back; try signing in
+before submitting another change.
+
+For recovery, prepare a separate private key in the checkout before using the reset form or delivering reset
+mail. Keep it with its matching database. Do not replace it to troubleshoot a failed request.
+
+```sh
+(umask 077; php -r '$key = bin2hex(random_bytes(32))."\n"; $file = fopen($argv[1], "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);' var/password-reset.key)
+```
+
+Choose **Forgot your password?** on the sign-in screen. The response is the same for an eligible or unknown
+address and does not establish that mail was sent. After a request, `./bin/console account:deliver-invitations`
+processes one bounded page each of expired and due reset work, in addition to its invitation scan. The worker
+uses the latest committed generation and the same local Mailpit service. It does not deliver to an external
+provider or create replacement grants. A newer reset request or a successful password change cancels older
+work. Inspect only the capturable delivery count and synthetic recipient and subject; do not log links.
+
+Open the captured reset link at its configured HTTPS origin. Its fragment is not sent in the document request.
+Opening the link does not change the account. An eligible link expires after one hour and succeeds only once.
+Submitting a new password ends the target account's sessions and does not sign the browser in. It does not
+sign out a different account. Use a fresh permitted reset request for an unusable link.
 
 ## Bootstrap and delivery flow
 
