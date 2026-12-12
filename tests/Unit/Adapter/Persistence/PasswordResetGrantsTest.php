@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\Repository\PasswordResetGrants;
+use App\Adapter\Persistence\Account\PasswordResetDeliveryClaim;
+use App\Adapter\Persistence\Account\Repository\SqlPasswordResetGrantRepository;
 use App\Adapter\Persistence\Account\StoredPasswordResetDelivery;
 use App\Adapter\Persistence\Account\StoredPasswordResetGrant;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
@@ -25,7 +26,8 @@ use Yiisoft\Db\Transaction\TransactionInterface;
 /**
  * Class PasswordResetGrantsTest
  */
-#[CoversClass(PasswordResetGrants::class)]
+#[CoversClass(SqlPasswordResetGrantRepository::class)]
+#[CoversClass(PasswordResetDeliveryClaim::class)]
 #[CoversClass(StoredPasswordResetGrant::class)]
 #[CoversClass(StoredPasswordResetDelivery::class)]
 final class PasswordResetGrantsTest extends AccountDatabaseTestCase
@@ -62,7 +64,8 @@ final class PasswordResetGrantsTest extends AccountDatabaseTestCase
      */
     public function testDeliveredGrantCanBeConsumedOnlyOnce(): void
     {
-        $repository = $this->repository();
+        $deliveryClaim = new PasswordResetDeliveryClaim();
+        $repository = $this->repository($deliveryClaim);
         $issued = self::grant();
         $now = self::time();
         $token = CredentialDeliveryClaimToken::generate();
@@ -72,10 +75,10 @@ final class PasswordResetGrantsTest extends AccountDatabaseTestCase
 
         self::assertTrue($repository->add($issued));
         self::assertFalse($repository->replace($issued, $delivered));
-        self::assertNull($repository->takeWrittenClaim());
+        self::assertNull($deliveryClaim->take());
         self::assertTrue($repository->replace($issued, $claimed));
-        self::assertTrue($repository->takeWrittenClaim()?->equals($token));
-        self::assertNull($repository->takeWrittenClaim());
+        self::assertTrue($deliveryClaim->take()?->equals($token));
+        self::assertNull($deliveryClaim->take());
         self::assertTrue($repository->replace($claimed, $delivered));
         self::assertTrue($repository->replace($delivered, $consumed));
         self::assertFalse($repository->replace($delivered, $consumed));
@@ -152,7 +155,7 @@ final class PasswordResetGrantsTest extends AccountDatabaseTestCase
             'revision'    => 0
         ];
         $command->method('queryAll')->willReturn([$row]);
-        $repository = new PasswordResetGrants(new AccountSql($db));
+        $repository = new SqlPasswordResetGrantRepository(new AccountSql($db));
 
         $due = $repository->findDue(self::time(), 1);
         $expired = $repository->findExpired($grant->getExpiresAt(), 1);
@@ -181,7 +184,7 @@ final class PasswordResetGrantsTest extends AccountDatabaseTestCase
     /**
      * Returns a repository whose persistence ports retain the exact written records
      */
-    private function repository(): PasswordResetGrants
+    private function repository(?PasswordResetDeliveryClaim $deliveryClaim = null): SqlPasswordResetGrantRepository
     {
         $command = $this->createMock(PdoCommandInterface::class);
         $command->method('execute')->willReturn(1);
@@ -241,6 +244,9 @@ final class PasswordResetGrantsTest extends AccountDatabaseTestCase
         $command->method('insert')->willReturnCallback($write);
         $command->method('update')->willReturnCallback($write);
 
-        return new PasswordResetGrants(new AccountSql($db));
+        return new SqlPasswordResetGrantRepository(
+            new AccountSql($db),
+            $deliveryClaim ?? new PasswordResetDeliveryClaim()
+        );
     }
 }

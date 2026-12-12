@@ -6,8 +6,8 @@ namespace App\Adapter\Container;
 
 use App\Adapter\Http\Action\Api\AccountIdentityAction;
 use App\Adapter\Http\Action\Api\AccountMutationAction;
-use App\Adapter\Http\Action\Api\ChangePasswordAction;
-use App\Adapter\Http\Action\Api\PasswordRecoveryAction;
+use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
+use App\Adapter\Http\Action\Api\Password\PasswordRecoveryAction;
 use App\Adapter\Http\Action\Api\PublicAccountAction;
 use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
 use App\Adapter\Http\Middleware\Account\AccountApiBoundary;

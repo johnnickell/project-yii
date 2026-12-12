@@ -2,22 +2,21 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Action\Api;
+namespace App\Adapter\Http\Action\Api\Password;
 
 use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
-use App\Adapter\Persistence\Account\Repository\AccountRefreshSessions;
-use Closure;
 use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
 use Fight\AccessControl\Domain\AccessControl\Audit\AnonymousId;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\Command\RequestPasswordReset;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
+use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\StateConflict;
-use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
@@ -33,19 +32,14 @@ final readonly class PasswordRecoveryAction
 {
     /**
      * Constructs PasswordRecoveryAction
-     *
-     * @phpstan-param Closure(): SynchronousCommandBus $commands
-     * @phpstan-param Closure(): AccountPasswordPolicy $policy
-     * @phpstan-param Closure(): PasswordManagement $passwords
-     * @phpstan-param Closure(): AccountRefreshSessions $sessions
      */
     public function __construct(
         private AccountSessionResponder $response,
         private AccountAttemptBudget $budget,
-        private Closure $commands,
-        private Closure $policy,
-        private Closure $passwords,
-        private Closure $sessions
+        private CommandBus $commandBus,
+        private AccountPasswordPolicy $passwordPolicy,
+        private PasswordManagement $passwordManagement,
+        private RefreshSessionRepository $refreshSessionRepository
     ) {
     }
 
@@ -58,15 +52,15 @@ final readonly class PasswordRecoveryAction
         /** @var array{email: EmailAddress} $input */
         $input = $this->checked($request);
         $this->budget->admit('password_reset', $request->getServerParams()['REMOTE_ADDR'] ?? null, $input['email']);
-        $start = hrtime(true);
+        $startedAtNanoseconds = hrtime(true);
         try {
-            ($this->commands)()->execute(new RequestPasswordReset($input['email']));
+            $this->commandBus->execute(new RequestPasswordReset($input['email']));
         } catch (StateConflict) {
             // A superseded issuance cannot reveal the account's eligibility.
         } finally {
-            $remaining = 250_000_000 - max(0, hrtime(true) - $start);
-            if ($remaining > 0) {
-                usleep((int) ceil($remaining / 1000));
+            $remainingNanoseconds = 250_000_000 - max(0, hrtime(true) - $startedAtNanoseconds);
+            if ($remainingNanoseconds > 0) {
+                usleep((int) ceil($remainingNanoseconds / 1000));
             }
         }
 
@@ -82,21 +76,21 @@ final readonly class PasswordRecoveryAction
         /** @var array{user: UserId, credential: string, password: string} $input */
         $input = $this->checked($request);
         $this->budget->admit('password_reset_complete', $request->getServerParams()['REMOTE_ADDR'] ?? null);
-        if (!($this->policy)()->accepts($input['password'])) {
+        if (!$this->passwordPolicy->accepts($input['password'])) {
             return $this->response->passwordRefused();
         }
 
         $credential = $this->response->credential($request);
         $clear = false;
         if ($credential !== null) {
-            $sessions = ($this->sessions)();
-            $refresh = RefreshCredential::fromString($credential);
-            $session = $sessions->getByCredential($refresh) ?? $sessions->getByUsedCredential($refresh);
+            $refreshCredential = RefreshCredential::fromString($credential);
+            $currentSession = $this->refreshSessionRepository->getByCredential($refreshCredential);
+            $session = $currentSession ?? $this->refreshSessionRepository->getByUsedCredential($refreshCredential);
             $clear = $session?->getUserId()->equals($input['user']) === true;
         }
 
         try {
-            ($this->passwords)()->resetPassword(
+            $this->passwordManagement->resetPassword(
                 $input['user'],
                 $input['credential'],
                 $input['password'],

@@ -8,6 +8,7 @@ use App\Adapter\Console\DeliverInvitationsCommand;
 use App\Adapter\Mail\Account\MailpitPasswordResetProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
+use App\Adapter\Persistence\Account\PasswordResetDeliveryClaim;
 use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
 use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
 use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
@@ -26,8 +27,9 @@ use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGra
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Error\Exception\StateConflict;
-use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
@@ -59,9 +61,10 @@ final class PasswordResetDeliveryTest extends AccountDatabaseTestCase
             $this->createStub(MailerInterface::class),
             new AccountSql($db),
             $this->createStub(PasswordResetGrantRepository::class),
+            $this->createStub(UserRepository::class),
             $this->clock(),
             false,
-            static fn (): ?CredentialDeliveryClaimToken => null
+            new PasswordResetDeliveryClaim()
         );
     }
 
@@ -109,17 +112,21 @@ final class PasswordResetDeliveryTest extends AccountDatabaseTestCase
             });
         }
 
+        $deliveryClaim = new PasswordResetDeliveryClaim();
+        $deliveryClaim->record(match ($case) {
+            'another claim' => CredentialDeliveryClaimToken::generate(),
+            'no claim'      => null,
+            default         => $token
+        });
+        $accountWriter = new AccountSql($db);
         $provider = new MailpitPasswordResetProvider(
             $mailer,
-            new AccountSql($db),
+            $accountWriter,
             $grants,
+            new PendingAccountUsers($accountWriter),
             $this->clock(),
             self::ORIGIN,
-            static fn (): ?CredentialDeliveryClaimToken => match ($case) {
-                'another claim' => CredentialDeliveryClaimToken::generate(),
-                'no claim' => null,
-                default => $token
-            }
+            $deliveryClaim
         );
         $outcome = $provider->deliver(new CredentialDeliveryInvocation(
             $case === 'wrong purpose' ? 'email_change' : 'password_reset',
@@ -174,7 +181,7 @@ final class PasswordResetDeliveryTest extends AccountDatabaseTestCase
             )
         ]);
         $resets->method('getByDeliveryId')->willReturn($expired);
-        $bus = $this->createMock(SynchronousCommandBus::class);
+        $bus = $this->createMock(CommandBus::class);
         $calls = $bus->expects($case === 'foreign' ? self::never() : self::once())->method('execute');
         if ($case !== 'foreign') {
             $calls->with(self::callback(static function (Command $command) use ($case, $id): bool {

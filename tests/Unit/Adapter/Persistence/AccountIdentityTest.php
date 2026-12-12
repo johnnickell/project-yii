@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Adapter\Persistence;
 
+use App\Adapter\Container\HttpApplicationProvider;
+use App\Adapter\Container\ProviderContext;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BearerAccountContext;
 use App\Adapter\Http\Action\Api\AccountIdentityAction;
-use App\Adapter\Http\Action\Api\ChangePasswordAction;
+use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
@@ -48,12 +50,15 @@ use RuntimeException;
 use Yiisoft\Db\Driver\Pdo\PdoCommandInterface;
 use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
 use Yiisoft\Db\Transaction\TransactionInterface;
+use Yiisoft\Di\Container;
+use Yiisoft\Di\ContainerConfig;
 
 /**
  * Class AccountIdentityTest
  */
 #[CoversClass(AccountIdentityAction::class)]
 #[CoversClass(ChangePasswordAction::class)]
+#[CoversClass(HttpApplicationProvider::class)]
 #[CoversClass(AccountSql::class)]
 #[CoversClass(AccountSessionResponder::class)]
 #[CoversClass(AccountReadResponder::class)]
@@ -151,17 +156,28 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
         $factory = new Psr17Factory();
         $digest = hash('sha256', 'common123!')."\n";
         $transport = new AccountTransport(self::ORIGIN, false);
-        $action = new ChangePasswordAction(
-            $transport,
-            new AccountMutationInput($transport, $clock),
-            new AccountSessionResponder(new JSendResponseFactory($factory, $factory)),
-            new AccountAttemptBudget(static fn () => $budgetDb, $clock, str_repeat('ab', 32)),
-            $clock,
-            static fn (): JwtDecoder => new JwtDecoder(str_repeat('1a', 32)),
-            static fn (): AccountSql => new AccountSql($db),
-            static fn (): AccountPasswordPolicy => new AccountPasswordPolicy($digest, hash('sha256', $digest)),
-            $this->passwords($case, $status)
-        );
+        $root = dirname(__DIR__, 4);
+        $provider = new HttpApplicationProvider(new ProviderContext($root, [
+            ...require $root.'/config/project-runtime.php',
+            'app.account_jwt_key'  => str_repeat('1a', 32),
+            'app.account_csrf_key' => str_repeat('ab', 32)
+        ]));
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(),
+            Clock::class                   => $clock,
+            AccountSql::class              => new AccountSql($db),
+            AccountTransport::class        => $transport,
+            AccountMutationInput::class    => new AccountMutationInput($transport, $clock),
+            AccountSessionResponder::class => new AccountSessionResponder(new JSendResponseFactory($factory, $factory)),
+            AccountAttemptBudget::class    => new AccountAttemptBudget(
+                static fn () => $budgetDb,
+                $clock,
+                str_repeat('ab', 32)
+            ),
+            AccountPasswordPolicy::class   => new AccountPasswordPolicy($digest, hash('sha256', $digest)),
+            PasswordManagement::class      => fn (): PasswordManagement => $this->passwords($case, $status)
+        ]));
+        $action = $container->get(ChangePasswordAction::class);
         $replacement = $case === 'common' ? 'Common123!' : 'SyntheticRecovery99!';
         $request = new ServerRequest('POST', self::ORIGIN.'/api/v1/auth/password/change', [
             'Authorization' => 'Bearer '.$this->token(),
@@ -204,38 +220,36 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
     /**
      * Builds the package password service with one synthetic User and isolated collaborators
      */
-    private function passwords(string $case, int $status): \Closure
+    private function passwords(string $case, int $status): PasswordManagement
     {
-        return function () use ($case, $status): PasswordManagement {
-            $email = EmailAddress::fromString('member@example.test');
-            $user = User::invite(UserId::fromString(self::USER), $email, self::time());
-            $hash = PasswordHash::fromString(password_hash('fixture', PASSWORD_BCRYPT, ['cost' => 4]));
-            $user->activate($hash, self::time());
-            $users = $this->createMock(UserRepository::class);
-            $users->expects(self::once())->method('getById')->with($user->getId())->willReturn($user);
-            $users->expects($status === 200 ? self::once() : self::never())
-                ->method('replaceAuthenticationAuthority')->willReturn(true);
-            $transaction = $this->createStub(TransactionalUnitOfWork::class);
-            $transaction->method('commitTransactional')->willReturnCallback(static fn (callable $fn) => $fn());
-            $clock = $this->createStub(Clock::class);
-            $clock->method('now')->willReturn(self::time());
-            $hasher = $this->createStub(PasswordHasher::class);
-            $hasher->method('hash')->willReturn($hash->toString());
-            $validator = $this->createStub(PasswordValidator::class);
-            $validator->method('validate')->willReturn($case !== 'wrong');
+        $email = EmailAddress::fromString('member@example.test');
+        $user = User::invite(UserId::fromString(self::USER), $email, self::time());
+        $hash = PasswordHash::fromString(password_hash('fixture', PASSWORD_BCRYPT, ['cost' => 4]));
+        $user->activate($hash, self::time());
+        $users = $this->createMock(UserRepository::class);
+        $users->expects(self::once())->method('getById')->with($user->getId())->willReturn($user);
+        $users->expects($status === 200 ? self::once() : self::never())
+            ->method('replaceAuthenticationAuthority')->willReturn(true);
+        $transaction = $this->createStub(TransactionalUnitOfWork::class);
+        $transaction->method('commitTransactional')->willReturnCallback(static fn (callable $fn) => $fn());
+        $clock = $this->createStub(Clock::class);
+        $clock->method('now')->willReturn(self::time());
+        $hasher = $this->createStub(PasswordHasher::class);
+        $hasher->method('hash')->willReturn($hash->toString());
+        $validator = $this->createStub(PasswordValidator::class);
+        $validator->method('validate')->willReturn($case !== 'wrong');
 
-            return new PasswordManagement(
-                $users,
-                $this->createStub(PasswordResetGrantRepository::class),
-                new SessionRevocationService($this->createStub(RefreshSessionRepository::class)),
-                $transaction,
-                $clock,
-                $hasher,
-                $validator,
-                $hash,
-                $this->createStub(EventDispatcher::class)
-            );
-        };
+        return new PasswordManagement(
+            $users,
+            $this->createStub(PasswordResetGrantRepository::class),
+            new SessionRevocationService($this->createStub(RefreshSessionRepository::class)),
+            $transaction,
+            $clock,
+            $hasher,
+            $validator,
+            $hash,
+            $this->createStub(EventDispatcher::class)
+        );
     }
 
     /**
@@ -346,7 +360,7 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
             new AccountTransport(self::ORIGIN, false),
             new AccountReadResponder(new JSendResponseFactory($factory, $factory)),
             $clock,
-            static fn (): JwtDecoder => new JwtDecoder(str_repeat($rotated ? '2b' : '1a', 32)),
+            new JwtDecoder(str_repeat($rotated ? '2b' : '1a', 32)),
             static fn (): PdoConnectionInterface => $db
         );
     }
