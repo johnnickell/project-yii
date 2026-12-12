@@ -37,9 +37,11 @@ No scheduling is added here.
 Yii has no explicit React page routes, including `/`. After a true native route miss, an eligible `GET` or
 `HEAD` document request gets the shared HTML shell by default, including with a missing or wildcard-only `Accept`.
 A concrete `application/json` preference instead gets a redacted JSend `404`. HTML and JSON preferences are
-ranked by positive quality, with header order breaking ties. Reserved asset and operational paths are excluded.
-Configured routes and actual API routes still use Yii's own method handling. The shell responder uses Fight Common's `TemplateEngine` with the configured
-Twig renderer. The React host owns page selection, including Not Found, and same-document navigation. Its session
+ranked by positive quality, with header order breaking ties. An HTML range specifying UTF-8 matches the shell;
+other HTML charsets do not. Reserved asset and operational paths are excluded. Configured routes and actual API
+routes still use Yii's own method handling. The shell responder uses Fight Common's `TemplateEngine`. If the
+configured view root has no `account.twig`, only the shell falls back to the built-in Twig view. The React host
+owns page selection, including Not Found, and same-document navigation. Its session
 owner remains scoped to the workspace. Browser verification still requires a qualified HTTPS origin.
 See [client preparation](docs/account-setup.md#prepare-the-console-assets).
 

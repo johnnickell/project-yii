@@ -190,9 +190,10 @@ final class HttpApplicationProviderTest extends TestCase
         self::assertNotEmpty($provider->getDefinitions());
         self::assertSame([], $provider->getExtensions());
 
-        $container = new ConfiguredApplicationFactory($root)->createContainer(providerNames: [
-            'routing-policy', 'view-policy', 'http-application', 'fight-common-routing', 'fight-common-view'
-        ]);
+        $container = new ConfiguredApplicationFactory($root)->createContainer(
+            ['app.templates_path' => 'tests/Fixture/Http/configured-templates'],
+            ['routing-policy', 'view-policy', 'http-application', 'fight-common-routing', 'fight-common-view']
+        );
         $application = $container->get(Application::class);
         $home = $application->handle(new ServerRequest('GET', '/', ['Accept' => 'text/html']));
         self::assertSame(200, $home->getStatusCode());

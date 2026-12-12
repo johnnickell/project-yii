@@ -78,6 +78,13 @@ final class HttpApplicationJourneyTest extends TestCase
         self::assertSame(404, $outsideConfiguredRoute->getStatusCode());
         self::assertSame('application/json', $outsideConfiguredRoute->getHeaderLine('Content-Type'));
 
+        $document = $factory->createApplication($parameters)->handle(
+            new ServerRequest('GET', 'https://yii.example.test/unlisted')
+        );
+        self::assertSame(200, $document->getStatusCode());
+        self::assertSame('text/html; charset=utf-8', $document->getHeaderLine('Content-Type'));
+        self::assertStringContainsString('id="account-app"', (string) $document->getBody());
+
         $container = $factory->createContainer($parameters);
 
         self::assertInstanceOf(View::class, $container->get(ViewInterface::class));

@@ -59,6 +59,7 @@ use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
 use Fight\Common\Adapter\Middleware\Psr15\JSendErrorMiddleware;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
 use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
+use Fight\Common\Adapter\Templating\TwigEngine;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -71,6 +72,8 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use ReflectionClass;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
 use Yiisoft\Db\Pgsql\Connection;
 use Yiisoft\Di\ServiceProviderInterface;
 use Yiisoft\Middleware\Dispatcher\MiddlewareDispatcher;
@@ -118,7 +121,9 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 ResponseFactoryInterface $responses,
                 StreamFactoryInterface $streams
             ): AccountShellResponder => new AccountShellResponder(
-                $templates,
+                $templates->exists(AccountShellResponder::TEMPLATE) ? $templates : new TwigEngine(
+                    new Environment(new FilesystemLoader($this->context->root.'/resources/views'))
+                ),
                 $responses,
                 $streams,
                 function (): string|false {

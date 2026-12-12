@@ -79,6 +79,19 @@ final class AccountShellTest extends TestCase
     }
 
     /**
+     * Tests that the actual UTF-8 HTML representation outranks lower-quality JSON
+     */
+    public function testMatchingHtmlCharsetParticipatesInRanking(): void
+    {
+        $response = $this->shell(static fn (): false => false)->handle(new ServerRequest('GET', '/notapage', [
+            'Accept' => 'text/html;charset=utf-8;q=1, application/json;q=0.4'
+        ]));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('text/html; charset=utf-8', $response->getHeaderLine('Content-Type'));
+    }
+
+    /**
      * Negotiates true route misses regardless of namespace, without rendering a rejected document.
      */
     #[DataProvider('misses')]
@@ -97,6 +110,9 @@ final class AccountShellTest extends TestCase
     public static function misses(): iterable
     {
         yield 'JSON outside API' => ['GET', '/notapage', 'text/html;q=0.2, application/json;q=0.8', 'application/json'];
+        yield 'incompatible HTML charset' => [
+            'GET', '/notapage', 'text/html;charset=iso-8859-1;q=1, application/json;q=0.4', 'application/json'
+        ];
         yield 'JSON HEAD' => ['HEAD', '/api/v1/not/a/real/route', 'application/json', 'application/json'];
         yield 'JSON first on tie' => ['GET', '/notapage', 'application/json, text/html', 'application/json'];
         yield 'non-document method' => ['POST', '/notapage', '*/*', null];

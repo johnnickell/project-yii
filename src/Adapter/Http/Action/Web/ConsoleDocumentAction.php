@@ -69,8 +69,9 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
     {
         $best = '';
         $quality = 0.0;
+        $html = 'text/html(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?';
+        $pattern = '~^\s*('.$html.'|application/json)\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$~iD';
         foreach (explode(',', $request->getHeaderLine('Accept')) as $range) {
-            $pattern = '~^\s*(text/html|application/json)\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$~iD';
             if (preg_match($pattern, $range, $parts) !== 1) {
                 continue;
             }
