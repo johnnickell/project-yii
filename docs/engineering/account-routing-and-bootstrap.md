@@ -8,7 +8,9 @@ Arrows show request flow or the selected outcome. The browser selects a page onl
 
 ```mermaid
 flowchart TD
-    Router["Yii Router"] -->|Matched account API| Admit["AccountApiBoundary: check origin"]
+    Request["HTTP request"] --> Edge["Nginx: serve existing static files"]
+    Edge -->|Application request via PHP entry point| Router["Yii Router"]
+    Router -->|Matched account API| Admit["AccountApiBoundary: check origin"]
     Admit -->|Public or bearer read| Read["CsrfProofAction, FormSchemaAction or AccountIdentityAction"]
     Admit -->|Cookie mutation| Map["AccountMutationInput: check CSRF and validate body"]
     Admit -->|Bearer password change| Change["PasswordChangeAdmission: check target, charge budget, validate"]
@@ -25,12 +27,13 @@ flowchart TD
 
 | Decision | Source at the named revision |
 | --- | --- |
+| Web entry and static files | [Nginx](../../etc/docker/nginx/default.conf) serves existing static files. Directories such as `/` do not bypass [the PHP entry point](../../public/index.php); Yii receives the original request path and method. |
 | Native matching and terminal fallback | [`RoutingProvider::getDefinitions()`](../../src/Adapter/Container/RoutingProvider.php) declares the routes and matched middleware. [`HttpApplicationProvider::getDefinitions()`](../../src/Adapter/Container/HttpApplicationProvider.php) places the native router before the terminal `ConsoleDocumentAction` handler. |
 | Mutations stop before dispatch on refusal | [`AccountApiBoundary::admit()`](../../src/Adapter/Http/Middleware/Account/AccountApiBoundary.php) checks origin. [`AccountMutationInput::prepare()`](../../src/Adapter/Http/Middleware/Account/AccountMutationInput.php) selects the declared form. Cookie mutations verify CSRF before reading the body; [`PasswordChangeAdmission`](../../src/Adapter/Http/Middleware/Account/PasswordChangeAdmission.php) checks live bearer authority and charges the budget before decoding under the writer lock. |
 | Shell versus server 404 | [`ConsoleDocumentAction::handle()`](../../src/Adapter/Http/Action/Web/ConsoleDocumentAction.php) selects one fallback response for root, former SPA paths and unknown paths. HEAD is bodyless for both the shell and JSON response. [`AccountShellResponder::respond()`](../../src/Adapter/Http/Responder/Web/AccountShellResponder.php) uses the published template contract. |
 | Page selection | [`client/app.tsx`](../../client/app.tsx) defines the React Router catch-all and the single workspace session owner. An HTML miss can show Not Found without changing the original document's `200` status. |
 
-This view omits configured non-SPA routes, denied-response details and individual account service calls. None of the ten account API operations requires a named Permission. Public reads have no body rules; identity reads and password change use live bearer authority, while the other writes rely on their existing origin, CSRF and operation-specific admission.
+This view omits direct PHP entry-point requests, configured non-SPA routes, denied-response details and individual account service calls. None of the ten account API operations requires a named Permission. Public reads have no body rules; identity reads and password change use live bearer authority, while the other writes rely on their existing origin, CSRF and operation-specific admission.
 
 ## First-administrator responsibility split
 
