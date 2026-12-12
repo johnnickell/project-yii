@@ -35,6 +35,8 @@ final readonly class AccountPasswordPolicy
      */
     public function accepts(#[SensitiveParameter] string $password): bool
     {
+        // Verify the lazily loaded corpus before returning password guidance.
+        $length = strlen($this->corpus);
         if (
             preg_match('/\p{Lu}/u', $password) !== 1 || preg_match('/\p{Ll}/u', $password) !== 1
             || preg_match('/\p{N}/u', $password) !== 1 || preg_match('/[\p{P}\p{S}]/u', $password) !== 1
@@ -45,7 +47,6 @@ final readonly class AccountPasswordPolicy
         // Normalize only the lookup and scan the pinned fixed-width digest lines without early exit.
         $digest = hash('sha256', strtolower($password));
         $match = 0;
-        $length = strlen($this->corpus);
         for ($offset = 0; $offset < $length; $offset += 65) {
             $match |= (int) hash_equals($digest, substr($this->corpus, $offset, 64));
         }

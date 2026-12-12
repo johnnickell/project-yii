@@ -8,7 +8,7 @@ use App\Adapter\Account\RandomPasswordResetCredentials;
 use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Container\ProviderContext;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
-use App\Adapter\Http\Action\Api\PasswordRecoveryAction;
+use App\Adapter\Http\Action\Api\Password\PasswordRecoveryAction;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
 use App\Adapter\Persistence\Account\AccountSql;
@@ -35,7 +35,7 @@ use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
 use Fight\Common\Application\Error\Exception\StateConflict;
-use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
@@ -44,6 +44,8 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Yiisoft\Di\Container;
+use Yiisoft\Di\ContainerConfig;
 
 /**
  * Class PasswordRecoveryActionTest
@@ -63,7 +65,7 @@ final class PasswordRecoveryActionTest extends AccountDatabaseTestCase
     public function testGenericAcknowledgement(bool $conflict): void
     {
         $email = EmailAddress::fromString('member@example.test');
-        $commands = $this->createMock(SynchronousCommandBus::class);
+        $commands = $this->createMock(CommandBus::class);
         $execution = $commands->expects(self::once())->method('execute')->with(new RequestPasswordReset($email));
         if ($conflict) {
             $execution->willThrowException(new StateConflict());
@@ -198,13 +200,17 @@ final class PasswordRecoveryActionTest extends AccountDatabaseTestCase
         $transaction->method('commitTransactional')->willReturnCallback(static fn (callable $write) => $write());
         $sql = new AccountSql($db);
         $provider = new HttpApplicationProvider(new ProviderContext(dirname(__DIR__, 4), []));
-        $definition = $provider->getDefinitions()[RoutingCommandBus::class];
-        self::assertIsCallable($definition);
-        $bus = $definition($sql, new PolicyTransaction($transaction, $sql), new LocalInvitationCredentials(
-            static fn (): string => str_repeat('1a', 32)
-        ));
-        self::assertInstanceOf(RoutingCommandBus::class, $bus);
-        $bus->execute(new RequestPasswordReset(EmailAddress::fromString('unlisted@example.test')));
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(),
+            AccountSql::class                 => $sql,
+            PolicyTransaction::class          => new PolicyTransaction($transaction, $sql),
+            LocalInvitationCredentials::class => new LocalInvitationCredentials(
+                static fn (): string => str_repeat('1a', 32)
+            )
+        ]));
+        $commandBus = $container->get(CommandBus::class);
+        self::assertInstanceOf(RoutingCommandBus::class, $commandBus);
+        $commandBus->execute(new RequestPasswordReset(EmailAddress::fromString('unlisted@example.test')));
     }
 
     /**
@@ -222,7 +228,7 @@ final class PasswordRecoveryActionTest extends AccountDatabaseTestCase
      * Composes account behavior with independent budget and lifecycle test collaborators
      */
     private function action(
-        ?SynchronousCommandBus $commands = null,
+        ?CommandBus $commandBus = null,
         ?PasswordManagement $passwords = null,
         ?AccountRefreshSessions $sessions = null
     ): PasswordRecoveryAction {
@@ -232,14 +238,30 @@ final class PasswordRecoveryActionTest extends AccountDatabaseTestCase
         $policy = new AccountPasswordPolicy($digest, hash('sha256', $digest));
         $psr = new Psr17Factory();
 
-        return new PasswordRecoveryAction(
-            new AccountSessionResponder(new JSendResponseFactory($psr, $psr)),
-            new AccountAttemptBudget(static fn () => $db, $this->clock(), str_repeat('ab', 32)),
-            static fn (): SynchronousCommandBus => $commands ?? throw new LogicException('Unexpected dispatch.'),
-            static fn (): AccountPasswordPolicy => $policy,
-            static fn (): PasswordManagement => $passwords ?? throw new LogicException('Unexpected password write.'),
-            static fn (): AccountRefreshSessions => $sessions ?? throw new LogicException('Unexpected cookie lookup.')
-        );
+        if ($commandBus === null) {
+            $commandBus = $this->createMock(CommandBus::class);
+            $commandBus->expects(self::never())->method('execute');
+        }
+
+        $passwordManagement = $passwords ?? static function (): never {
+            throw new LogicException('Unexpected password write.');
+        };
+        $provider = new HttpApplicationProvider(new ProviderContext(dirname(__DIR__, 4), []));
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(),
+            AccountSessionResponder::class => new AccountSessionResponder(new JSendResponseFactory($psr, $psr)),
+            AccountAttemptBudget::class    => new AccountAttemptBudget(
+                static fn () => $db,
+                $this->clock(),
+                str_repeat('ab', 32)
+            ),
+            CommandBus::class              => $commandBus,
+            AccountPasswordPolicy::class   => $policy,
+            PasswordManagement::class      => $passwordManagement,
+            AccountRefreshSessions::class  => $sessions ?? new AccountRefreshSessions(new AccountSql($db))
+        ]));
+
+        return $container->get(PasswordRecoveryAction::class);
     }
 
     /**

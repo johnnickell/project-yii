@@ -281,11 +281,22 @@ Operator -> Yii account:deliver-invitations (reset scan, separate from bootstrap
 
 | Branch | Source |
 | --- | --- |
-| Change admission and dispatch | [ChangePasswordAction](../src/Adapter/Http/Action/Api/ChangePasswordAction.php) |
-| Reset browser admission and dispatch | [AccountMutationInput](../src/Adapter/Http/Middleware/Account/AccountMutationInput.php), [PasswordRecoveryAction](../src/Adapter/Http/Action/Api/PasswordRecoveryAction.php) |
-| Bounded reset scan, claim handoff and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [PasswordResetGrants](../src/Adapter/Persistence/Account/Repository/PasswordResetGrants.php), [MailpitPasswordResetProvider](../src/Adapter/Mail/Account/MailpitPasswordResetProvider.php) |
+| Change admission and dispatch | [ChangePasswordAction](../src/Adapter/Http/Action/Api/Password/ChangePasswordAction.php) |
+| Reset browser admission and dispatch | [AccountMutationInput](../src/Adapter/Http/Middleware/Account/AccountMutationInput.php), [PasswordRecoveryAction](../src/Adapter/Http/Action/Api/Password/PasswordRecoveryAction.php) |
+| Bounded reset scan, claim handoff and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [SqlPasswordResetGrantRepository](../src/Adapter/Persistence/Account/Repository/SqlPasswordResetGrantRepository.php), [MailpitPasswordResetProvider](../src/Adapter/Mail/Account/MailpitPasswordResetProvider.php) |
 
-The view omits validation details, retry timing and response cookie handling. A reset can become obsolete after
+`#[Validation('password_change')]` on `ChangePasswordAction::handle()` selects `AccountMutationInput::changePassword()`
+through `prepare()`, after bearer, JSON transport and budget admission. The mapper owns the rules for `current_password`,
+`password` and `password_confirmation`, including the shared confirmation check. The separate `AccountPasswordPolicy`
+checks composition and common passwords after decoding, before `PasswordManagement` can write. Reset request uses the
+configured synchronous command bus; password change and completion use `PasswordManagement` directly for their
+transaction-dependent results. Refused writes do not change account authority or sessions; charged attempts still count.
+
+The reset repository uses the configured Yii DB connection. It keeps precise SQL for atomic generation changes,
+the fenced authority checks and the ordered, bounded due and expiry scans. The worker passes only its written claim
+in memory to Mailpit; the committed claim, authority and latest generation are still read under the writer lock.
+
+The view omits retry timing and response cookie details. A reset can become obsolete after
 send authorization; an authorized SMTP call cannot be recalled. A lost acknowledgement is not proof that mail
 was not sent. Neither scheduling nor production mail is shown.
 

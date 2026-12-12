@@ -13,16 +13,17 @@ use App\Adapter\Mail\Account\MailpitPasswordResetProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
+use App\Adapter\Persistence\Account\PasswordResetDeliveryClaim;
 use App\Adapter\Persistence\Account\PolicyTransaction;
 use App\Adapter\Persistence\Account\Repository\BootstrapInvitations;
 use App\Adapter\Persistence\Account\Repository\FirstAdministratorReservation;
-use App\Adapter\Persistence\Account\Repository\PasswordResetGrants;
 use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
 use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
 use App\Adapter\Persistence\Account\Repository\PolicyAgentReferences;
 use App\Adapter\Persistence\Account\Repository\PolicyAuditRepository;
 use App\Adapter\Persistence\Account\Repository\PolicyUserReferences;
 use App\Adapter\Persistence\Account\Repository\RoleCatalog;
+use App\Adapter\Persistence\Account\Repository\SqlPasswordResetGrantRepository;
 use App\Adapter\Persistence\Account\UtcClock;
 use App\Application\AccessControl\Bootstrap\FirstAdministratorBootstrap;
 use Closure;
@@ -37,10 +38,12 @@ use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRole
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\InMemoryCommandRouter;
 use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
+use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
 use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Adapter\Messaging\Query\Routing\InMemoryQueryRouter;
 use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport;
@@ -82,6 +85,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 )),
             AccountPolicyCommand::class      => $this->policyCommand(...),
             FirstAdministratorCommand::class => $this->bootstrapCommand(...),
+            EventDispatcher::class           => ServiceAwareEventDispatcher::class,
             DeliverInvitationsCommand::class => $this->deliveryCommand(...)
         ];
     }
@@ -181,70 +185,80 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     /**
      * Registers the released invitation and reset workers with the paired private Mailpit service
      */
-    private function deliveryCommand(PdoConnectionInterface $db, AccountSql $sql): DeliverInvitationsCommand
-    {
-        $grants = new BootstrapInvitations($sql);
-        $audit = new PolicyAuditRepository($sql);
+    private function deliveryCommand(
+        PdoConnectionInterface $db,
+        AccountSql $sql,
+        EventDispatcher $eventDispatcher
+    ): DeliverInvitationsCommand {
+        $activationGrantRepository = new BootstrapInvitations($sql);
+        $auditRepository = new PolicyAuditRepository($sql);
         $clock = new UtcClock();
-        $events = new SimpleEventDispatcher();
         $transaction = new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql);
-        $router = new InMemoryCommandRouter();
+        $commandRouter = new InMemoryCommandRouter();
         $mailer = new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false'));
-        $router->registerHandler(
+        $commandRouter->registerHandler(
             ExpireInvitationDeliveryHandler::commandRegistration(),
-            new ExpireInvitationDeliveryHandler($grants, $transaction, $events, $audit)
+            new ExpireInvitationDeliveryHandler(
+                $activationGrantRepository,
+                $transaction,
+                $eventDispatcher,
+                $auditRepository
+            )
         );
-        $router->registerHandler(
+        $commandRouter->registerHandler(
             DeliverUserInvitationHandler::commandRegistration(),
             new DeliverUserInvitationHandler(
-                $grants,
+                $activationGrantRepository,
                 $transaction,
                 $this->credentials(),
-                new MailpitInvitationProvider(
-                    $mailer,
-                    $grants,
-                    $this->accountOrigin
-                ),
+                new MailpitInvitationProvider($mailer, $activationGrantRepository, $this->accountOrigin),
                 $clock,
-                $events,
-                $audit
+                $eventDispatcher,
+                $auditRepository
             )
         );
 
-        $users = new PendingAccountUsers($sql);
-        $resets = new PasswordResetGrants($sql);
-        $router->registerHandler(
+        $userRepository = new PendingAccountUsers($sql);
+        $deliveryClaim = new PasswordResetDeliveryClaim();
+        $passwordResetGrantRepository = new SqlPasswordResetGrantRepository($sql, $deliveryClaim);
+        $commandRouter->registerHandler(
             ExpirePasswordResetDeliveryHandler::commandRegistration(),
-            new ExpirePasswordResetDeliveryHandler($resets, $transaction, $events, $audit)
+            new ExpirePasswordResetDeliveryHandler(
+                $passwordResetGrantRepository,
+                $transaction,
+                $eventDispatcher,
+                $auditRepository
+            )
         );
-        $router->registerHandler(
+        $commandRouter->registerHandler(
             DeliverPasswordResetHandler::commandRegistration(),
             new DeliverPasswordResetHandler(
-                $resets,
+                $passwordResetGrantRepository,
                 $transaction,
                 new LocalInvitationCredentials(fn (): string|false => ($this->readFile)('var/password-reset.key')),
                 new MailpitPasswordResetProvider(
                     $mailer,
                     $sql,
-                    $resets,
+                    $passwordResetGrantRepository,
+                    $userRepository,
                     $clock,
                     $this->accountOrigin,
-                    $resets->takeWrittenClaim(...)
+                    $deliveryClaim
                 ),
                 $clock,
-                $events,
-                $users,
-                $audit
+                $eventDispatcher,
+                $userRepository,
+                $auditRepository
             )
         );
 
         return new DeliverInvitationsCommand(
             $sql,
             $clock,
-            $grants,
-            new FirstAdministratorReservation($sql, $users, $grants),
-            new RoutingCommandBus($router),
-            $resets
+            $activationGrantRepository,
+            new FirstAdministratorReservation($sql, $userRepository, $activationGrantRepository),
+            new RoutingCommandBus($commandRouter),
+            $passwordResetGrantRepository
         );
     }
 

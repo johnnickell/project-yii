@@ -49,6 +49,7 @@ final readonly class AccountMutationInput
             'login'                     => $this->login(...),
             'invitation_activation'     => $this->activation(...),
             'empty_account_mutation'    => $this->emptyMutation(...),
+            'password_change'           => $this->changePassword(...),
             'password_reset_request'    => $this->resetRequest(...),
             'password_reset_completion' => $this->resetCompletion(...)
         ];
@@ -98,25 +99,6 @@ final readonly class AccountMutationInput
     }
 
     /**
-     * Maps a replacement and confirmation after bearer, JSON transport and budget admission
-     *
-     * @return array{current: string, password: string}
-     */
-    public function changePassword(#[SensitiveParameter] ServerRequestInterface $request): array
-    {
-        $input = $this->decode($request, 32768);
-        $current = $input->current_password ?? null;
-        if (
-            count(get_object_vars($input)) !== 3 || !is_string($current) || $current === ''
-            || mb_strlen($current, 'UTF-8') > 128
-        ) {
-            throw new InvalidInput();
-        }
-
-        return ['current' => $current, 'password' => $this->confirmed($input)];
-    }
-
-    /**
      * Requires an empty JSON object for a cookie-only operation
      *
      * @return array{}
@@ -128,6 +110,25 @@ final readonly class AccountMutationInput
         }
 
         return [];
+    }
+
+    /**
+     * Maps a replacement and confirmation after bearer, JSON transport and budget admission
+     *
+     * @return array{currentPassword: string, newPassword: string}
+     */
+    private function changePassword(#[SensitiveParameter] ServerRequestInterface $request): array
+    {
+        $input = $this->decode($request, 32768);
+        $currentPassword = $input->current_password ?? null;
+        if (
+            count(get_object_vars($input)) !== 3 || !is_string($currentPassword) || $currentPassword === ''
+            || mb_strlen($currentPassword, 'UTF-8') > 128
+        ) {
+            throw new InvalidInput();
+        }
+
+        return ['currentPassword' => $currentPassword, 'newPassword' => $this->confirmed($input)];
     }
 
     /**

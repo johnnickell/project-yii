@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Action\Api;
+namespace App\Adapter\Http\Action\Api\Password;
 
 use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Account\AccountTransport;
@@ -11,11 +11,6 @@ use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\Repository\AccountRefreshSessions;
-use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
-use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
-use App\Adapter\Persistence\Account\Repository\RoleCatalog;
-use Closure;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\CurrentPrincipalProvider;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -38,11 +33,6 @@ final readonly class ChangePasswordAction
 {
     /**
      * Constructs ChangePasswordAction
-     *
-     * @phpstan-param Closure(): TokenDecoder $decoder
-     * @phpstan-param Closure(): AccountSql $writer
-     * @phpstan-param Closure(): AccountPasswordPolicy $policy
-     * @phpstan-param Closure(): PasswordManagement $passwords
      */
     public function __construct(
         private AccountTransport $transport,
@@ -50,10 +40,11 @@ final readonly class ChangePasswordAction
         private AccountSessionResponder $response,
         private AccountAttemptBudget $budget,
         private Clock $clock,
-        private Closure $decoder,
-        private Closure $writer,
-        private Closure $policy,
-        private Closure $passwords
+        private TokenDecoder $tokenDecoder,
+        private AccountSql $accountWriter,
+        private AuthoritativePrincipalResolver $principalResolver,
+        private AccountPasswordPolicy $passwordPolicy,
+        private PasswordManagement $passwordManagement
     ) {
     }
 
@@ -63,34 +54,31 @@ final readonly class ChangePasswordAction
     #[Validation('password_change')]
     public function handle(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
-        $context = new BearerAccountContext($request, $this->decoder, $this->clock);
+        $context = new BearerAccountContext($request, $this->tokenDecoder, $this->clock);
         $context->getAuthenticationContext();
-        $sql = ($this->writer)();
-        $permissions = new PermissionCatalog($sql);
-        $principals = new CurrentPrincipalProvider($context, new AuthoritativePrincipalResolver(
-            new PendingAccountUsers($sql),
-            new AccountRefreshSessions($sql),
-            new RoleCatalog($sql, $permissions),
-            $permissions,
-            $this->clock
-        ));
+        $principalProvider = new CurrentPrincipalProvider($context, $this->principalResolver);
 
-        return $sql->withWriterLock(function () use ($request, $principals): ResponseInterface {
+        return $this->accountWriter->withWriterLock(function () use ($request, $principalProvider): ResponseInterface {
             try {
-                $principal = $principals->getCurrentPrincipal();
+                $principal = $principalProvider->getCurrentPrincipal();
             } catch (PrincipalResolutionException) {
                 throw new AuthenticationRequired();
             }
 
             $this->transport->assertJsonMutation($request);
             $this->budget->admit('password_change', $request->getServerParams()['REMOTE_ADDR'] ?? null);
-            $input = $this->input->changePassword($request);
-            if (!($this->policy)()->accepts($input['password'])) {
+            /** @var array{currentPassword: string, newPassword: string} $passwordChange */
+            $passwordChange = $this->input->prepare($request, 'handle', self::class)->getAttribute(Validation::class);
+            if (!$this->passwordPolicy->accepts($passwordChange['newPassword'])) {
                 return $this->response->passwordRefused();
             }
 
             try {
-                ($this->passwords)()->changePassword($principal->getUserId(), $input['current'], $input['password']);
+                $this->passwordManagement->changePassword(
+                    $principal->getUserId(),
+                    $passwordChange['currentPassword'],
+                    $passwordChange['newPassword']
+                );
             } catch (AuthenticationRequired) {
                 throw new StateConflict();
             }

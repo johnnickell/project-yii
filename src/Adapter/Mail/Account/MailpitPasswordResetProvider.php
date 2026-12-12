@@ -6,17 +6,16 @@ namespace App\Adapter\Mail\Account;
 
 use App\Adapter\Account\AccountOrigin;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
-use Closure;
+use App\Adapter\Persistence\Account\PasswordResetDeliveryClaim;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
-use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetCredential;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use LogicException;
 use SensitiveParameter;
 use Symfony\Component\Mailer\MailerInterface;
@@ -33,16 +32,15 @@ final readonly class MailpitPasswordResetProvider implements CredentialDeliveryP
 
     /**
      * Constructs MailpitPasswordResetProvider
-     *
-     * @phpstan-param Closure(): ?CredentialDeliveryClaimToken $takeWrittenClaim
      */
     public function __construct(
         private MailerInterface $mailer,
-        private AccountSql $sql,
-        private PasswordResetGrantRepository $grants,
+        private AccountSql $accountWriter,
+        private PasswordResetGrantRepository $passwordResetGrantRepository,
+        private UserRepository $userRepository,
         private Clock $clock,
         string|false $origin,
-        private Closure $takeWrittenClaim
+        private PasswordResetDeliveryClaim $deliveryClaim
     ) {
         if (!AccountOrigin::isValid($origin)) {
             throw new LogicException('Set the verified local HTTPS origin before reset delivery.');
@@ -54,7 +52,7 @@ final readonly class MailpitPasswordResetProvider implements CredentialDeliveryP
     /** @inheritDoc */
     public function deliver(#[SensitiveParameter] CredentialDeliveryInvocation $invocation): CredentialDeliveryOutcome
     {
-        $claim = ($this->takeWrittenClaim)();
+        $claim = $this->deliveryClaim->take();
         if (
             $claim === null || $invocation->getPurpose() !== 'password_reset'
             || $invocation->getActivationOrigin() !== null
@@ -63,25 +61,26 @@ final readonly class MailpitPasswordResetProvider implements CredentialDeliveryP
         }
 
         // Serialize the final authorization read, not the SMTP call.
-        $mail = $this->sql->withWriterLock(function () use ($invocation, $claim): ?Email {
-            $id = PasswordResetDeliveryId::fromString($invocation->getIdempotencyId());
-            $grant = $this->grants->getByDeliveryId($id);
-            $at = $this->clock->now();
+        $mail = $this->accountWriter->withWriterLock(function () use ($invocation, $claim): ?Email {
+            $deliveryId = PasswordResetDeliveryId::fromString($invocation->getIdempotencyId());
+            $grant = $this->passwordResetGrantRepository->getByDeliveryId($deliveryId);
+            $effectiveAt = $this->clock->now();
             $delivery = $grant?->getDelivery();
             $recipient = $invocation->getEmail()->canonical();
             $credential = PasswordResetCredential::fromString($invocation->getCredential());
             if (
-                $grant === null || $delivery === null || !$grant->isUsableAt($at)
-                || $this->grants->getLatestByUserId($grant->getUserId())?->getId()->equals($grant->getId()) !== true
+                $grant === null || $delivery === null || !$grant->isUsableAt($effectiveAt)
+                || $this->passwordResetGrantRepository->getLatestByUserId($grant->getUserId())
+                    ?->getId()->equals($grant->getId()) !== true
                 || $delivery->getStatus() !== CredentialDeliveryStatus::CLAIMED
                 || $delivery->getClaimToken()?->equals($claim) !== true
-                || $delivery->getLeaseUntil() <= $at || $delivery->getEmail()->canonical() !== $recipient
+                || $delivery->getLeaseUntil() <= $effectiveAt || $delivery->getEmail()->canonical() !== $recipient
                 || !$grant->matchesCredential($credential)
             ) {
                 return null;
             }
 
-            $user = new PendingAccountUsers($this->sql)->getById($grant->getUserId());
+            $user = $this->userRepository->getById($grant->getUserId());
             if ($user === null || !$grant->isAuthorizedBy($user) || $user->getEmail()->canonical() !== $recipient) {
                 return null;
             }

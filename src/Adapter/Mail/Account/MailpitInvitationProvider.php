@@ -31,7 +31,7 @@ final readonly class MailpitInvitationProvider implements CredentialDeliveryProv
      */
     public function __construct(
         private MailerInterface $mailer,
-        private ActivationGrantRepository $grants,
+        private ActivationGrantRepository $activationGrantRepository,
         string|false $origin
     ) {
         if (!AccountOrigin::isValid($origin)) {
@@ -48,13 +48,13 @@ final readonly class MailpitInvitationProvider implements CredentialDeliveryProv
             return CredentialDeliveryOutcome::PERMANENT_FAILURE;
         }
 
-        $id = ActivationDeliveryId::fromString($invocation->getIdempotencyId());
-        $grant = $this->grants->getByDeliveryId($id);
+        $deliveryId = ActivationDeliveryId::fromString($invocation->getIdempotencyId());
+        $grant = $this->activationGrantRepository->getByDeliveryId($deliveryId);
         $credential = ActivationCredential::fromString($invocation->getCredential());
         $recipient = $invocation->getEmail()->canonical();
         if (
             $grant === null || !$grant->isIssued() || $grant->getOrigin() !== ActivationOrigin::PRIVATE_INVITATION
-            || !$grant->ownsDelivery($id, $grant->getUserId())
+            || !$grant->ownsDelivery($deliveryId, $grant->getUserId())
             || $grant->getDelivery()->getStatus() !== CredentialDeliveryStatus::CLAIMED
             || $grant->getDelivery()->getEmail()->canonical() !== $recipient || !$grant->matchesCredential($credential)
         ) {
