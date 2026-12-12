@@ -20,7 +20,8 @@ verification to `./bin/build` for pushes and pull requests targeting `develop`, 
 ## Commands
 
 - `./bin/console list` runs the Yii-native console. See [account setup](docs/account-setup.md) for explicit
-  PostgreSQL migrations, managed policy, first-administrator recovery, and manual invitation delivery to local Mailpit.
+  PostgreSQL migrations, managed policy, first-administrator recovery, and manual invitation and password-reset
+  delivery to local Mailpit.
 - `./bin/phpunit` runs all configured PHPUnit suites in the running application container; pass `--testsuite Unit`
   for a focused run.
 - `./bin/build` is the complete noninteractive quality gate used locally and by GitHub Actions. It requires the

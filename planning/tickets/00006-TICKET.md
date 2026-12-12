@@ -63,7 +63,7 @@ this hold applies to affected adoption work only.
 | 1 | [TASK-00017](../tasks/00017-TASK.md) | Prepare Yii and Apply Managed Policy | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | done | — | https://github.com/johnnickell/project-yii/pull/36 |
 | 2 | [TASK-00018](../tasks/00018-TASK.md) | Invite the First Administrator | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | done | [TASK-00017](../tasks/00017-TASK.md) | https://github.com/johnnickell/project-yii/pull/37 |
 | 3 | [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In Through the Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | done | [TASK-00018](../tasks/00018-TASK.md) | https://github.com/johnnickell/project-yii/pull/43 |
-| 4 | [TASK-00020](../tasks/00020-TASK.md) | Change or Recover a Password | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | in-progress | [TASK-00019](../tasks/00019-TASK.md) | — |
+| 4 | [TASK-00020](../tasks/00020-TASK.md) | Change or Recover a Password | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md) | — |
 | 5 | [TASK-00021](../tasks/00021-TASK.md) | View and Revoke Own Sessions | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — |
 | 6 | [TASK-00022](../tasks/00022-TASK.md) | Schedule Invitation and Reset Delivery | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | ready-for-agent | [TASK-00018](../tasks/00018-TASK.md), [TASK-00020](../tasks/00020-TASK.md) | — |
 <!-- /planning:children -->
@@ -75,5 +75,6 @@ The owner accepted the six-TASK decomposition, TASK-00017 through TASK-00022, un
 and managed-policy setup slice. [TASK-00018](../tasks/00018-TASK.md) completed independent Review and QA for
 first-administrator issuance, recovery and bounded manual invitation delivery to local Mailpit.
 [TASK-00019](../tasks/00019-TASK.md) completed independent Review and QA for activation, sign-in, session
-restoration and sign-out through the Yii console. This TICKET stays open for password recovery and change,
-self-service session management, and scheduled delivery.
+restoration and sign-out through the Yii console. [TASK-00020](../tasks/00020-TASK.md) completed independent
+Review and QA for password change, recovery, and bounded manual reset delivery. This TICKET stays open for
+self-service session management and scheduled delivery.
