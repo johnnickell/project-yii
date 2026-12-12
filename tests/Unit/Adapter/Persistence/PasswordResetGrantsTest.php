@@ -72,7 +72,10 @@ final class PasswordResetGrantsTest extends AccountDatabaseTestCase
 
         self::assertTrue($repository->add($issued));
         self::assertFalse($repository->replace($issued, $delivered));
+        self::assertNull($repository->takeWrittenClaim());
         self::assertTrue($repository->replace($issued, $claimed));
+        self::assertTrue($repository->takeWrittenClaim()?->equals($token));
+        self::assertNull($repository->takeWrittenClaim());
         self::assertTrue($repository->replace($claimed, $delivered));
         self::assertTrue($repository->replace($delivered, $consumed));
         self::assertFalse($repository->replace($delivered, $consumed));

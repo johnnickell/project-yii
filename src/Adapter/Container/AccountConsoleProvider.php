@@ -50,7 +50,7 @@ use Yiisoft\Di\ServiceProviderInterface;
 /**
  * Class AccountConsoleProvider
  *
- * Registers only local account policy, first-administrator and invitation delivery console commands.
+ * Registers only local account policy, first-administrator and credential delivery console commands.
  */
 final readonly class AccountConsoleProvider implements ServiceProviderInterface
 {
@@ -223,7 +223,14 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 $resets,
                 $transaction,
                 new LocalInvitationCredentials(fn (): string|false => ($this->readFile)('var/password-reset.key')),
-                new MailpitPasswordResetProvider($mailer, $sql, $resets, $clock, $this->accountOrigin),
+                new MailpitPasswordResetProvider(
+                    $mailer,
+                    $sql,
+                    $resets,
+                    $clock,
+                    $this->accountOrigin,
+                    $resets->takeWrittenClaim(...)
+                ),
                 $clock,
                 $events,
                 $users,

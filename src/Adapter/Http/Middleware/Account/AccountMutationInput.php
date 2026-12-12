@@ -98,13 +98,12 @@ final readonly class AccountMutationInput
     }
 
     /**
-     * Maps a replacement and confirmation after live bearer admission
+     * Maps a replacement and confirmation after bearer, JSON transport and budget admission
      *
      * @return array{current: string, password: string}
      */
     public function changePassword(#[SensitiveParameter] ServerRequestInterface $request): array
     {
-        $this->transport->assertJsonMutation($request);
         $input = $this->decode($request, 32768);
         $current = $input->current_password ?? null;
         if (

@@ -8,6 +8,7 @@ use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\StoredPasswordResetGrant;
 use DateTimeImmutable;
 use DateTimeZone;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\DueCredentialDelivery;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Exception\CredentialDeliveryTransitionException;
@@ -24,7 +25,7 @@ use LogicException;
  *
  * Keeps reset generations and delivery claims under the same writer fence as User authority.
  */
-final readonly class PasswordResetGrants implements PasswordResetGrantRepository
+final class PasswordResetGrants implements PasswordResetGrantRepository
 {
     private const string TABLE = 'account_password_reset';
     private const string ELIGIBLE = <<<'SQL'
@@ -38,11 +39,26 @@ final readonly class PasswordResetGrants implements PasswordResetGrantRepository
             AND g.status IN ('pending', 'retry_pending', 'claimed')
         SQL;
 
+    private ?CredentialDeliveryClaimToken $writtenClaim = null;
+
     /**
      * Constructs PasswordResetGrants
      */
-    public function __construct(private AccountSql $sql)
+    public function __construct(private readonly AccountSql $sql)
     {
+    }
+
+    /**
+     * Returns and clears this worker's written token; Mailpit must still verify the committed claim
+     *
+     * @phpstan-impure
+     */
+    public function takeWrittenClaim(): ?CredentialDeliveryClaimToken
+    {
+        $claim = $this->writtenClaim;
+        $this->writtenClaim = null;
+
+        return $claim;
     }
 
     /** @inheritDoc */
@@ -151,6 +167,7 @@ final readonly class PasswordResetGrants implements PasswordResetGrantRepository
         }
 
         $this->sql->update(self::TABLE, $predecessor->getId()->toString(), $this->record($replacement));
+        $this->writtenClaim = $replacement->getDelivery()->getClaimToken();
 
         return true;
     }

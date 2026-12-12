@@ -300,11 +300,13 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 static fn (): AccountRefreshSessions => new AccountRefreshSessions($container->get(AccountSql::class))
             ),
             ChangePasswordAction::class       => fn (
+                AccountTransport $transport,
                 AccountMutationInput $input,
                 JSendResponseFactory $responses,
                 AccountAttemptBudget $budget,
                 ContainerInterface $container
             ): ChangePasswordAction => new ChangePasswordAction(
+                $transport,
                 $input,
                 new AccountSessionResponder($responses),
                 $budget,

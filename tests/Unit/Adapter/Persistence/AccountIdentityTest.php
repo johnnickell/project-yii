@@ -32,6 +32,9 @@ use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Error\Exception\InvalidInput;
+use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Error\Exception\RateLimitExceeded;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
@@ -130,7 +133,12 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
     #[DataProvider('passwordChangeCases')]
     public function testPasswordChangeUsesLivePrincipal(string $case, int $status): void
     {
-        [$budgetDb] = $this->database(false);
+        [$budgetDb, $budgetQuery] = $this->database(false);
+        if (in_array($status, [403, 429], true)) {
+            $budgetQuery->expects($status === 429 ? self::once() : self::never())->method('queryScalar')
+                ->willReturn(self::time()->getTimestamp());
+        }
+
         $clock = $this->createStub(Clock::class);
         $clock->method('now')->willReturn(self::time());
         $db = $this->createStub(PdoConnectionInterface::class);
@@ -142,8 +150,10 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
         });
         $factory = new Psr17Factory();
         $digest = hash('sha256', 'common123!')."\n";
+        $transport = new AccountTransport(self::ORIGIN, false);
         $action = new ChangePasswordAction(
-            new AccountMutationInput(new AccountTransport(self::ORIGIN, false), $clock),
+            $transport,
+            new AccountMutationInput($transport, $clock),
             new AccountSessionResponder(new JSendResponseFactory($factory, $factory)),
             new AccountAttemptBudget(static fn () => $budgetDb, $clock, str_repeat('ab', 32)),
             $clock,
@@ -156,14 +166,22 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
         $request = new ServerRequest('POST', self::ORIGIN.'/api/v1/auth/password/change', [
             'Authorization' => 'Bearer '.$this->token(),
             'Origin'        => self::ORIGIN,
-            'Content-Type'  => 'application/json'
-        ], json_encode([
+            'Content-Type'  => $status === 403 ? 'text/plain' : 'application/json'
+        ], in_array($status, [400, 403, 429], true) ? '{' : json_encode([
             'current_password'      => 'fixture',
             'password'              => $replacement,
             'password_confirmation' => $replacement
         ], JSON_THROW_ON_ERROR), '1.1', ['REMOTE_ADDR' => '127.0.0.1']);
-        if ($status === 401 || $status === 409) {
-            $this->expectException($status === 401 ? AuthenticationRequired::class : StateConflict::class);
+        $exception = match ($status) {
+            400 => InvalidInput::class,
+            401 => AuthenticationRequired::class,
+            403 => PermissionDenied::class,
+            409 => StateConflict::class,
+            429 => RateLimitExceeded::class,
+            default => null
+        };
+        if ($exception !== null) {
+            $this->expectException($exception);
         }
 
         $response = $action->handle($request);
@@ -175,6 +193,9 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
     public static function passwordChangeCases(): iterable
     {
         yield 'revoked principal' => ['revoked', 401];
+        yield 'malformed input with available budget' => ['authoritative', 400];
+        yield 'transport refused before budget' => ['authoritative', 403];
+        yield 'exhausted budget before malformed input' => ['authoritative', 429];
         yield 'not accepted by password policy' => ['common', 422];
         yield 'current password mismatch' => ['wrong', 409];
         yield 'changed by current principal' => ['authoritative', 200];

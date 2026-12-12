@@ -60,7 +60,8 @@ final class PasswordResetDeliveryTest extends AccountDatabaseTestCase
             new AccountSql($db),
             $this->createStub(PasswordResetGrantRepository::class),
             $this->clock(),
-            false
+            false,
+            static fn (): ?CredentialDeliveryClaimToken => null
         );
     }
 
@@ -92,10 +93,20 @@ final class PasswordResetDeliveryTest extends AccountDatabaseTestCase
         $mailer = $this->createMock(MailerInterface::class);
         $mail = $mailer->expects($send ? self::once() : self::never())->method('send');
         if ($send) {
-            $mail->with(self::callback(static fn (Email $message): bool => str_contains(
-                $message->getTextBody() ?? '',
-                self::ORIGIN.'/reset-password/complete#user_id='.self::ROLE.'&credential='
-            ) && $message->getTo()[0]->getAddress() === 'member@example.test'));
+            $released = false;
+            $command->method('queryScalar')->willReturnCallback(static function () use (&$released): bool {
+                $released = true;
+
+                return true;
+            });
+            $mail->willReturnCallback(static function (Email $message) use (&$released): void {
+                self::assertTrue($released, 'The writer lock must be released before mail is sent.');
+                self::assertStringContainsString(
+                    self::ORIGIN.'/reset-password/complete#user_id='.self::ROLE.'&credential=',
+                    $message->getTextBody() ?? ''
+                );
+                self::assertSame('member@example.test', $message->getTo()[0]->getAddress());
+            });
         }
 
         $provider = new MailpitPasswordResetProvider(
@@ -103,7 +114,12 @@ final class PasswordResetDeliveryTest extends AccountDatabaseTestCase
             new AccountSql($db),
             $grants,
             $this->clock(),
-            self::ORIGIN
+            self::ORIGIN,
+            static fn (): ?CredentialDeliveryClaimToken => match ($case) {
+                'another claim' => CredentialDeliveryClaimToken::generate(),
+                'no claim' => null,
+                default => $token
+            }
         );
         $outcome = $provider->deliver(new CredentialDeliveryInvocation(
             $case === 'wrong purpose' ? 'email_change' : 'password_reset',
@@ -120,6 +136,8 @@ final class PasswordResetDeliveryTest extends AccountDatabaseTestCase
     public static function deliveryCases(): iterable
     {
         yield 'current' => ['current', true];
+        yield 'different claim' => ['another claim', false];
+        yield 'no claim from this attempt' => ['no claim', false];
         yield 'wrong purpose' => ['wrong purpose', false];
         yield 'obsolete' => ['obsolete', false];
         yield 'inactive now' => ['disabled', false];

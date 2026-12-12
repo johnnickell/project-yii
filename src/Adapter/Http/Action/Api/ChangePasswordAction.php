@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Action\Api;
 
 use App\Adapter\Http\Account\AccountPasswordPolicy;
+use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BearerAccountContext;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
@@ -44,6 +45,7 @@ final readonly class ChangePasswordAction
      * @phpstan-param Closure(): PasswordManagement $passwords
      */
     public function __construct(
+        private AccountTransport $transport,
         private AccountMutationInput $input,
         private AccountSessionResponder $response,
         private AccountAttemptBudget $budget,
@@ -80,8 +82,9 @@ final readonly class ChangePasswordAction
                 throw new AuthenticationRequired();
             }
 
-            $input = $this->input->changePassword($request);
+            $this->transport->assertJsonMutation($request);
             $this->budget->admit('password_change', $request->getServerParams()['REMOTE_ADDR'] ?? null);
+            $input = $this->input->changePassword($request);
             if (!($this->policy)()->accepts($input['password'])) {
                 return $this->response->passwordRefused();
             }

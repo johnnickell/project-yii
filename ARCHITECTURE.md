@@ -27,10 +27,12 @@ limits, then call the released authentication or session lifecycle on one fenced
 audit. The login email limit commits on a separate connection, so a rejected password still counts. Successful
 activation and login replace both cookies; refresh replaces only the refresh cookie. The bounded refresh conflict
 returns no access token or cookie change; cookie clearing after a server failure does not assert revocation.
-Password change uses the live bearer principal. Reset completion uses one current possession proof, not the
-refresh cookie. AccessControl controls both transitions and revokes the target's sessions in the same transaction.
-Yii checks the current recovery generation and issuing authority under the account writer fence. The manual
-worker rechecks the claimed generation before sending outside a transaction. No scheduling is added here.
+Password change uses the live bearer principal and charges its budget after JSON transport admission but before
+decoding. Reset completion uses one current possession proof, not the refresh cookie. AccessControl controls both
+transitions and revokes the target's sessions in the same transaction. The manual worker verifies its exact claim,
+latest recovery generation and issuing authority under a short writer lock. It releases that lock before calling
+Mailpit outside the transaction. See the [password flow](docs/account-setup.md#password-change-and-recovery-flow).
+No scheduling is added here.
 
 Yii retains the original native method boundaries at `/login`, `/activate` and `/account`. These matched
 routes serve the shell when a document explicitly accepts HTML, even if it lists JSON at a higher quality.
