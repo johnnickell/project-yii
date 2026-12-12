@@ -34,6 +34,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Tester\CommandTester;
 use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
 use Yiisoft\Db\Pgsql\Connection;
+use Yiisoft\Di\BuildingException;
 use Yiisoft\Di\Container;
 use Yiisoft\Di\ContainerConfig;
 
@@ -193,6 +194,32 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
         $policy = new CommandTester($container->get(AccountPolicyCommand::class));
         self::assertSame(0, $migration->execute([]));
         self::assertSame(0, $policy->execute(['operation' => 'preview']));
+    }
+
+    /**
+     * Refuses to initialize the delivery worker before it can scan queued work
+     */
+    #[DataProvider('invalidDeliveryOrigins')]
+    public function testDeliveryWorkerRequiresHttpsOrigin(string|false $origin): void
+    {
+        $provider = new AccountConsoleProvider(static fn (): false => false, $origin);
+        $db = $this->createMock(PdoConnectionInterface::class);
+        $db->expects(self::never())->method('createCommand');
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(),
+            PdoConnectionInterface::class => $db
+        ]));
+
+        $this->expectException(BuildingException::class);
+        $this->expectExceptionMessage('Set YII_ACCOUNT_ORIGIN to the verified HTTPS origin');
+        $container->get(DeliverInvitationsCommand::class);
+    }
+
+    /** @return iterable<string, array{string|false}> */
+    public static function invalidDeliveryOrigins(): iterable
+    {
+        yield 'unset' => [false];
+        yield 'not HTTPS' => ['http://yii.example.test'];
     }
 
     /**

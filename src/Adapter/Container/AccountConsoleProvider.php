@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Container;
 
+use App\Adapter\Account\AccountOrigin;
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
 use App\Adapter\Console\DeliverInvitationsCommand;
@@ -44,6 +45,7 @@ use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use LogicException;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport;
 use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
@@ -322,6 +324,10 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
         SynchronousCommandBus $commandBus,
         SqlPasswordResetGrantRepository $passwordResetGrantRepository
     ): DeliverInvitationsCommand {
+        if (!AccountOrigin::isValid($this->accountOrigin)) {
+            throw new LogicException('Set YII_ACCOUNT_ORIGIN to the verified HTTPS origin before invitation delivery.');
+        }
+
         return new DeliverInvitationsCommand(
             $sql,
             $clock,
