@@ -18,7 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check host PHP CLI prerequisite
-        run: php -r 'exit(PHP_VERSION_ID >= 80300 && extension_loaded("posix") ? 0 : 1);'
+        run: |-
+          php -r 'exit(PHP_VERSION_ID >= 80300 && extension_loaded("posix") ? 0 : 1);'
       - name: Prepare the running environment
         run: ./bin/up
       - name: Install the locked development dependencies
