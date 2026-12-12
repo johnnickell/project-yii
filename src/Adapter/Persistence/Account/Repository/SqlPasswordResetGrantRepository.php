@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Persistence\Account\Repository;
 
 use App\Adapter\Persistence\Account\AccountSql;
+use App\Adapter\Persistence\Account\PasswordResetDeliveryClaim;
 use App\Adapter\Persistence\Account\StoredPasswordResetGrant;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -21,11 +22,11 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use LogicException;
 
 /**
- * Class PasswordResetGrants
+ * Class SqlPasswordResetGrantRepository
  *
  * Keeps reset generations and delivery claims under the same writer fence as User authority.
  */
-final class PasswordResetGrants implements PasswordResetGrantRepository
+final readonly class SqlPasswordResetGrantRepository implements PasswordResetGrantRepository
 {
     private const string TABLE = 'account_password_reset';
     private const string ELIGIBLE = <<<'SQL'
@@ -39,30 +40,17 @@ final class PasswordResetGrants implements PasswordResetGrantRepository
             AND g.status IN ('pending', 'retry_pending', 'claimed')
         SQL;
 
-    private ?CredentialDeliveryClaimToken $writtenClaim = null;
-
     /**
-     * Constructs PasswordResetGrants
+     * Constructs SqlPasswordResetGrantRepository
      */
-    public function __construct(private readonly AccountSql $sql)
-    {
-    }
-
-    /**
-     * Returns and clears this worker's written token; Mailpit must still verify the committed claim
-     *
-     * @phpstan-impure
-     */
-    public function takeWrittenClaim(): ?CredentialDeliveryClaimToken
-    {
-        $claim = $this->writtenClaim;
-        $this->writtenClaim = null;
-
-        return $claim;
+    public function __construct(
+        private AccountSql $sql,
+        private PasswordResetDeliveryClaim $deliveryClaim = new PasswordResetDeliveryClaim()
+    ) {
     }
 
     /** @inheritDoc */
-    public function findDue(DateTimeImmutable $at, int $limit): array
+    public function findDue(DateTimeImmutable $effectiveAt, int $limit): array
     {
         $base = self::ELIGIBLE;
         $eligible = "CASE WHEN g.status = 'claimed' THEN g.lease_until ELSE g.due_at END";
@@ -71,7 +59,11 @@ final class PasswordResetGrants implements PasswordResetGrantRepository
             SELECT g.delivery_id, g.user_id, g.revision, g.status, $eligible AS eligible
             $base AND g.expires_at > :at AND $eligible <= :due ORDER BY eligible, g.delivery_id LIMIT :limit
             SQL,
-            ['at' => $this->instant($at) ?? '', 'due' => $this->instant($at) ?? '', 'limit' => $this->limit($limit)]
+            [
+                'at'    => $this->instant($effectiveAt) ?? '',
+                'due'   => $this->instant($effectiveAt) ?? '',
+                'limit' => $this->limit($limit)
+            ]
         );
 
         return array_map(static fn (array $row): DueCredentialDelivery => new DueCredentialDelivery(
@@ -85,7 +77,7 @@ final class PasswordResetGrants implements PasswordResetGrantRepository
     }
 
     /** @inheritDoc */
-    public function findExpired(DateTimeImmutable $at, int $limit): array
+    public function findExpired(DateTimeImmutable $effectiveAt, int $limit): array
     {
         $base = self::ELIGIBLE;
         $rows = $this->sql->all(
@@ -93,7 +85,7 @@ final class PasswordResetGrants implements PasswordResetGrantRepository
             SELECT g.delivery_id, g.user_id, g.revision, g.status, g.expires_at
             $base AND g.expires_at <= :at ORDER BY g.expires_at, g.delivery_id LIMIT :limit
             SQL,
-            ['at' => $this->instant($at) ?? '', 'limit' => $this->limit($limit)]
+            ['at' => $this->instant($effectiveAt) ?? '', 'limit' => $this->limit($limit)]
         );
 
         return array_map(static fn (array $row): ExpiredCredentialDelivery => new ExpiredCredentialDelivery(
@@ -167,7 +159,7 @@ final class PasswordResetGrants implements PasswordResetGrantRepository
         }
 
         $this->sql->update(self::TABLE, $predecessor->getId()->toString(), $this->record($replacement));
-        $this->writtenClaim = $replacement->getDelivery()->getClaimToken();
+        $this->deliveryClaim->record($replacement->getDelivery()->getClaimToken());
 
         return true;
     }
@@ -366,8 +358,8 @@ final class PasswordResetGrants implements PasswordResetGrantRepository
     /**
      * Normalizes optional SQL timestamps without losing precision
      */
-    private function instant(?DateTimeImmutable $at): ?string
+    private function instant(?DateTimeImmutable $timestamp): ?string
     {
-        return $at?->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.uP');
+        return $timestamp?->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.uP');
     }
 }

@@ -7,7 +7,8 @@ namespace App\Tests\Unit\Adapter\Http;
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\RoutingProvider;
 use App\Adapter\Http\Account\AccountTransport;
-use App\Adapter\Http\Action\Api\PasswordRecoveryAction;
+use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
+use App\Adapter\Http\Action\Api\Password\PasswordRecoveryAction;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -114,10 +115,14 @@ final class AccountMutationInputTest extends TestCase
         ], JSON_THROW_ON_ERROR));
         $complete = $input->prepare($redemption, 'complete', PasswordRecoveryAction::class);
         self::assertSame(str_repeat('x', 4096), $complete->getAttribute(Validation::class)['credential']);
-        $change = $input->changePassword($this->request(json_encode([
+        $changeRequest = $this->request(json_encode([
             ...$confirmed, 'current_password' => 'current fixture'
-        ], JSON_THROW_ON_ERROR))->withoutHeader('X-CSRF-Proof')->withoutHeader('Cookie'));
-        self::assertSame(['current' => 'current fixture', 'password' => ' New fixture!98 '], $change);
+        ], JSON_THROW_ON_ERROR))->withoutHeader('X-CSRF-Proof')->withoutHeader('Cookie');
+        $change = $input->prepare($changeRequest, 'handle', ChangePasswordAction::class);
+        self::assertSame(
+            ['currentPassword' => 'current fixture', 'newPassword' => ' New fixture!98 '],
+            $change->getAttribute(Validation::class)
+        );
     }
 
     /**
@@ -129,7 +134,7 @@ final class AccountMutationInputTest extends TestCase
         $this->expectException(InvalidInput::class);
         $input = $this->input();
         if ($operation === 'change') {
-            $input->changePassword($this->request($body));
+            $input->prepare($this->request($body), 'handle', ChangePasswordAction::class);
         } else {
             $input->prepare($this->request($body), $operation, PasswordRecoveryAction::class);
         }
@@ -139,6 +144,9 @@ final class AccountMutationInputTest extends TestCase
     public static function invalidPasswordInputs(): iterable
     {
         yield 'missing address' => ['request', '{}'];
+        yield 'blank address' => ['request', '{"email":""}'];
+        yield 'non-string address' => ['request', '{"email":123}'];
+        yield 'email exceeds byte limit' => ['request', '{"email":"'.str_repeat('é', 128).'@example.test"}'];
         yield 'invalid address' => ['request', '{"email":"not-email"}'];
         yield 'noncanonical address' => ['request', '{"email":"Member@EXAMPLE.TEST"}'];
         yield 'body-supplied target' => ['change', '{"user_id":"fixture"}'];

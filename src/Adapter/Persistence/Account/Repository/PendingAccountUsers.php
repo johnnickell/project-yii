@@ -123,7 +123,7 @@ final readonly class PendingAccountUsers extends PolicyUserReferences
             return false;
         }
 
-        new PasswordResetRevocationService(new PasswordResetGrants($this->sql))->revokeFor(
+        new PasswordResetRevocationService(new SqlPasswordResetGrantRepository($this->sql))->revokeFor(
             $next->getId(),
             $next->getUpdatedAt()
         );

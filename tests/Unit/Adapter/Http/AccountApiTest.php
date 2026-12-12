@@ -50,6 +50,28 @@ final class AccountApiTest extends TestCase
     }
 
     /**
+     * Preserves the reset form's public contract when projecting the server's rules
+     */
+    public function testResetRequestExportsClientSafeValidation(): void
+    {
+        $response = $this->send(new ServerRequest('GET', self::ORIGIN.self::FORM.'password_reset_request'));
+        $schema = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
+        self::assertSame(1, $schema['schema_version']);
+        self::assertSame('email', $schema['fields']['email']['client_field']);
+        self::assertSame([
+            ['type' => 'Required', 'args' => [], 'message' => 'Enter your email.', 'depends_on' => []],
+            ['type' => 'Type', 'args' => ['string'], 'message' => 'Enter text.', 'depends_on' => []],
+            ['type' => 'MinLength', 'args' => ['1'], 'message' => 'Enter your email.', 'depends_on' => []],
+            [
+                'type'       => 'MaxLength',
+                'args'       => ['254'],
+                'message'    => 'Enter no more than 254 characters.',
+                'depends_on' => []
+            ]
+        ], $schema['fields']['email']['rules']);
+    }
+
+    /**
      * Lists each allowlisted form and its expected public fields
      *
      * @return iterable<string, array{string, string}>

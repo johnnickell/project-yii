@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Responder\Api;
 
+use App\Adapter\Http\Action\Api\Password\PasswordRecoveryAction;
 use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedUserPrincipal;
 use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalPermission;
 use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalRole;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
+use Fight\Common\Application\Validation\RulesParser;
 use Psr\Http\Message\ResponseInterface;
+use ReflectionMethod;
 
 /**
  * Class AccountReadResponder
@@ -67,7 +71,7 @@ final readonly class AccountReadResponder
     {
         $fields = match ($name) {
             'login' => ['email' => $this->field('email', 1, 254), 'password' => $this->field('password', 1, 128)],
-            'password_reset_request' => ['email' => $this->field('email', 1, 254)],
+            'password_reset_request' => $this->passwordResetFields(),
             'invitation_activation', 'password_reset_completion' => $this->replacement(),
             'password_change' => [
                 'current_password' => $this->field('currentPassword', 1, 128), ...$this->replacement()
@@ -78,6 +82,33 @@ final readonly class AccountReadResponder
         $schema['revision'] = hash('sha256', json_encode($schema, JSON_THROW_ON_ERROR));
 
         return $this->respond(new AccountResponse($schema));
+    }
+
+    /**
+     * Projects the reset request's declared public rules into the existing client schema
+     *
+     * @return array<string, array{client_field: string, rules: list<array<string, mixed>>}>
+     */
+    private function passwordResetFields(): array
+    {
+        $method = new ReflectionMethod(PasswordRecoveryAction::class, 'request');
+        $validation = $method->getAttributes(Validation::class)[0]->newInstance();
+        $fields = [];
+        foreach (RulesParser::parse($validation->rules()) as $field => $rules) {
+            $fields[$field] = ['client_field' => $field, 'rules' => []];
+            foreach ($rules as $rule) {
+                if (in_array($rule['type'], ['Required', 'Type', 'MinLength', 'MaxLength'], true)) {
+                    $fields[$field]['rules'][] = [
+                        'type'       => $rule['type'],
+                        'args'       => $rule['args'],
+                        'message'    => $rule['error'],
+                        'depends_on' => []
+                    ];
+                }
+            }
+        }
+
+        return $fields;
     }
 
     /**

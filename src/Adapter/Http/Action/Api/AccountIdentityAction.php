@@ -38,14 +38,13 @@ final readonly class AccountIdentityAction
     /**
      * Constructs AccountIdentityAction
      *
-     * @phpstan-param Closure(): TokenDecoder           $decoder
      * @phpstan-param Closure(): PdoConnectionInterface $connection
      */
     public function __construct(
         private AccountTransport $transport,
         private AccountReadResponder $responder,
         private Clock $clock,
-        private Closure $decoder,
+        private TokenDecoder $tokenDecoder,
         private Closure $connection
     ) {
     }
@@ -56,7 +55,7 @@ final readonly class AccountIdentityAction
     public function handle(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
         $this->transport->assertRead($request);
-        $context = new BearerAccountContext($request, $this->decoder, $this->clock);
+        $context = new BearerAccountContext($request, $this->tokenDecoder, $this->clock);
         $context->getAuthenticationContext();
         $connection = ($this->connection)();
         $sql = new AccountSql($connection);

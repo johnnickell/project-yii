@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Account;
 
-use Closure;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContextProvider;
@@ -16,6 +15,7 @@ use Fight\Common\Application\Auth\Security\TokenDecoder;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Domain\Exception\DomainException;
 use Psr\Http\Message\ServerRequestInterface;
+use ReflectionClass;
 use SensitiveParameter;
 
 /**
@@ -31,12 +31,10 @@ final class BearerAccountContext implements AuthenticationContextProvider
 
     /**
      * Constructs BearerAccountContext
-     *
-     * @phpstan-param Closure(): TokenDecoder $decoder
      */
     public function __construct(
         #[SensitiveParameter] private readonly ServerRequestInterface $request,
-        private readonly Closure $decoder,
+        private readonly TokenDecoder $tokenDecoder,
         private readonly Clock $clock
     ) {
     }
@@ -58,8 +56,10 @@ final class BearerAccountContext implements AuthenticationContextProvider
             throw new AuthenticationRequired();
         }
 
+        // Keep signing setup failure distinct from an invalid bearer.
+        $decoder = new ReflectionClass($this->tokenDecoder)->initializeLazyObject($this->tokenDecoder);
         try {
-            $claims = ($this->decoder)()->decode($m[1]);
+            $claims = $decoder->decode($m[1]);
         } catch (TokenException) {
             throw new AuthenticationRequired();
         }

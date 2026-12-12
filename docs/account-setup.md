@@ -281,11 +281,58 @@ Operator -> Yii account:deliver-invitations (reset scan, separate from bootstrap
 
 | Branch | Source |
 | --- | --- |
-| Change admission and dispatch | [ChangePasswordAction](../src/Adapter/Http/Action/Api/ChangePasswordAction.php) |
-| Reset browser admission and dispatch | [AccountMutationInput](../src/Adapter/Http/Middleware/Account/AccountMutationInput.php), [PasswordRecoveryAction](../src/Adapter/Http/Action/Api/PasswordRecoveryAction.php) |
-| Bounded reset scan, claim handoff and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [PasswordResetGrants](../src/Adapter/Persistence/Account/Repository/PasswordResetGrants.php), [MailpitPasswordResetProvider](../src/Adapter/Mail/Account/MailpitPasswordResetProvider.php) |
+| Change admission and dispatch | [ChangePasswordAction](../src/Adapter/Http/Action/Api/Password/ChangePasswordAction.php) |
+| Reset browser admission and dispatch | [AccountMutationInput](../src/Adapter/Http/Middleware/Account/AccountMutationInput.php), [PasswordRecoveryAction](../src/Adapter/Http/Action/Api/Password/PasswordRecoveryAction.php) |
+| Bounded reset scan, claim handoff and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [SqlPasswordResetGrantRepository](../src/Adapter/Persistence/Account/Repository/SqlPasswordResetGrantRepository.php), [MailpitPasswordResetProvider](../src/Adapter/Mail/Account/MailpitPasswordResetProvider.php) |
 
-The view omits validation details, retry timing and response cookie handling. A reset can become obsolete after
+`#[Validation('password_change')]` on `ChangePasswordAction::handle()` selects `AccountMutationInput::changePassword()`
+through `prepare()`, after bearer, JSON transport and budget admission. The mapper owns the rules for `current_password`,
+`password` and `password_confirmation`, including the shared confirmation check. The separate `AccountPasswordPolicy`
+checks composition and common passwords after decoding, before `PasswordManagement` can write. Reset request uses the
+configured synchronous command bus; password change and completion use `PasswordManagement` directly for their
+transaction-dependent results. Refused writes do not change account authority or sessions; charged attempts still count.
+
+For reset requests, `PasswordRecoveryAction::request()` declares the email field rules in `#[Validation]`.
+After origin and CSRF admission, Yii checks the JSON shape, applies those rules with Fight Common's `ValidationService`,
+and maps the canonical `EmailAddress`. `GET /api/v1/validations/password_reset_request` projects the browser-safe
+rules from the same attribute into the existing versioned form JSON. The byte limit, canonical spelling, attempt
+limits and reset eligibility remain authoritative on the server. Other form definitions are unchanged.
+
+Each Yii entry point registers its released handlers by service ID and uses one container-managed synchronous
+command bus. The web entry point registers reset issuance; the console registers policy apply, first-administrator
+bootstrap, and invitation and reset delivery. Handler services resolve on dispatch, so HTTP never composes Mailpit.
+
+The reset repository uses the configured Yii DB connection. It keeps precise SQL for atomic generation changes,
+the fenced authority checks and the ordered, bounded due and expiry scans. The worker passes only its written claim
+in memory to Mailpit; the committed claim, authority and latest generation are still read under the writer lock.
+
+### Synchronous dispatch by entry point
+
+**Existing implementation:** `e02ac08838084ca810c9c9c78c43618d53ee7798`. Arrows show runtime calls or outcomes,
+not static dependencies. `CommandBus` and `SynchronousCommandBus` resolve to the same bus within each Yii container.
+
+```mermaid
+flowchart TD
+    HTTP["Yii HTTP: PasswordRecoveryAction"] -->|Admitted reset request| WebBus["Fight Common: HTTP bus and router"]
+    WebBus -->|Resolve and invoke by service ID| Reset["AccessControl: RequestPasswordResetHandler"]
+    CLI["Yii console: AccountConsoleProvider"] -->|1. Resolve delivery worker| Origin{"Configured HTTPS origin valid?"}
+    Origin -->|No| Stop["Refuse before scanning queued work"]
+    Origin -->|Yes| Worker["DeliverInvitationsCommand"]
+    Worker -->|2. Scan then dispatch| ConsoleBus["Fight Common: console bus and router"]
+    ConsoleBus -->|3. Resolve and invoke by service ID| Delivery["AccessControl: invitation or reset delivery or expiry handler"]
+    Delivery -->|4. Return after synchronous handling| Worker
+```
+
+| Edge | Source trace |
+| --- | --- |
+| HTTP → reset handler | [`PasswordRecoveryAction::request()`](../src/Adapter/Http/Action/Api/Password/PasswordRecoveryAction.php) dispatches the checked reset command. [`HttpApplicationProvider::passwordDefinitions()`](../src/Adapter/Container/HttpApplicationProvider.php) registers only reset issuance. |
+| CLI → worker or refusal | [`AccountConsoleProvider::deliveryCommand()`](../src/Adapter/Container/AccountConsoleProvider.php) checks `YII_ACCOUNT_ORIGIN` when resolving only this worker. The check runs before [`DeliverInvitationsCommand::execute()`](../src/Adapter/Console/DeliverInvitationsCommand.php) scans or dispatches. |
+| Worker → handler → worker | [`SynchronousMessagingProvider::commandDefinitions()`](../src/Adapter/Container/SynchronousMessagingProvider.php) sets the alias and routes commands to container-managed handlers. `AccountConsoleProvider::commandHandlerDefinitions()` owns the console map. The worker reads persisted status only after dispatch returns. |
+
+This view omits policy preview/apply, first-administrator bootstrap, the reset form response, and individual SQL,
+audit and mail steps. It describes call order, not transaction contention or delivery guarantees.
+
+The view omits retry timing and response cookie details. A reset can become obsolete after
 send authorization; an authorized SMTP call cannot be recalled. A lost acknowledgement is not proof that mail
 was not sent. Neither scheduling nor production mail is shown.
 

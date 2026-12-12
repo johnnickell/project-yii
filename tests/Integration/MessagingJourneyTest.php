@@ -32,7 +32,9 @@ final class MessagingJourneyTest extends TestCase
      */
     public function testSynchronousHandlersExecuteThroughTheBootedContainer(): void
     {
-        $container = new ConfiguredApplicationFactory(dirname(__DIR__, 2))->createContainer();
+        $container = new ConfiguredApplicationFactory(dirname(__DIR__, 2))->createContainer(
+            providerNames: ['synchronous-messaging-policy']
+        );
         $commandHandler = new RecordingCommandHandler();
         $container->get(InMemoryCommandRouter::class)->registerHandler(RecordJourneyCommand::class, $commandHandler);
         $subscriber = new RecordingEventSubscriber();

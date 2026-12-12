@@ -12,6 +12,7 @@ use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BearerAccountContext;
 use App\Adapter\Http\Action\Api\AccountIdentityAction;
+use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
 use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
 use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
@@ -21,6 +22,7 @@ use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
 use Fight\AccessControl\Application\AccessControl\User\Security\AuthenticationTokenPolicy;
 use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Adapter\Auth\Security\PhpPasswordHasher;
@@ -45,6 +47,7 @@ use Yiisoft\Yii\Http\Application;
 #[CoversClass(HttpApplicationProvider::class)]
 #[CoversClass(AccountApiBoundary::class)]
 #[CoversClass(AccountIdentityAction::class)]
+#[CoversClass(ChangePasswordAction::class)]
 #[CoversClass(BearerAccountContext::class)]
 #[CoversClass(AccountShellResponder::class)]
 #[CoversClass(ConsoleDocumentAction::class)]
@@ -65,6 +68,21 @@ final class HttpApplicationProviderTest extends TestCase
         self::assertSame(401, $response->getStatusCode());
         self::assertSame('Bearer', $response->getHeaderLine('WWW-Authenticate'));
         self::assertStringNotContainsString('signing key', (string) $response->getBody());
+    }
+
+    /**
+     * Rejects password change without bearer before loading unavailable account configuration
+     */
+    public function testPasswordChangeRejectsAnonymousBeforeLoadingAccountConfiguration(): void
+    {
+        $origin = 'https://yii.example.test';
+        $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
+            'app.account_origin'  => $origin,
+            'app.account_jwt_key' => false
+        ]);
+        $response = $application->handle(new ServerRequest('POST', $origin.'/api/v1/auth/password/change', [], '{'));
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame([], $response->getHeader('Set-Cookie'));
     }
 
     /**
@@ -129,6 +147,7 @@ final class HttpApplicationProviderTest extends TestCase
         ]));
         self::assertInstanceOf(UserAuthentication::class, $container->get(UserAuthentication::class));
         self::assertInstanceOf(SessionLifecycle::class, $container->get(SessionLifecycle::class));
+        self::assertInstanceOf(PasswordManagement::class, $container->get(PasswordManagement::class));
         self::assertInstanceOf(AccountPasswordPolicy::class, $container->get(AccountPasswordPolicy::class));
 
         $policy = $container->get(AuthenticationTokenPolicy::class);

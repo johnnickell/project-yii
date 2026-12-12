@@ -6,14 +6,25 @@ namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Console\DeliverInvitationsCommand;
 use App\Adapter\Container\AccountConsoleProvider;
+use App\Adapter\Container\SynchronousMessagingProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\Repository\RoleCatalog;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
+use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
+use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\ExpirePasswordResetDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
+use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyPlan;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Query\PreviewManagedPolicy;
+use Fight\Common\Adapter\Messaging\Command\Sync\Routing\CommandRouter;
 use Fight\Common\Application\Error\Exception\RuleViolation;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use LogicException;
@@ -23,6 +34,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Tester\CommandTester;
 use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
 use Yiisoft\Db\Pgsql\Connection;
+use Yiisoft\Di\BuildingException;
 use Yiisoft\Di\Container;
 use Yiisoft\Di\ContainerConfig;
 
@@ -30,6 +42,7 @@ use Yiisoft\Di\ContainerConfig;
  * Class AccountConsoleTest
  */
 #[CoversClass(AccountConsoleProvider::class)]
+#[CoversClass(SynchronousMessagingProvider::class)]
 #[CoversClass(AccountPolicyCommand::class)]
 #[CoversClass(AccountMigrateCommand::class)]
 #[CoversClass(AccountSql::class)]
@@ -142,7 +155,7 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
             'var/postgresql.password' => str_repeat('a', 64),
             'config/account-policy.json' => self::EMPTY_POLICY,
             default => 'fixture migration',
-        });
+        }, 'https://yii.example.test');
         $container = new Container(ContainerConfig::create()->withProviders([$provider]));
         self::assertInstanceOf(Connection::class, $container->get(PdoConnectionInterface::class));
         [$db, $sql] = $this->database();
@@ -156,16 +169,57 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
         $pdo = $this->createMock(PDO::class);
         $pdo->expects(self::once())->method('exec')->with('fixture migration')->willReturn(0);
         $db->method('getPdo')->willReturn($pdo);
-        $definitions = $provider->getDefinitions();
-        $accountSql = $definitions[AccountSql::class];
-        $migration = $definitions[AccountMigrateCommand::class];
-        $policy = $definitions[AccountPolicyCommand::class];
-        self::assertIsCallable($accountSql);
-        self::assertIsCallable($migration);
-        self::assertIsCallable($policy);
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(),
+            PdoConnectionInterface::class => $db
+        ]));
+        self::assertSame($container->get(CommandBus::class), $container->get(SynchronousCommandBus::class));
+        $router = $container->get(CommandRouter::class);
+        foreach (
+            [
+            ReconcileManagedPolicyHandler::class,
+            InvitePendingUserHandler::class,
+            AssignRoleToUserHandler::class,
+            ExpireInvitationDeliveryHandler::class,
+            DeliverUserInvitationHandler::class,
+            ExpirePasswordResetDeliveryHandler::class,
+            DeliverPasswordResetHandler::class
+            ] as $handler
+        ) {
+            self::assertInstanceOf($handler, $router->getHandler($handler::commandRegistration()));
+        }
 
-        self::assertSame(0, new CommandTester($migration($db))->execute([]));
-        self::assertSame(0, new CommandTester($policy($db, $accountSql($db)))->execute(['operation' => 'preview']));
+        self::assertInstanceOf(DeliverInvitationsCommand::class, $container->get(DeliverInvitationsCommand::class));
+        $migration = new CommandTester($container->get(AccountMigrateCommand::class));
+        $policy = new CommandTester($container->get(AccountPolicyCommand::class));
+        self::assertSame(0, $migration->execute([]));
+        self::assertSame(0, $policy->execute(['operation' => 'preview']));
+    }
+
+    /**
+     * Refuses to initialize the delivery worker before it can scan queued work
+     */
+    #[DataProvider('invalidDeliveryOrigins')]
+    public function testDeliveryWorkerRequiresHttpsOrigin(string|false $origin): void
+    {
+        $provider = new AccountConsoleProvider(static fn (): false => false, $origin);
+        $db = $this->createMock(PdoConnectionInterface::class);
+        $db->expects(self::never())->method('createCommand');
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(),
+            PdoConnectionInterface::class => $db
+        ]));
+
+        $this->expectException(BuildingException::class);
+        $this->expectExceptionMessage('Set YII_ACCOUNT_ORIGIN to the verified HTTPS origin');
+        $container->get(DeliverInvitationsCommand::class);
+    }
+
+    /** @return iterable<string, array{string|false}> */
+    public static function invalidDeliveryOrigins(): iterable
+    {
+        yield 'unset' => [false];
+        yield 'not HTTPS' => ['http://yii.example.test'];
     }
 
     /**
