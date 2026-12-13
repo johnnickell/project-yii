@@ -17,7 +17,7 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Active Work | [TASK-00039](tasks/00039-TASK.md) | Align Yii account actions, SQL repositories, and SPA routing with Fight CQRS | in-progress | — |
+| Ready Frontier | [TASK-00040](tasks/00040-TASK.md) | Separate Yii worktrees and preview state from the main app mount | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.
