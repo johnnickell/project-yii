@@ -169,6 +169,8 @@ certificates. From the canonical root run:
 This is discard consent for the selected fixture's Docker data, `vendor/`, `client/node_modules/`, `public/dist/`,
 `var/cache/`, `config/.merge-plan.php`, `.phpunit.result.cache`, and its synthetic `var/account.env`,
 `var/postgresql.password`, `var/invitation.key`, `var/password-reset.key` and `var/runtime/enrolled-preview.json`.
+The regular, nonaliased `.composer/.htaccess` file is also disposable if it contains exactly Composer's `Deny from all`
+marker (no newline). Other `.composer/` files, aliases and altered marker bytes retain source.
 Keep evidence and unique data out of those paths. Do not start or reconfigure the same fixture during retirement.
 With no exact runtime locator, `finish-qa` only proceeds if scoped Docker resources, generated config and
 saved enrolled-preview output are absent. A matching path, Docker label or Git ref alone doesn't qualify leftover runtime. If the locator is missing and

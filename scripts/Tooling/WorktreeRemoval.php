@@ -383,6 +383,18 @@ final class WorktreeRemoval
             }
         }
 
+        if ($path === '.composer/.htaccess') {
+            $file = $checkout.'/'.$path;
+            if (Native::canonical($file) !== $file) {
+                return false;
+            }
+            $info = @lstat($file);
+            $marker = 'Deny from all';
+
+            return is_array($info) && ($info['mode'] & 0170000) === 0100000 && $info['nlink'] === 1
+                && $info['size'] === strlen($marker) && Native::read($file) === $marker;
+        }
+
         return in_array($path, [
             'var/account.env', 'var/postgresql.password', 'var/invitation.key', 'var/password-reset.key',
             'var/runtime/enrolled-preview.json', 'config/.merge-plan.php', '.phpunit.result.cache'
