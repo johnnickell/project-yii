@@ -23,6 +23,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
+| Needs Info | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | [TASK-00040](00040-TASK.md) |
 | Ready Frontier | [TASK-00040](00040-TASK.md) | Separate Yii worktrees and preview state from the main app mount | ready-for-agent | — |
 <!-- /planning:next -->
 
@@ -123,6 +124,7 @@ None.
 <!-- planning:waiting -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 4 | [TASK-00041](00041-TASK.md) | Keep Yii run evidence in its owning workspace | — | ready-for-agent | [TASK-00040](00040-TASK.md) | — |
 | 8 | [TASK-00024](00024-TASK.md) | Create, Rename, and Remove Custom Roles | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md) | — |
 | 9 | [TASK-00025](00025-TASK.md) | Manage Role–Permission Membership | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md) | — |
 | 11 | [TASK-00027](00027-TASK.md) | Issue and Recover Invitations | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00026](00026-TASK.md) | — |
@@ -140,6 +142,7 @@ None.
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | needs-info | — | — |
+| — | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | — | needs-info | [TASK-00040](00040-TASK.md) | — |
 <!-- /planning:needs-info -->
 
 ## Human Action
