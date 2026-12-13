@@ -14,14 +14,15 @@ final class WorktreeRemoval
     private const string DOWN_HOOK = '{{ primary_worktree_path }}/bin/down --worktree {{ worktree_path }}';
 
     /**
-     * Runs one guarded native removal for delivery or an owned runtime-free Git fixture
+     * Runs one guarded native removal for delivery, exact-revision QA, or runtime-free qualification
      */
     public static function remove(
         string $root,
         string $selector,
         string $oid,
         ?Closure $delivery = null,
-        bool $runtimeFreeFixture = false
+        bool $runtimeFreeFixture = false,
+        bool $qaRevision = false
     ): int {
         [$safe, $checkout, $project, $entry] = Runtime::resolve($root, $selector, removed: true);
         Native::require($root === $safe, 'Run source removal from canonical safe checkout');
@@ -30,9 +31,10 @@ final class WorktreeRemoval
             'Select the exact absolute linked checkout path for source removal'
         );
         Native::require(
-            !$runtimeFreeFixture || $delivery === null,
-            'Runtime-free fixture mode cannot replace delivery or QA runtime teardown'
+            (int) $runtimeFreeFixture + (int) $qaRevision + (int) ($delivery !== null) === 1,
+            'Select exactly one guarded removal purpose'
         );
+        $qaBranch = $qaRevision ? self::qaIdentity($safe, $checkout, $project, $entry, $oid) : null;
         $tearDown = static fn () => self::tearDown($safe, $checkout, $project, $runtimeFreeFixture);
         $tearDown();
         $state = $safe.'/var/worktrees/'.$project;
@@ -45,15 +47,17 @@ final class WorktreeRemoval
                 !Native::exists($checkout) && self::registered($safe, $checkout) === null,
                 'No locator; original source path/registration must remain absent'
             );
-            self::report($project, ['already_absent' => true, 'branch_outcome' => 'not_observed']);
+            if (!$qaRevision) {
+                self::report($project, ['already_absent' => true, 'branch_outcome' => 'not_observed']);
 
-            return 0;
+                return 0;
+            }
         }
         Native::require(
             $checkout !== getcwd(),
             'Current checkout is never disposable; runtime qualification completed'
         );
-        $branch = $entry['branch'];
+        $branch = $qaBranch ?? $entry['branch'];
         Native::require(
             !$runtimeFreeFixture || !str_starts_with($branch, 'qa/'),
             'Runtime-free fixture mode cannot remove a QA-purpose ref'
@@ -72,7 +76,8 @@ final class WorktreeRemoval
             $branch,
             $ref,
             $oid,
-            $tearDown
+            $tearDown,
+            $qaRevision
         ): int {
             $postconditions = static function () use ($safe, $checkout, $branch, $ref, $oid, $outcome): void {
                 foreach (Native::registrations($safe) as $current) {
@@ -96,6 +101,9 @@ final class WorktreeRemoval
             $postconditions();
             Native::require(Native::canonical($state) === $state && !is_link($state), 'Runtime state alias refused');
             if (Native::exists($state)) {
+                if ($qaRevision) {
+                    self::qaState($state, $safe);
+                }
                 Native::removeDirectory($state);
             }
             self::report($project, [
@@ -106,8 +114,18 @@ final class WorktreeRemoval
 
             return 0;
         };
-        if (!$present && self::refOid($safe, $ref) === '') {
-            return $complete();
+        if (!$present) {
+            $actual = self::refOid($safe, $ref);
+            if ($actual === '') {
+                return $complete();
+            }
+            // Never attempt branch-only deletion of a surviving QA ref, even on a retry.
+            if ($qaRevision) {
+                return $complete('retained_unmerged');
+            }
+        }
+        if ($qaRevision && Native::exists($state)) {
+            self::qaState($state, $safe);
         }
         $sourceState = static function () use (
             $safe,
@@ -117,7 +135,8 @@ final class WorktreeRemoval
             $branch,
             $ref,
             $oid,
-            $delivery
+            $delivery,
+            $qaRevision
         ): void {
             if ($present) {
                 Native::require(
@@ -133,10 +152,12 @@ final class WorktreeRemoval
                     'Dirty/unique source retained'
                 );
                 if ($delivery === null) {
-                    Native::require(
-                        Native::ignoredFiles($checkout) === [],
-                        'Ignored/private output remains; dispose only known temporary output after consumers end'
-                    );
+                    foreach (Native::ignoredFiles($checkout) as $path) {
+                        Native::require(
+                            $qaRevision && self::qaOutput($checkout, $path),
+                            'Unknown ignored/private output remains; retain source'
+                        );
+                    }
                 }
             } else {
                 Native::require(
@@ -156,7 +177,7 @@ final class WorktreeRemoval
                     'Exact source ref/OID changed; unique work retained'
                 );
             }
-            if ($delivery === null) {
+            if (!$qaRevision && $delivery === null) {
                 Native::run(['git', 'merge-base', '--is-ancestor', $oid, 'HEAD'], $safe);
             }
         };
@@ -279,6 +300,91 @@ final class WorktreeRemoval
                     'refs/remotes/origin/'.$proof['baseRefName']
                 ],
                 $root
+            );
+        }
+    }
+
+    /**
+     * Checks the exact task path, commit, registration and any generated locator
+     */
+    private static function qaIdentity(
+        string $safe,
+        string $checkout,
+        string $project,
+        ?array $entry,
+        string $oid
+    ): string {
+        $parent = $safe.'/.runs/worktrees';
+        Native::require(
+            preg_match('/^[a-f0-9]{40}$/D', $oid) === 1 && dirname($checkout) === $parent
+                && preg_match('/^qa-(task-[0-9]{5})-'.$oid.'$/D', basename($checkout), $match) === 1
+                && Native::canonical($checkout) === $checkout && !is_link($checkout),
+            'Expected the exact nonaliased QA worktree path and full commit OID'
+        );
+        Native::run(['git', 'check-ignore', '-q', '--', $checkout], $safe);
+        $branch = 'qa/'.$match[1].'/'.$oid;
+        $locator = Runtime::locator($safe, $checkout, $project);
+        foreach ([$entry, $locator] as $record) {
+            Native::require($record === null || $record['branch'] === $branch, 'Exact QA-purpose ref required');
+        }
+        $registered = false;
+        foreach (Native::registrations($safe, canonical: false) as $registration) {
+            if (Native::canonical($registration['path']) === $checkout || $registration['branch'] === $branch) {
+                Native::require(
+                    $registration === ['path' => $checkout, 'branch' => $branch],
+                    'QA path or ref has another registered owner'
+                );
+                $registered = true;
+            }
+        }
+        Native::require($registered === Native::exists($checkout), 'QA source path/registration mismatch');
+        $actual = self::refOid($safe, 'refs/heads/'.$branch);
+        Native::require(
+            ($actual === '' && !Native::exists($checkout)) || $actual === $oid,
+            'Exact QA ref/OID changed; unique work retained'
+        );
+
+        return $branch;
+    }
+
+    /**
+     * Checks for documented, disposable output in an exact QA checkout
+     */
+    private static function qaOutput(string $checkout, string $path): bool
+    {
+        foreach (['vendor', 'client/node_modules', 'public/dist', 'var/cache'] as $directory) {
+            if (str_starts_with($path, $directory.'/')) {
+                return true;
+            }
+        }
+
+        return in_array($path, [
+            'var/account.env', 'var/postgresql.password', 'var/invitation.key', 'var/password-reset.key',
+            'var/runtime/enrolled-preview.json', 'config/.merge-plan.php', '.phpunit.result.cache'
+        ], true) && is_file($checkout.'/'.$path) && !is_link($checkout.'/'.$path);
+    }
+
+    /**
+     * Qualifies config separately from source, including stopped Docker bind consumers
+     */
+    private static function qaState(string $state, string $safe): void
+    {
+        $socket = 'ingress-preview/socket/backend.sock';
+        SourceProtection::check($state, $safe, $state.'/'.$socket);
+        $directories = ['ingress-preview', 'ingress-preview/config', 'ingress-preview/socket'];
+        $files = ['locator.json', 'override.yaml', 'down.json', 'ingress-preview/compose.json',
+            'ingress-preview/config/nginx.conf', 'ingress-preview/config/relay.conf'];
+        $entries = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($state, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
+        );
+        foreach ($entries as $member) {
+            $name = Native::relative($member->getPathname(), $state);
+            Native::require(
+                !$member->isLink() && (in_array($name, $directories, true) && $member->isDir()
+                    || in_array($name, $files, true) && $member->isFile()
+                    || $name === $socket && $member->getType() === 'socket'),
+                'Unknown QA runtime output; retain configuration'
             );
         }
     }

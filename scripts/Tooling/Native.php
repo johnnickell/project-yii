@@ -315,7 +315,7 @@ final class Native
      *
      * @return list<array{path: string, branch: string}>
      */
-    public static function registrations(string $root): array
+    public static function registrations(string $root, bool $canonical = true): array
     {
         $result = [];
         foreach (explode("\0\0", self::text(['git', 'worktree', 'list', '--porcelain', '-z'], $root)) as $block) {
@@ -327,7 +327,7 @@ final class Native
             if (isset($entry['worktree'])) {
                 $branch = $entry['branch'] ?? '';
                 $result[] = [
-                    'path'   => self::canonical($entry['worktree']),
+                    'path'   => $canonical ? self::canonical($entry['worktree']) : $entry['worktree'],
                     'branch' => str_starts_with($branch, 'refs/heads/') ? substr($branch, 11) : $branch
                 ];
             }

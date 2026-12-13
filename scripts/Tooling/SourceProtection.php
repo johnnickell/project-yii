@@ -17,7 +17,7 @@ final class SourceProtection
     /**
      * Qualifies live consumers and source protections without mutating either
      */
-    public static function check(string $checkout, string $safe): void
+    public static function check(string $checkout, string $safe, ?string $retiredSocket = null): void
     {
         self::consumers($checkout, $safe);
         if (PHP_OS_FAMILY === 'Linux') {
@@ -36,8 +36,8 @@ final class SourceProtection
         Native::require(is_array($parent), 'Cannot inspect checkout parent');
         $owner = posix_getuid();
         $directories = new SplQueue();
-        $qualify = static function (array $paths) use ($directories, $safe, $parent, $owner): void {
-            foreach (self::batch($paths, $safe, $parent['dev'], $owner) as $directory) {
+        $qualify = static function (array $paths) use ($directories, $safe, $parent, $owner, $retiredSocket): void {
+            foreach (self::batch($paths, $safe, $parent['dev'], $owner, $retiredSocket) as $directory) {
                 $directories->enqueue($directory);
             }
         };
@@ -77,7 +77,7 @@ final class SourceProtection
     /**
      * Qualifies entries before returning directories that may be opened
      */
-    private static function batch(array $paths, string $safe, int $device, int $owner): array
+    private static function batch(array $paths, string $safe, int $device, int $owner, ?string $retiredSocket): array
     {
         $directories = [];
         foreach ($paths as $path) {
@@ -90,7 +90,10 @@ final class SourceProtection
                 'Source filesystem entry has a foreign owner: '.self::display($path)
             );
             $type = $info['mode'] & 0170000;
-            Native::require($type !== 0140000, 'Source socket remains: '.self::display($path));
+            Native::require(
+                $type !== 0140000 || $path === $retiredSocket,
+                'Source socket remains: '.self::display($path)
+            );
             if ($type === 0040000) {
                 $directories[] = $path;
             }
@@ -125,7 +128,7 @@ final class SourceProtection
             return false;
         }
         foreach ($lines as $line) {
-            if (preg_match('/^[bcdlp-][rwxstST-]{9}@?\s/', $line) !== 1) {
+            if (preg_match('/^[bcdlps-][rwxstST-]{9}@?\s/', $line) !== 1) {
                 return false;
             }
         }

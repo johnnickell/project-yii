@@ -64,21 +64,34 @@ final readonly class Runtime
                 $removed && str_starts_with($selector, '/') && Native::canonical($selector) === $selector,
                 'Expected a registered worktree or exact retired absolute path'
             );
-            $locator = $safe.'/var/worktrees/'.$project.'/locator.json';
-            if (is_file($locator)) {
-                Native::require(Native::canonical($locator) === $locator, 'Aliased runtime locator refused');
-                $entry = json_decode(Native::read($locator), true, flags: JSON_THROW_ON_ERROR);
-                Native::require(
-                    is_array($entry)
-                        && ($entry['path'] ?? null) === $checkout
-                        && ($entry['project'] ?? null) === $project,
-                    'Locator identity mismatch'
-                );
-                unset($entry['project']);
-            }
+            $entry = self::locator($safe, $checkout, $project);
         }
 
         return [$safe, $checkout, $project, $entry];
+    }
+
+    /**
+     * Reads only the exact checkout's generated runtime locator
+     */
+    public static function locator(string $safe, string $checkout, string $project): ?array
+    {
+        $locator = $safe.'/var/worktrees/'.$project.'/locator.json';
+        if (!Native::exists($locator)) {
+            return null;
+        }
+        Native::require(
+            is_file($locator) && !is_link($locator) && Native::canonical($locator) === $locator,
+            'Invalid or aliased runtime locator refused'
+        );
+        $entry = json_decode(Native::read($locator), true, flags: JSON_THROW_ON_ERROR);
+        Native::require(
+            is_array($entry) && ($entry['path'] ?? null) === $checkout
+            && ($entry['project'] ?? null) === $project && is_string($entry['branch'] ?? null),
+            'Locator identity mismatch'
+        );
+        unset($entry['project']);
+
+        return $entry;
     }
 
     /**
@@ -137,6 +150,10 @@ final readonly class Runtime
                     );
                     WorktreeRemoval::published($safe, $ref, $options['published-oid'], $options['pr']);
                 });
+            case 'finish-qa':
+                Native::require(isset($selector, $options['oid']), 'finish-qa requires --worktree and --oid');
+
+                return WorktreeRemoval::remove($this->root, $selector, $options['oid'], qaRevision: true);
             case 'docker':
                 return $this->docker($selector, $args);
             case 'inspect':
