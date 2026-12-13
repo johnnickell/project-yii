@@ -79,9 +79,10 @@ required for this explicitly authorized rollout.
 
 ## Retire Docker before source
 
-Both guarded finish commands below use public `bin/down --worktree PATH` before retiring source. Repeating them
-uses native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
-Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
+Both guarded finish commands below retire Docker through public `bin/down --worktree PATH` before retiring
+source. Down passes its teardown model directly to Compose without writing it into runtime state. Repeating a
+finish uses native Docker inventories; unavailable inventory is an error. Preserve the locator until source
+retirement. Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
 the canonical safe checkout:
@@ -168,11 +169,19 @@ certificates. From the canonical root run:
 This is discard consent for the selected fixture's Docker data, `vendor/`, `client/node_modules/`, `public/dist/`,
 `var/cache/`, `config/.merge-plan.php`, `.phpunit.result.cache`, and its synthetic `var/account.env`,
 `var/postgresql.password`, `var/invitation.key`, `var/password-reset.key` and `var/runtime/enrolled-preview.json`.
-Keep evidence and unique data out of those paths. Docker retirement can succeed while source is retained for
-unknown output, dirty source, consumers, protections or unqualified hooks. Preserve the reported hold and resolve
-only that condition. Check source, registration, runtime and config absence separately. An exact unmerged ref
-may be retained by Worktrunk; do not force-delete it. Retry only with the original path and OID. This does not
-replace `finish` or its live publication proof.
+Keep evidence and unique data out of those paths. Do not start or reconfigure the same fixture during retirement.
+With no exact runtime locator, `finish-qa` only proceeds if scoped Docker resources, generated config and
+saved enrolled-preview output are absent. A matching path, Docker label or Git ref alone doesn't qualify leftover runtime. If the locator is missing and
+anything remains, stop and recover the original proof with the fixture owner. Do not generate a replacement
+locator from the path or use `down` to bypass the hold.
+
+With a qualifying locator, Docker retirement can succeed while source is retained for unknown output, dirty
+source, consumers, protections or unqualified hooks. A legacy `down.json` is removable only if it matches the
+exact generated model and passes the configuration protection checks. Unexpected bytes remain untouched. The
+locator is removed last from the state directory; if an interrupted run leaves even an empty unlocated state
+directory, the fixture owner must reconcile it. Check source, registration, runtime and config absence separately.
+An exact unmerged ref may be retained by Worktrunk; do not force-delete it. Retry only with the original path and
+OID. This does not replace `finish` or its live publication proof.
 
 ## Local QA and shared HTTPS
 

@@ -294,18 +294,24 @@ final class Native
     }
 
     /**
-     * Removes an owned directory without following symlinks
+     * Removes an owned directory without following symlinks, preserving proof until the last entry
      */
-    public static function removeDirectory(string $path): void
+    public static function removeDirectory(string $path, ?string $last = null): void
     {
         self::require(self::canonical($path) === $path && !is_link($path), 'Runtime state alias refused');
         foreach (new \FilesystemIterator($path) as $entry) {
             self::require($entry instanceof \SplFileInfo, 'Cannot inspect selected runtime output');
+            if ($entry->getFilename() === $last) {
+                continue;
+            }
             if ($entry->isDir() && !$entry->isLink()) {
                 self::removeDirectory($entry->getPathname());
             } else {
                 self::require(unlink($entry->getPathname()), 'Cannot remove owned runtime output');
             }
+        }
+        if ($last !== null) {
+            self::require(unlink($path.'/'.$last), 'Cannot remove final runtime locator');
         }
         self::require(rmdir($path), 'Cannot remove owned runtime directory');
     }

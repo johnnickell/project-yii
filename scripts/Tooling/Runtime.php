@@ -95,6 +95,14 @@ final readonly class Runtime
     }
 
     /**
+     * Returns the minimal teardown model, also used to recognize old generated files
+     */
+    public static function downModel(string $project): string
+    {
+        return Native::json(['services' => (object) [], 'name' => $project])."\n";
+    }
+
+    /**
      * Resolves the primary or isolated Compose project
      */
     public function selected(?string $selector, bool $main = false, bool $removed = false): array
@@ -436,14 +444,12 @@ final readonly class Runtime
 
             return 0;
         }
-        $cleanup = $state.'/down.json';
-        Native::writePrivate($cleanup, Native::json(['services' => (object) [], 'name' => $project])."\n");
         $command = ['docker', 'compose', '--project-directory', $safe, '--project-name', $project,
-            '--env-file', '/dev/null', '--file', $cleanup, 'down', '--remove-orphans'];
+            '--env-file', '/dev/null', '--file', '-', 'down', '--remove-orphans'];
         if ($isolated) {
             $command[] = '--volumes';
         }
-        Native::run($command, $safe, self::environment());
+        Native::run($command, $safe, self::environment(), input: self::downModel($project));
         // Empty Compose models do not include labeled plain-run jobs or all named resources.
         self::guard($safe, $checkout, $project);
         $remaining = Native::ids($safe, 'containers', $project);
