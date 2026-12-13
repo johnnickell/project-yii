@@ -32,8 +32,8 @@ final class AccountShellTest extends TestCase
             'file' => 'assets/app-Hash.js',
             'css'  => ['assets/app-Hash.css', 'https://off-origin.example/test.css']
         ]], JSON_THROW_ON_ERROR));
-        $request = new ServerRequest('GET', '/account', ['Accept' => 'Text/HTML;q=0.5, application/json']);
-        $body = (string) $shell->document($request)->getBody();
+        $request = new ServerRequest('GET', '/account', ['Accept' => 'Text/HTML, application/json;q=0.5']);
+        $body = (string) $shell->handle($request)->getBody();
         self::assertStringContainsString('src="/dist/assets/app-Hash.js"', $body);
         self::assertStringContainsString('href="/dist/assets/app-Hash.css"', $body);
         self::assertStringNotContainsString('off-origin.example', $body);
@@ -70,20 +70,64 @@ final class AccountShellTest extends TestCase
     public function testNonDocumentsAndHeadDoNotReadManifest(): void
     {
         $shell = $this->shell(static fn (): never => self::fail('Manifest should not be read.'));
-        $accept = ['Accept' => 'text/html'];
-        $head = $shell->handle(new ServerRequest('HEAD', '/activate', $accept));
+        $head = $shell->handle(new ServerRequest('HEAD', '/activate'));
         self::assertSame(200, $head->getStatusCode());
         self::assertSame('', (string) $head->getBody());
         self::assertSame(404, $shell->handle(new ServerRequest('GET', '/activate', [
-            ...$accept, 'Sec-Fetch-Dest' => 'script'
+            'Sec-Fetch-Dest' => 'script'
         ]))->getStatusCode());
-        self::assertSame(404, $shell->handle(new ServerRequest('GET', '/activate', [
-            'Accept' => 'text/html;q=0, */*'
-        ]))->getStatusCode());
-        self::assertSame(404, $shell->document(new ServerRequest('GET', '/activate', [
-            'Accept' => 'application/json, text/html;q=0, */*'
-        ]))->getStatusCode());
-        self::assertSame(404, $shell->document(new ServerRequest('GET', '/activate'))->getStatusCode());
+    }
+
+    /**
+     * Tests that matching HTML wins on quality or on an HTML-first tie
+     */
+    #[DataProvider('matchingHtmlRanges')]
+    public function testMatchingHtmlCharsetParticipatesInRanking(string $html): void
+    {
+        $response = $this->shell(static fn (): false => false)->handle(new ServerRequest('GET', '/notapage', [
+            'Accept' => $html.', application/json;q=0.4'
+        ]));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('text/html; charset=utf-8', $response->getHeaderLine('Content-Type'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function matchingHtmlRanges(): iterable
+    {
+        yield 'charset first' => ['text/html;charset=utf-8;q=0.9'];
+        yield 'quality first' => ['text/html;q=0.9;charset=utf-8'];
+        yield 'quoted-pair hyphen' => ['text/html;charset="utf\-8";q=0.9'];
+        yield 'mixed-case quoted pairs on a tie' => ['text/html;q=0.4;charset="\Ut\F-\8"'];
+    }
+
+    /**
+     * Tests that quoted separators and escapes cannot add or hide a JSON range
+     */
+    #[DataProvider('quotedAcceptRanges')]
+    public function testQuotedAcceptSeparators(string $accept, int $status, string $type): void
+    {
+        $response = $this->shell(static fn (): false => false)->handle(new ServerRequest('GET', '/notapage', [
+            'Accept' => $accept
+        ]));
+
+        self::assertSame($status, $response->getStatusCode());
+        self::assertSame($type, $response->getHeaderLine('Content-Type'));
+    }
+
+    /** @return iterable<string, array{string, int, string}> */
+    public static function quotedAcceptRanges(): iterable
+    {
+        $quoted = 'text/plain;note="x,application/json,y"';
+        $html = 'text/html; charset=utf-8';
+        yield 'default HTML' => [$quoted, 200, $html];
+        yield 'explicit HTML' => [$quoted.', text/html;q=0.9', 200, $html];
+        yield 'escaped quote' => ['text/html;note="x; \",application/json,y"', 200, $html];
+        yield 'real JSON after quoted text' => [$quoted.', application/json;q=0.8', 404, 'application/json'];
+        yield 'real JSON after escaped backslash' => [
+            'text/plain;note="x; \\\\", application/json;q=0.8', 404, 'application/json'
+        ];
+        yield 'unclosed quote cannot manufacture JSON' => ['text/plain;note="x,application/json,y', 200, $html];
     }
 
     /**
@@ -105,11 +149,26 @@ final class AccountShellTest extends TestCase
     public static function misses(): iterable
     {
         yield 'JSON outside API' => ['GET', '/notapage', 'text/html;q=0.2, application/json;q=0.8', 'application/json'];
+        yield 'incompatible HTML charset' => [
+            'GET', '/notapage', 'text/html;charset=iso-8859-1;q=1, application/json;q=0.4', 'application/json'
+        ];
+        yield 'incompatible quoted charset' => [
+            'GET', '/notapage', 'text/html;charset="iso\-8859-1";q=1, application/json;q=0.4', 'application/json'
+        ];
+        yield 'quoted backslash is not decoded twice' => [
+            'GET', '/notapage', 'text/html;charset="utf\\\\-8";q=1, application/json;q=0.4', 'application/json'
+        ];
+        yield 'malformed quoted charset with trailing text' => [
+            'GET', '/notapage', 'text/html;charset="utf\-8"x;q=1, application/json;q=0.4', 'application/json'
+        ];
+        yield 'unquoted escape is not decoded' => [
+            'GET', '/notapage', 'text/html;charset=utf\-8;q=1, application/json;q=0.4', 'application/json'
+        ];
         yield 'JSON HEAD' => ['HEAD', '/api/v1/not/a/real/route', 'application/json', 'application/json'];
-        yield 'missing Accept' => ['GET', '/notapage', '', null];
-        yield 'wildcard Accept' => ['GET', '/notapage', '*/*', null];
-        yield 'non-document method' => ['POST', '/notapage', 'text/html', null];
-        yield 'reserved asset' => ['GET', '/dist/no.js', 'text/html', null];
+        yield 'JSON first on tie' => ['GET', '/notapage', 'application/json, text/html', 'application/json'];
+        yield 'non-document method' => ['POST', '/notapage', '*/*', null];
+        yield 'non-document JSON method' => ['OPTIONS', '/notapage', 'application/json', 'application/json'];
+        yield 'reserved asset' => ['GET', '/dist/no.js', '*/*', null];
         yield 'private report path' => ['GET', '/openapi.json', 'text/html', null];
     }
 

@@ -6,7 +6,7 @@ namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\PendingAccountUser;
-use App\Adapter\Persistence\Account\Repository\PendingAccountUsers;
+use App\Adapter\Persistence\Account\Repository\SqlUserRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
@@ -21,11 +21,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Class PendingAccountUsersTest
+ * Class SqlUserRepositoryTest
  */
-#[CoversClass(PendingAccountUsers::class)]
+#[CoversClass(SqlUserRepository::class)]
 #[CoversClass(PendingAccountUser::class)]
-final class PendingAccountUsersTest extends AccountDatabaseTestCase
+final class SqlUserRepositoryTest extends AccountDatabaseTestCase
 {
     /**
      * Does not replace an existing mailbox claim or adopt an already privileged pending User
@@ -43,7 +43,7 @@ final class PendingAccountUsersTest extends AccountDatabaseTestCase
 
         $sql->expects(self::never())->method('insert');
         $this->expectException($existing ? DuplicateEmailException::class : LogicException::class);
-        new PendingAccountUsers(new AccountSql($db))->add($user);
+        new SqlUserRepository(new AccountSql($db))->add($user);
     }
 
     /**
@@ -83,7 +83,7 @@ final class PendingAccountUsersTest extends AccountDatabaseTestCase
         $sql->expects(self::never())->method('insert');
         $sql->expects(self::never())->method('update');
 
-        self::assertFalse(new PendingAccountUsers(new AccountSql($db))->replaceRoleAssignments($user, $replacement));
+        self::assertFalse(new SqlUserRepository(new AccountSql($db))->replaceRoleAssignments($user, $replacement));
     }
 
     /**
@@ -126,7 +126,7 @@ final class PendingAccountUsersTest extends AccountDatabaseTestCase
             $update->with('account_user', $expected, ['id' => $user->getId()->toString()])->willReturnSelf();
         }
 
-        $users = new PendingAccountUsers(new AccountSql($db));
+        $users = new SqlUserRepository(new AccountSql($db));
         self::assertSame($accepted, $users->replaceAuthenticationAuthority($user, $replacement));
     }
 
@@ -178,7 +178,7 @@ final class PendingAccountUsersTest extends AccountDatabaseTestCase
         }
 
         $sql->expects($accepted ? self::exactly(2) : self::never())->method('insert')->willReturnSelf();
-        self::assertSame($accepted, new PendingAccountUsers(new AccountSql($db))
+        self::assertSame($accepted, new SqlUserRepository(new AccountSql($db))
             ->replaceAuthenticationAuthorityAndAddRefreshSession($before, $after, $session));
     }
 

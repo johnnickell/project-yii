@@ -6,20 +6,23 @@ namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Container\ProviderContext;
+use App\Adapter\Http\Account\AccountIdentityReader;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BearerAccountContext;
 use App\Adapter\Http\Action\Api\AccountIdentityAction;
 use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
-use App\Adapter\Http\Action\Api\Password\PasswordRecoveryAction;
+use App\Adapter\Http\Action\Api\Password\CompletePasswordResetAction;
 use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
+use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
+use App\Adapter\Http\Middleware\Account\PasswordChangeAdmission;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\Repository\PermissionCatalog;
-use App\Adapter\Persistence\Account\Repository\RoleCatalog;
+use App\Adapter\Persistence\Account\Repository\SqlPermissionRepository;
+use App\Adapter\Persistence\Account\Repository\SqlRoleRepository;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionRevocationService;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -61,14 +64,17 @@ use Yiisoft\Di\ContainerConfig;
  * Class AccountIdentityTest
  */
 #[CoversClass(AccountIdentityAction::class)]
+#[CoversClass(AccountIdentityReader::class)]
+#[CoversClass(PasswordChangeAdmission::class)]
+#[CoversClass(CheckedAccountInput::class)]
 #[CoversClass(ChangePasswordAction::class)]
 #[CoversClass(HttpApplicationProvider::class)]
 #[CoversClass(AccountSql::class)]
 #[CoversClass(AccountSessionResponder::class)]
 #[CoversClass(AccountReadResponder::class)]
 #[CoversClass(BearerAccountContext::class)]
-#[CoversClass(RoleCatalog::class)]
-#[CoversClass(PermissionCatalog::class)]
+#[CoversClass(SqlRoleRepository::class)]
+#[CoversClass(SqlPermissionRepository::class)]
 final class AccountIdentityTest extends AccountDatabaseTestCase
 {
     private const string ORIGIN = 'https://yii.example.test';
@@ -197,7 +203,9 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
             $this->expectException($exception);
         }
 
-        $response = $action->handle($request);
+        $handler = $this->createStub(RequestHandlerInterface::class);
+        $handler->method('handle')->willReturnCallback($action->handle(...));
+        $response = $container->get(PasswordChangeAdmission::class)->process($request, $handler);
         self::assertSame($status, $response->getStatusCode());
         self::assertCount($status === 200 ? 2 : 0, $response->getHeader('Set-Cookie'));
     }
@@ -260,16 +268,22 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
             $path = '/api/v1/auth/password/change';
             $headers['Authorization'] = 'Bearer '.$this->token();
             $payload = ['current_password' => 'fixture'];
-            $handler->method('handle')->willReturnCallback($container->get(ChangePasswordAction::class)->handle(...));
+            $admission = $container->get(PasswordChangeAdmission::class);
+            $actionHandler = $this->createStub(RequestHandlerInterface::class);
+            $actionHandler->method('handle')->willReturnCallback(
+                $container->get(ChangePasswordAction::class)->handle(...)
+            );
+            $handler->method('handle')->willReturnCallback(static fn (ServerRequest $request) =>
+                $admission->process($request, $actionHandler));
         } else {
             $path = '/api/v1/auth/password-reset/complete';
             $nonce = str_repeat('12', 32);
             $headers['Cookie'] = AccountTransport::NONCE_COOKIE.'='.$nonce;
             $headers['X-CSRF-Proof'] = $transport->proof($nonce, self::time()->getTimestamp())['proof'];
             $payload = ['user_id' => self::USER, 'credential' => 'synthetic-reset-proof'];
-            $action = $container->get(PasswordRecoveryAction::class);
+            $action = $container->get(CompletePasswordResetAction::class);
             $handler->method('handle')->willReturnCallback(static fn (ServerRequest $request) =>
-                $action->complete($input->prepare($request, 'complete', PasswordRecoveryAction::class)));
+                $action->handle($input->prepare($request, CompletePasswordResetAction::class)));
         }
         $body = json_encode($payload + [
             'password' => 'onlylowercase', 'password_confirmation' => 'onlylowercase'
@@ -465,7 +479,7 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
             new AccountReadResponder(new JSendResponseFactory($factory, $factory)),
             $clock,
             new JwtDecoder(str_repeat($rotated ? '2b' : '1a', 32)),
-            static fn (): PdoConnectionInterface => $db
+            new AccountIdentityReader($clock, static fn (): PdoConnectionInterface => $db)
         );
     }
 

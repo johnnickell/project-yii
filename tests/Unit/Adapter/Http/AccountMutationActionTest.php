@@ -8,9 +8,13 @@ use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Container\ProviderContext;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Account\AccountTransport;
-use App\Adapter\Http\Action\Api\AccountMutationAction;
+use App\Adapter\Http\Action\Api\ActivateInvitationAction;
+use App\Adapter\Http\Action\Api\LoginAction;
+use App\Adapter\Http\Action\Api\LogoutAction;
+use App\Adapter\Http\Action\Api\RefreshSessionAction;
 use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
+use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
 use App\Adapter\Persistence\Account\UtcClock;
@@ -63,7 +67,11 @@ use Throwable;
  * Class AccountMutationActionTest
  */
 #[CoversClass(AccountApiBoundary::class)]
-#[CoversClass(AccountMutationAction::class)]
+#[CoversClass(ActivateInvitationAction::class)]
+#[CoversClass(LoginAction::class)]
+#[CoversClass(LogoutAction::class)]
+#[CoversClass(RefreshSessionAction::class)]
+#[CoversClass(CheckedAccountInput::class)]
 #[CoversClass(AccountMutationInput::class)]
 #[CoversClass(AccountPasswordPolicy::class)]
 #[CoversClass(AccountSessionResponder::class)]
@@ -82,9 +90,9 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
     public function testAuthenticationIssuesAccessAndRotatesBothCookies(string $operation): void
     {
         $authentication = $this->authentication($operation);
-        $action = $this->action($authentication);
+        $action = $this->action($operation, $authentication);
         $request = $this->request($operation, self::credentials($operation));
-        $reply = $operation === 'activate' ? $action->activate($request) : $action->login($request);
+        $reply = $action->handle($request);
 
         self::assertSame(200, $reply->getStatusCode());
         $data = self::data($reply);
@@ -116,7 +124,7 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
         $authentication = $this->authentication('activate', new AuthenticationRequired('private reason'));
         $this->expectException(StateConflict::class);
         $this->expectExceptionMessageMatches('/^(?!.*private reason)/');
-        $this->action($authentication)->activate($this->request('activate', self::credentials('activate')));
+        $this->action('activate', $authentication)->handle($this->request('activate', self::credentials('activate')));
     }
 
     /**
@@ -127,7 +135,7 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
     {
         $input = self::credentials('activate');
         $input['password'] = $input['password_confirmation'] = $password;
-        $reply = $this->action()->activate($this->request('activate', $input));
+        $reply = $this->action('activate')->handle($this->request('activate', $input));
 
         self::assertSame(422, $reply->getStatusCode());
         self::assertSame(['status' => 'fail', 'data' => [
@@ -159,7 +167,7 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
     {
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('did not run its validation middleware');
-        $this->action()->refresh(new ServerRequest('POST', self::ORIGIN.'/api/v1/auth/refresh'));
+        $this->action('refresh')->handle(new ServerRequest('POST', self::ORIGIN.'/api/v1/auth/refresh'));
     }
 
     /**
@@ -170,7 +178,7 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
     {
         $sessions = $case === 'missing' ? null : $this->lifecycle($case);
         $request = $this->request('refresh', [], $case !== 'missing');
-        $reply = $this->action(sessions: $sessions)->refresh($request);
+        $reply = $this->action('refresh', sessions: $sessions)->handle($request);
 
         self::assertSame($status, $reply->getStatusCode());
         self::assertCount($cookies, $reply->getHeader('Set-Cookie'));
@@ -205,7 +213,8 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
     public function testLogoutResponseDoesNotDiscloseTheCurrentSession(string $case, int $status): void
     {
         $sessions = $case === 'missing' ? null : $this->lifecycle($case);
-        $reply = $this->action(sessions: $sessions)->logout($this->request('logout', [], $case !== 'missing'));
+        $request = $this->request('logout', [], $case !== 'missing');
+        $reply = $this->action('logout', sessions: $sessions)->handle($request);
 
         self::assertSame($status, $reply->getStatusCode());
         self::assertCount(2, $reply->getHeader('Set-Cookie'));
@@ -231,10 +240,10 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
     #[DataProvider('cookieOnlyOperations')]
     public function testUnexpectedSessionFailureIsLoggedWithNoContext(string $operation): void
     {
-        $action = $this->action();
+        $action = $this->action($operation);
         $request = $this->request($operation, [], withRefresh: true);
         $handler = $this->createMock(RequestHandlerInterface::class);
-        $handler->expects(self::once())->method('handle')->willReturnCallback($action->$operation(...));
+        $handler->expects(self::once())->method('handle')->willReturnCallback($action->handle(...));
         $logged = [];
         $logger = $this->createMock(LoggerInterface::class);
         $logger->method('error')->willReturnCallback(
@@ -272,7 +281,7 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
     {
         $request = $this->request($operation, [], peer: null);
         $this->expectException(RateLimitExceeded::class);
-        $this->action()->$operation($request);
+        $this->action($operation)->handle($request);
     }
 
     /** @return iterable<string, array{string}> */
@@ -286,9 +295,10 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
      * Builds the provider's entry action using isolated released services and an in-memory database double
      */
     private function action(
+        string $operation,
         ?UserAuthentication $authentication = null,
         ?SessionLifecycle $sessions = null
-    ): AccountMutationAction {
+    ): ActivateInvitationAction | LoginAction | RefreshSessionAction | LogoutAction {
         [$db, $sql] = $this->database(false);
         $sql->method('queryScalar')->willReturn(false);
         $budget = new AccountAttemptBudget(static fn () => $db, $this->clock(), self::KEY);
@@ -303,13 +313,23 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
             default => throw new LogicException('Unexpected service.'),
         });
         $provider = new HttpApplicationProvider(new ProviderContext(dirname(__DIR__, 4), []));
-        $definition = $provider->getDefinitions()[AccountMutationAction::class];
+        $definition = $provider->getDefinitions()[self::actionClass($operation)];
         self::assertIsCallable($definition);
         $psr = new Psr17Factory();
-        $action = $definition(new JSendResponseFactory($psr, $psr), $container);
-        self::assertInstanceOf(AccountMutationAction::class, $action);
 
-        return $action;
+        return $definition(new AccountSessionResponder(new JSendResponseFactory($psr, $psr)), $container);
+    }
+
+    /** @return class-string<ActivateInvitationAction | LoginAction | RefreshSessionAction | LogoutAction> */
+    private static function actionClass(string $operation): string
+    {
+        return match ($operation) {
+            'activate' => ActivateInvitationAction::class,
+            'login'    => LoginAction::class,
+            'refresh'  => RefreshSessionAction::class,
+            'logout'   => LogoutAction::class,
+            default    => throw new LogicException('Unknown fixture operation.')
+        };
     }
 
     /**
@@ -445,7 +465,7 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
         ], json_encode((object) $fields, JSON_THROW_ON_ERROR), '1.1', ['REMOTE_ADDR' => $peer]);
 
         return new AccountMutationInput(new AccountTransport(self::ORIGIN, self::KEY), new UtcClock())
-            ->prepare($request, $operation);
+            ->prepare($request, self::actionClass($operation));
     }
 
     /**

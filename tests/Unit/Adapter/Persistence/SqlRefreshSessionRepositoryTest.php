@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Adapter\Persistence\Account\Repository\AccountRefreshSessions;
+use App\Adapter\Persistence\Account\Repository\SqlRefreshSessionRepository;
 use App\Adapter\Persistence\Account\StoredRefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
@@ -19,11 +19,11 @@ use UnexpectedValueException;
 use Yiisoft\Db\Driver\Pdo\PdoCommandInterface;
 
 /**
- * Class AccountRefreshSessionsTest
+ * Class SqlRefreshSessionRepositoryTest
  */
-#[CoversClass(AccountRefreshSessions::class)]
+#[CoversClass(SqlRefreshSessionRepository::class)]
 #[CoversClass(StoredRefreshSession::class)]
-final class AccountRefreshSessionsTest extends AccountDatabaseTestCase
+final class SqlRefreshSessionRepositoryTest extends AccountDatabaseTestCase
 {
     /**
      * Writes ordered digests, refuses a stale writer and keeps history when revoking
@@ -62,7 +62,7 @@ final class AccountRefreshSessionsTest extends AccountDatabaseTestCase
             }
         );
 
-        $sessions = new AccountRefreshSessions(new AccountSql($db));
+        $sessions = new SqlRefreshSessionRepository(new AccountSql($db));
         $first = RefreshCredential::fromString(str_repeat('a', 64));
         $second = RefreshCredential::fromString(str_repeat('b', 64));
         $original = $this->startSession($first);
@@ -104,7 +104,7 @@ final class AccountRefreshSessionsTest extends AccountDatabaseTestCase
         [$db, $command] = $this->database();
         $command->expects(self::never())->method('insert');
         $command->expects(self::never())->method('update');
-        $sessions = new AccountRefreshSessions(new AccountSql($db));
+        $sessions = new SqlRefreshSessionRepository(new AccountSql($db));
         $session = $this->startSession(RefreshCredential::fromString(str_repeat('a', 64)));
         $this->expectException(LogicException::class);
 

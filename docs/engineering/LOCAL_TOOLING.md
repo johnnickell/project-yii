@@ -79,9 +79,10 @@ required for this explicitly authorized rollout.
 
 ## Retire Docker before source
 
-The single `bin/runtime finish` command below runs public `bin/down --worktree PATH` first. Repeating it uses
-native Docker inventories; unavailable inventory is an error. Preserve the locator until source retirement.
-Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
+Both guarded finish commands below retire Docker through public `bin/down --worktree PATH` before retiring
+source. Down passes its teardown model directly to Compose without writing it into runtime state. Repeating a
+finish uses native Docker inventories; unavailable inventory is an error. Preserve the locator until source
+retirement. Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
 the canonical safe checkout:
@@ -114,7 +115,75 @@ An owning qualification caller can load `scripts/Tooling/bootstrap.php` and call
 The guard requires absent remotes, application declarations, runtime settings and project Docker resources,
 successful native inventories and absent effective removal hooks. The existing source, ancestry, consumer
 and protection checks still apply. Retry only with the original absolute path. Published delivery and
-application or QA environments use the Docker-first path above.
+application QA environments use their separate Docker-first finish commands.
+
+## Exact-revision QA fixtures
+
+Use this lifecycle for an approved, disposable Yii application fixture, not a delivery checkout. Keep its
+proof and logs in the canonical QA evidence directory, outside the fixture. Use a surviving canonical checkout
+that contains `finish-qa`; the tested revision itself, including an older baseline, need not contain it.
+
+Set `task=task-NNNNN` (lowercase) and `oid` to the approved **full** commit OID. Use different OIDs for the
+candidate and the comparison baseline. Check `git worktree list --porcelain`, the exact ref and path, and
+`git config --get-all core.hooksPath` plus the effective Git `post-checkout` hook before allocation. Only use
+qualified checkout hooks and trusted revisions; compare the target wrappers, Compose, Docker/startup files and
+project Worktrunk hooks with qualified inputs before running them. Do not bypass hooks or change global trust.
+
+```sh
+root=$(git rev-parse --show-toplevel) # Run from canonical main, not a linked worktree
+ref="qa/$task/$oid"
+fixture="$root/.runs/worktrees/qa-$task-$oid"
+test "$(git rev-parse --verify "$oid^{commit}")" = "$oid" &&
+  git check-ignore -q -- "$fixture" &&
+  git worktree add -b "$ref" "$fixture" "$oid"
+git -C "$fixture" status --short --branch
+git -C "$fixture" rev-parse HEAD
+```
+
+The path and its parents must not be aliases. Use a new path/ref pair with no leftover runtime or locator.
+If ordinary finish retained exactly this unmerged ref and reported source/runtime/config absent, verify the
+ref still points to `"$oid"` and is not registered elsewhere, then reopen at the same path with
+`git worktree add "$fixture" "$ref"`. Do not switch, reset or force an existing registration. Stop on a failed
+allocation or changed identity before preparing the runtime.
+
+For loopback-only preparation, run `./bin/runtime docker compose up --detach --build --wait app web` **from the
+fixture**, not main. Prepare its locked dependencies and client assets as in [account setup](../account-setup.md).
+Use only fixture-local synthetic settings and the private Compose PostgreSQL and Mailpit services when needed.
+Do not import main data or point the fixture at shared stores. Loopback HTTP is not account or browser QA over
+HTTPS. Before provisioning a preview on an enrolled project, confirm the supplier can prepare a distinct exact
+host for that path, convey its HTTPS origin to Yii, and retire only that host. Follow the supplier's scoped host,
+leaf and route instructions. No implicit trust, DNS, privilege, or shared-service changes. If those prerequisites
+cannot be verified, stop before provisioning the preview and record the hold; do not test against main or use
+forwarding headers as a substitute.
+
+After testing, save evidence outside the fixture, leave its directory, and stop its consumers. For an enrolled
+fixture, first run `./bin/down --worktree "$fixture"` and verify its route is down. Retire and verify the exact
+supplier binding while the checkout is still registered. Unload only its owned host block before removing
+any referenced leaf, or keep the leaf and record the hold. Yii does not change shared ingress configuration or
+certificates. From the canonical root run:
+
+```sh
+./bin/runtime finish-qa --worktree "$fixture" --oid "$oid"
+```
+
+This is discard consent for the selected fixture's Docker data, `vendor/`, `client/node_modules/`, `public/dist/`,
+`var/cache/`, `config/.merge-plan.php`, `.phpunit.result.cache`, and its synthetic `var/account.env`,
+`var/postgresql.password`, `var/invitation.key`, `var/password-reset.key` and `var/runtime/enrolled-preview.json`.
+The regular, nonaliased `.composer/.htaccess` file is also disposable if it contains exactly Composer's `Deny from all`
+marker (no newline). Other `.composer/` files, aliases and altered marker bytes retain source.
+Keep evidence and unique data out of those paths. Do not start or reconfigure the same fixture during retirement.
+With no exact runtime locator, `finish-qa` only proceeds if scoped Docker resources, generated config and
+saved enrolled-preview output are absent. A matching path, Docker label or Git ref alone doesn't qualify leftover runtime. If the locator is missing and
+anything remains, stop and recover the original proof with the fixture owner. Do not generate a replacement
+locator from the path or use `down` to bypass the hold.
+
+With a qualifying locator, Docker retirement can succeed while source is retained for unknown output, dirty
+source, consumers, protections or unqualified hooks. A legacy `down.json` is removable only if it matches the
+exact generated model and passes the configuration protection checks. Unexpected bytes remain untouched. The
+locator is removed last from the state directory; if an interrupted run leaves even an empty unlocated state
+directory, the fixture owner must reconcile it. Check source, registration, runtime and config absence separately.
+An exact unmerged ref may be retained by Worktrunk; do not force-delete it. Retry only with the original path and
+OID. This does not replace `finish` or its live publication proof.
 
 ## Local QA and shared HTTPS
 

@@ -14,8 +14,7 @@ Prepare a checkout explicitly, then verify it:
 ./bin/build
 ```
 
-Open <http://localhost:8088/> for the hello-world runtime. GitHub Actions performs the same preparation and delegates
-verification to `./bin/build` for pushes and pull requests targeting `develop`, `main`, and `release/**`.
+Open <http://localhost:8088/> for the React document shell. To load the account pages, [prepare the console assets](docs/account-setup.md#prepare-the-console-assets) and use the verified HTTPS origin. GitHub Actions performs the same PHP preparation and delegates verification to `./bin/build` for pushes and pull requests targeting `develop`, `main`, and `release/**`.
 
 ## Commands
 

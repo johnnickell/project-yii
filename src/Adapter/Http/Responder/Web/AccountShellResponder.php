@@ -17,6 +17,8 @@ use Psr\Http\Message\StreamFactoryInterface;
  */
 final readonly class AccountShellResponder
 {
+    public const string TEMPLATE = 'account.twig';
+
     /**
      * Constructs AccountShellResponder
      *
@@ -44,7 +46,7 @@ final readonly class AccountShellResponder
             return $response;
         }
 
-        $html = $this->templates->render('account.twig', $this->assets());
+        $html = $this->templates->render(self::TEMPLATE, $this->assets());
 
         return $response->withBody($this->streams->createStream($html));
     }

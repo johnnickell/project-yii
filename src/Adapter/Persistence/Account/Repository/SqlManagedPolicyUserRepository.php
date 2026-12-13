@@ -16,14 +16,14 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 
 /**
- * Class PolicyUserReferences
+ * Class SqlManagedPolicyUserRepository
  *
  * Private planner dependency: authoritative Role references before User workflows are composed.
  */
-readonly class PolicyUserReferences implements UserRepository
+readonly class SqlManagedPolicyUserRepository implements UserRepository
 {
     /**
-     * Constructs PolicyUserReferences
+     * Constructs SqlManagedPolicyUserRepository
      */
     public function __construct(protected AccountSql $sql)
     {

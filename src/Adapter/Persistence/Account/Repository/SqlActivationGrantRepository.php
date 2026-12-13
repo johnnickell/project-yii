@@ -21,11 +21,11 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use LogicException;
 
 /**
- * Class BootstrapInvitations
+ * Class SqlActivationGrantRepository
  *
  * Keeps the first invitation's complete, recoverable generation on the owning transaction.
  */
-final readonly class BootstrapInvitations implements ActivationGrantRepository
+final readonly class SqlActivationGrantRepository implements ActivationGrantRepository
 {
     private const string ELIGIBLE = <<<'SQL'
         FROM account_activation_grant g
@@ -35,7 +35,7 @@ final readonly class BootstrapInvitations implements ActivationGrantRepository
         SQL;
 
     /**
-     * Constructs BootstrapInvitations
+     * Constructs SqlActivationGrantRepository
      */
     public function __construct(private AccountSql $sql)
     {

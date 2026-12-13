@@ -39,7 +39,6 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $preferred = $this->preferred($request);
         $path = rtrim($request->getUri()->getPath(), '/');
         if (
             str_starts_with($path, '/dist/')
@@ -52,7 +51,7 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
             return $this->responses->createResponse(404);
         }
 
-        if ($preferred === 'application/json') {
+        if ($this->preferred($request) === 'application/json') {
             [$status, $envelope, $headers] = new SafeHttpErrorPolicy(true)->present(new ResourceNotFound());
             $response = $this->json->fromEnvelope($envelope, $status, $headers)
                 ->withHeader('Cache-Control', 'no-store')->withHeader('Vary', self::VARY);
@@ -60,33 +59,7 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
             return $request->getMethod() === 'HEAD' ? $response->withBody($this->streams->createStream()) : $response;
         }
 
-        return $this->documentResponse($request, $preferred === 'text/html');
-    }
-
-    /**
-     * Handles the original account document routes under their native method boundary
-     */
-    public function document(ServerRequestInterface $request): ResponseInterface
-    {
-        return $this->documentResponse($request, $this->acceptsHtml($request));
-    }
-
-    /**
-     * Checks the original HTML-only route contract without comparing media preferences
-     */
-    private function acceptsHtml(ServerRequestInterface $request): bool
-    {
-        foreach (explode(',', $request->getHeaderLine('Accept')) as $range) {
-            $parameters = array_map(trim(...), explode(';', strtolower($range)));
-            if (array_shift($parameters) !== 'text/html') {
-                continue;
-            }
-
-            return array_all($parameters, static fn (string $parameter): bool =>
-                preg_match('/^q\s*=\s*(?:1(?:\.0{0,3})?|0\.(?!0+$)\d{1,3})$/D', $parameter) === 1);
-        }
-
-        return false;
+        return $this->documentResponse($request);
     }
 
     /**
@@ -96,16 +69,17 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
     {
         $best = '';
         $quality = 0.0;
-        foreach (explode(',', $request->getHeaderLine('Accept')) as $range) {
-            $pattern = '~^\s*(text/html|application/json)\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$~iD';
-            if (preg_match($pattern, $range, $parts) !== 1) {
+        foreach ($this->splitAccept($request->getHeaderLine('Accept'), ',') as $range) {
+            $parameters = $this->splitAccept($range, ';');
+            if (preg_match('~^\s*(text/html|application/json)\s*$~iD', array_shift($parameters), $parts) !== 1) {
                 continue;
             }
 
-            $weight = (float) ($parts[2] ?? '1');
+            $type = strtolower($parts[1]);
+            $weight = $this->weight($parameters, $type === 'text/html');
             if ($weight > $quality) {
                 $quality = $weight;
-                $best = strtolower($parts[1]);
+                $best = $type;
             }
         }
 
@@ -113,14 +87,75 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
     }
 
     /**
-     * Returns the shell only for an HTML document request
+     * Returns raw parts split only outside quoted values
+     *
+     * @return non-empty-list<string>
      */
-    private function documentResponse(ServerRequestInterface $request, bool $html): ResponseInterface
+    private function splitAccept(string $value, string $separator): array
+    {
+        $parts = [];
+        $quoted = false;
+        $start = 0;
+        $length = strlen($value);
+        for ($i = 0; $i < $length; $i++) {
+            $character = $value[$i];
+            if ($quoted && $character === '\\') {
+                $i++;
+            } elseif ($character === '"') {
+                $quoted = !$quoted;
+            } elseif (!$quoted && $character === $separator) {
+                $parts[] = substr($value, $start, $i - $start);
+                $start = $i + 1;
+            }
+        }
+
+        $parts[] = substr($value, $start);
+
+        return $parts;
+    }
+
+    /**
+     * Returns the weight of a matching range, reading each supported parameter at most once in either order
+     *
+     * @phpstan-param list<string> $parameters
+     */
+    private function weight(array $parameters, bool $allowCharset): float
+    {
+        $weight = null;
+        foreach ($parameters as $parameter) {
+            if ($allowCharset && $this->matchesHtmlCharset($parameter)) {
+                $allowCharset = false;
+            } elseif (
+                $weight === null
+                && preg_match('~^\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)\s*$~iD', $parameter, $parts) === 1
+            ) {
+                $weight = (float) $parts[1];
+            } else {
+                return 0.0;
+            }
+        }
+
+        return $weight ?? 1.0;
+    }
+
+    /**
+     * Matches UTF-8 after interpreting quoted pairs only in a quoted charset value
+     */
+    private function matchesHtmlCharset(string $parameter): bool
+    {
+        return preg_match('~^\s*charset\s*=\s*(?:utf-8|"((?:[^"\\\\]|\\\\.)*)")\s*$~iD', $parameter, $parts) === 1
+            && strtolower(preg_replace('~\\\\(.)~', '$1', $parts[1] ?? 'utf-8') ?? '') === 'utf-8';
+    }
+
+    /**
+     * Returns the default shell for eligible document requests
+     */
+    private function documentResponse(ServerRequestInterface $request): ResponseInterface
     {
         $method = $request->getMethod();
         $destination = $request->getHeaderLine('Sec-Fetch-Dest');
         if (
-            $html && ($method === 'GET' || $method === 'HEAD')
+            ($method === 'GET' || $method === 'HEAD')
             && ($destination === '' || $destination === 'document')
         ) {
             return $this->shell->respond($method === 'HEAD');

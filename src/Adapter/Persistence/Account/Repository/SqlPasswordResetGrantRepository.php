@@ -218,7 +218,7 @@ final readonly class SqlPasswordResetGrantRepository implements PasswordResetGra
      */
     private function currentAuthority(PasswordResetGrant $grant): bool
     {
-        $user = new PendingAccountUsers($this->sql)->getById($grant->getUserId());
+        $user = new SqlUserRepository($this->sql)->getById($grant->getUserId());
 
         return $user !== null && $grant->isAuthorizedBy($user)
             && $user->getEmail()->canonical() === $grant->getDelivery()->getEmail()->canonical();

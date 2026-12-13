@@ -18,14 +18,14 @@ use Fight\Common\Domain\Repository\ResultSet;
 use LogicException;
 
 /**
- * Class AccountRefreshSessions
+ * Class SqlRefreshSessionRepository
  *
  * Session authority and digest history share the account writer fence and audit connection.
  */
-final readonly class AccountRefreshSessions implements RefreshSessionRepository
+final readonly class SqlRefreshSessionRepository implements RefreshSessionRepository
 {
     /**
-     * Constructs AccountRefreshSessions
+     * Constructs SqlRefreshSessionRepository
      */
     public function __construct(private AccountSql $sql)
     {

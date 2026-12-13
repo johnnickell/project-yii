@@ -21,21 +21,21 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 
 /**
- * Class FirstAdministratorReservation
+ * Class SqlFirstAdministratorReservationStore
  *
  * Maps the reservation and its committed evidence from PostgreSQL.
  */
-final readonly class FirstAdministratorReservation implements FirstAdministratorReservationStore
+final readonly class SqlFirstAdministratorReservationStore implements FirstAdministratorReservationStore
 {
     private const string TABLE = 'account_first_administrator';
 
     /**
-     * Constructs FirstAdministratorReservation
+     * Constructs SqlFirstAdministratorReservationStore
      */
     public function __construct(
         private AccountSql $sql,
-        private PendingAccountUsers $users,
-        private BootstrapInvitations $invitations
+        private SqlUserRepository $users,
+        private SqlActivationGrantRepository $invitations
     ) {
     }
 

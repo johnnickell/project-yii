@@ -7,7 +7,8 @@ namespace App\Tests\Unit\Adapter\Http;
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Http\Account\AccountTransport;
-use App\Adapter\Http\Action\Api\PublicAccountAction;
+use App\Adapter\Http\Action\Api\CsrfProofAction;
+use App\Adapter\Http\Action\Api\FormSchemaAction;
 use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
 use App\Adapter\Http\Responder\Api\AccountResponse;
@@ -25,7 +26,8 @@ use RuntimeException;
 #[CoversClass(AccountApiBoundary::class)]
 #[CoversClass(AccountResponse::class)]
 #[CoversClass(AccountTransport::class)]
-#[CoversClass(PublicAccountAction::class)]
+#[CoversClass(CsrfProofAction::class)]
+#[CoversClass(FormSchemaAction::class)]
 #[CoversClass(AccountReadResponder::class)]
 #[CoversClass(HttpApplicationProvider::class)]
 final class AccountApiTest extends TestCase
@@ -86,6 +88,25 @@ final class AccountApiTest extends TestCase
     }
 
     /**
+     * Tests that a first-time browser gets a scoped nonce cookie and the matching proof
+     */
+    public function testProofIssuesANonceOnlyInTheCookie(): void
+    {
+        $response = $this->send(new ServerRequest('GET', self::ORIGIN.self::CSRF));
+        $cookie = $response->getHeaderLine('Set-Cookie');
+        $scope = '; Path=/api/v1/auth; Secure; HttpOnly; SameSite=Strict';
+        $pattern = '/\A__Secure-yii_account_csrf=([a-f0-9]{64})'.preg_quote($scope, '/').'\z/';
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(1, preg_match($pattern, $cookie, $match));
+        $body = (string) $response->getBody();
+        $proof = json_decode($body, true, flags: JSON_THROW_ON_ERROR)['data'];
+        self::assertStringNotContainsString($match[1], $body);
+        $expires = $proof['expires_at'];
+        $message = 'yii-csrf-v1|'.self::ORIGIN.'|'.$match[1].'|'.$expires;
+        self::assertSame($expires.'.'.hash_hmac('sha256', $message, str_repeat('ab', 32)), $proof['proof']);
+    }
+
+    /**
      * Tests that valid nonce reuse does not overwrite the cookie and binds the proof to the nonce
      */
     public function testProofUsesTheExistingNonce(): void
@@ -143,7 +164,9 @@ final class AccountApiTest extends TestCase
             new ServerRequest('GET', self::ORIGIN.self::CSRF, ['Cookie' => str_repeat('a', 4097)]), 400
         ];
         yield 'unknown form' => [new ServerRequest('GET', self::ORIGIN.self::FORM.'private-fixture'), 404];
-        yield 'missing path' => [new ServerRequest('GET', self::ORIGIN.'/api/private-fixture'), 404];
+        yield 'missing path preferred as JSON' => [new ServerRequest('GET', self::ORIGIN.'/api/private-fixture', [
+            'Accept' => 'application/json'
+        ]), 404];
         yield 'wrong method' => [new ServerRequest('POST', self::ORIGIN.self::CSRF), 405];
     }
 

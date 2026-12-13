@@ -86,6 +86,18 @@ final class HttpApplicationProviderTest extends TestCase
     }
 
     /**
+     * Refuses a misconfigured route that bypasses live principal admission
+     */
+    public function testPasswordChangeCannotRunWithoutItsAdmissionHook(): void
+    {
+        $action = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createContainer()
+            ->get(ChangePasswordAction::class);
+
+        $this->expectException(\Fight\Common\Application\Error\Exception\AuthenticationRequired::class);
+        $action->handle(new ServerRequest('POST', 'https://yii.example.test/api/v1/auth/password/change'));
+    }
+
+    /**
      * Defers signing and storage setup until a bearer is presented and fails closed if setup is absent
      */
     #[DataProvider('identityPrerequisites')]
@@ -166,9 +178,9 @@ final class HttpApplicationProviderTest extends TestCase
     }
 
     /**
-     * Tests configured route dispatch and not-found responses
+     * Tests that the configured application serves the shell on a document miss
      */
-    public function testItDispatchesTheConfiguredRouteAndReturnsNotFoundElsewhere(): void
+    public function testItServesTheShellOnDocumentMisses(): void
     {
         $root = dirname(__DIR__, 4);
         $provider = new HttpApplicationProvider(new ProviderContext(
@@ -178,14 +190,15 @@ final class HttpApplicationProviderTest extends TestCase
         self::assertNotEmpty($provider->getDefinitions());
         self::assertSame([], $provider->getExtensions());
 
-        $container = new ConfiguredApplicationFactory($root)->createContainer(providerNames: [
-            'routing-policy', 'view-policy', 'http-application', 'fight-common-routing', 'fight-common-view'
-        ]);
+        $container = new ConfiguredApplicationFactory($root)->createContainer(
+            ['app.templates_path' => 'tests/Fixture/Http/configured-templates'],
+            ['routing-policy', 'view-policy', 'http-application', 'fight-common-routing', 'fight-common-view']
+        );
         $application = $container->get(Application::class);
-        $home = $application->handle(new ServerRequest('GET', '/'));
+        $home = $application->handle(new ServerRequest('GET', '/', ['Accept' => 'text/html']));
         self::assertSame(200, $home->getStatusCode());
-        self::assertFalse($home->hasHeader('Cache-Control'));
-        self::assertSame(404, $container->get(ConsoleDocumentAction::class)
+        self::assertSame('no-store', $home->getHeaderLine('Cache-Control'));
+        self::assertSame(200, $container->get(ConsoleDocumentAction::class)
             ->handle(new ServerRequest('GET', '/missing'))->getStatusCode());
 
         $console = new ConfiguredApplicationFactory($root)->createApplication()
@@ -195,28 +208,28 @@ final class HttpApplicationProviderTest extends TestCase
     }
 
     /**
-     * Matched account documents accept HTML even when a true miss would prefer JSON
+     * Former document routes and unknown paths negotiate identically after a route miss
      */
-    public function testMixedAcceptOnMatchedDocumentAndRouterMiss(): void
+    public function testFormerDocumentRouteAndUnknownPathNegotiateIdentically(): void
     {
         $factory = new ConfiguredApplicationFactory(dirname(__DIR__, 4));
         $headers = ['Accept' => 'Text/HTML;q=0.5, application/json'];
         $origin = 'https://yii.example.test';
 
-        $matched = $factory->createApplication()->handle(new ServerRequest('GET', $origin.'/account', $headers));
-        self::assertSame(200, $matched->getStatusCode());
-        self::assertStringContainsString('id="account-app"', (string) $matched->getBody());
+        $deepLink = $factory->createApplication()->handle(new ServerRequest('GET', $origin.'/account', $headers));
         $missed = $factory->createApplication()->handle(new ServerRequest('GET', $origin.'/notapage', $headers));
         self::assertSame(404, $missed->getStatusCode());
         self::assertSame('application/json', $missed->getHeaderLine('Content-Type'));
-        self::assertStringContainsString('Resource not found.', (string) $missed->getBody());
+        self::assertSame($missed->getStatusCode(), $deepLink->getStatusCode());
+        self::assertSame($missed->getHeaders(), $deepLink->getHeaders());
+        self::assertSame((string) $missed->getBody(), (string) $deepLink->getBody());
 
         $head = $factory->createApplication()->handle(new ServerRequest('HEAD', $origin.'/account', $headers));
-        self::assertSame(200, $head->getStatusCode());
-        self::assertSame('text/html; charset=utf-8', $head->getHeaderLine('Content-Type'));
+        self::assertSame(404, $head->getStatusCode());
+        self::assertSame('application/json', $head->getHeaderLine('Content-Type'));
         self::assertSame('', (string) $head->getBody());
         $wrongMethod = $factory->createApplication()->handle(new ServerRequest('POST', $origin.'/account', $headers));
-        self::assertSame(405, $wrongMethod->getStatusCode());
-        self::assertSame('GET, HEAD', $wrongMethod->getHeaderLine('Allow'));
+        self::assertSame(404, $wrongMethod->getStatusCode());
+        self::assertFalse($wrongMethod->hasHeader('Allow'));
     }
 }

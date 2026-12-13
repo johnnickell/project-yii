@@ -19,11 +19,11 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 
 /**
- * Class PendingAccountUsers
+ * Class SqlUserRepository
  *
  * Persists bootstrap Role assignments and guarded activation or sign-in authority.
  */
-final readonly class PendingAccountUsers extends PolicyUserReferences
+final readonly class SqlUserRepository extends SqlManagedPolicyUserRepository
 {
     /** @inheritDoc */
     public function getByEmail(EmailAddress $email): ?User
@@ -171,7 +171,7 @@ final readonly class PendingAccountUsers extends PolicyUserReferences
         }
 
         $this->sql->update('account_user', $current->getId()->toString(), $this->record($next));
-        new AccountRefreshSessions($this->sql)->add($refreshSession);
+        new SqlRefreshSessionRepository($this->sql)->add($refreshSession);
 
         return true;
     }

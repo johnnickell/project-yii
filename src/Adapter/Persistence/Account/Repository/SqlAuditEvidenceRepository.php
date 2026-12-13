@@ -9,14 +9,14 @@ use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 
 /**
- * Class PolicyAuditRepository
+ * Class SqlAuditEvidenceRepository
  *
  * Stores the package's restricted outcome, on the catalog's transaction.
  */
-final readonly class PolicyAuditRepository implements AuditEvidenceRepository
+final readonly class SqlAuditEvidenceRepository implements AuditEvidenceRepository
 {
     /**
-     * Constructs PolicyAuditRepository
+     * Constructs SqlAuditEvidenceRepository
      */
     public function __construct(private AccountSql $sql)
     {

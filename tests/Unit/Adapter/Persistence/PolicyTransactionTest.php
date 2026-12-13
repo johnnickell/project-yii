@@ -6,7 +6,7 @@ namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\PolicyTransaction;
-use App\Adapter\Persistence\Account\Repository\PolicyAuditRepository;
+use App\Adapter\Persistence\Account\Repository\SqlAuditEvidenceRepository;
 use App\Adapter\Persistence\Account\UtcClock;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
@@ -24,7 +24,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * Class PolicyTransactionTest
  */
 #[CoversClass(AccountSql::class)]
-#[CoversClass(PolicyAuditRepository::class)]
+#[CoversClass(SqlAuditEvidenceRepository::class)]
 #[CoversClass(PolicyTransaction::class)]
 #[CoversClass(UtcClock::class)]
 final class PolicyTransactionTest extends AccountDatabaseTestCase
@@ -79,7 +79,7 @@ final class PolicyTransactionTest extends AccountDatabaseTestCase
             'evidence'    => json_encode($payload, JSON_THROW_ON_ERROR)
         ])->willReturnSelf();
 
-        new PolicyAuditRepository(new AccountSql($db))->add($evidence);
+        new SqlAuditEvidenceRepository(new AccountSql($db))->add($evidence);
     }
 
     /**
