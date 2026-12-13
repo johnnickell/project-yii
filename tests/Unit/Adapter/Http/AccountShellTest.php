@@ -79,7 +79,7 @@ final class AccountShellTest extends TestCase
     }
 
     /**
-     * Tests that matching HTML outranks lower-quality JSON regardless of parameter order
+     * Tests that matching HTML wins on quality or on an HTML-first tie
      */
     #[DataProvider('matchingHtmlRanges')]
     public function testMatchingHtmlCharsetParticipatesInRanking(string $html): void
@@ -97,6 +97,8 @@ final class AccountShellTest extends TestCase
     {
         yield 'charset first' => ['text/html;charset=utf-8;q=0.9'];
         yield 'quality first' => ['text/html;q=0.9;charset=utf-8'];
+        yield 'quoted-pair hyphen' => ['text/html;charset="utf\-8";q=0.9'];
+        yield 'mixed-case quoted pairs on a tie' => ['text/html;q=0.4;charset="\Ut\F-\8"'];
     }
 
     /**
@@ -149,6 +151,18 @@ final class AccountShellTest extends TestCase
         yield 'JSON outside API' => ['GET', '/notapage', 'text/html;q=0.2, application/json;q=0.8', 'application/json'];
         yield 'incompatible HTML charset' => [
             'GET', '/notapage', 'text/html;charset=iso-8859-1;q=1, application/json;q=0.4', 'application/json'
+        ];
+        yield 'incompatible quoted charset' => [
+            'GET', '/notapage', 'text/html;charset="iso\-8859-1";q=1, application/json;q=0.4', 'application/json'
+        ];
+        yield 'quoted backslash is not decoded twice' => [
+            'GET', '/notapage', 'text/html;charset="utf\\\\-8";q=1, application/json;q=0.4', 'application/json'
+        ];
+        yield 'malformed quoted charset with trailing text' => [
+            'GET', '/notapage', 'text/html;charset="utf\-8"x;q=1, application/json;q=0.4', 'application/json'
+        ];
+        yield 'unquoted escape is not decoded' => [
+            'GET', '/notapage', 'text/html;charset=utf\-8;q=1, application/json;q=0.4', 'application/json'
         ];
         yield 'JSON HEAD' => ['HEAD', '/api/v1/not/a/real/route', 'application/json', 'application/json'];
         yield 'JSON first on tie' => ['GET', '/notapage', 'application/json, text/html', 'application/json'];

@@ -123,7 +123,7 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
     {
         $weight = null;
         foreach ($parameters as $parameter) {
-            if ($allowCharset && preg_match('~^\s*charset\s*=\s*(?:utf-8|"utf-8")\s*$~iD', $parameter) === 1) {
+            if ($allowCharset && $this->matchesHtmlCharset($parameter)) {
                 $allowCharset = false;
             } elseif (
                 $weight === null
@@ -136,6 +136,15 @@ final readonly class ConsoleDocumentAction implements RequestHandlerInterface
         }
 
         return $weight ?? 1.0;
+    }
+
+    /**
+     * Matches UTF-8 after interpreting quoted pairs only in a quoted charset value
+     */
+    private function matchesHtmlCharset(string $parameter): bool
+    {
+        return preg_match('~^\s*charset\s*=\s*(?:utf-8|"((?:[^"\\\\]|\\\\.)*)")\s*$~iD', $parameter, $parts) === 1
+            && strtolower(preg_replace('~\\\\(.)~', '$1', $parts[1] ?? 'utf-8') ?? '') === 'utf-8';
     }
 
     /**
