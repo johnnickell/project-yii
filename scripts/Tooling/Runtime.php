@@ -42,9 +42,16 @@ final readonly class Runtime
      */
     public static function resolve(string $root, ?string $selector = null, bool $removed = false): array
     {
-        $entries = Native::registrations($root);
+        $entries = Native::registrations($root, canonical: false);
         $safe = $entries[0]['path'];
-        if ($selector === null) {
+        self::checkDirectory($safe);
+        $common = self::gitCommon($root);
+        Native::require(
+            self::gitCommon($safe) === $common && self::gitTop($safe) === $safe
+                && Native::canonical($common) === $common,
+            'Canonical checkout and Git common directory disagree'
+        );
+        if ($selector === null || $selector === $safe) {
             return [$safe, $safe, basename($safe), $entries[0]];
         }
         $matches = array_values(array_filter(
@@ -59,15 +66,56 @@ final readonly class Runtime
         $entry = $matches[0] ?? null;
         $checkout = $entry['path'] ?? $selector;
         $project = 'fight-wt-'.substr(hash('sha256', $safe."\0".$checkout), 0, 12);
+        Native::require(
+            $entry !== null || ($removed && str_starts_with($selector, '/')),
+            'Expected a registered worktree or exact retired absolute path'
+        );
+        self::checkDirectory($checkout);
+        $locator = self::locator($safe, $checkout, $project);
         if ($entry === null) {
+            Native::require(!Native::exists($checkout), 'Unregistered source remains at the selected path');
+            $entry = $locator;
+        } else {
             Native::require(
-                $removed && str_starts_with($selector, '/') && Native::canonical($selector) === $selector,
-                'Expected a registered worktree or exact retired absolute path'
+                self::gitTop($checkout) === $checkout && self::gitCommon($checkout) === $common,
+                'Selected checkout does not match its Git registration'
             );
-            $entry = self::locator($safe, $checkout, $project);
         }
 
         return [$safe, $checkout, $project, $entry];
+    }
+
+    /**
+     * Returns the repository-scoped sibling workspace
+     */
+    public static function external(string $safe): string
+    {
+        return dirname($safe).'/.worktrees/'.basename($safe);
+    }
+
+    /**
+     * Resolves path ownership independently of the allocation default
+     */
+    public static function state(string $safe, string $checkout, string $project): string
+    {
+        $external = self::external($safe);
+        $sibling = dirname($checkout) === $external.'/source';
+        Native::require(
+            $sibling || !Native::beneath($checkout, dirname($external)),
+            'Checkout is not an exact source slot in this repository workspace'
+        );
+        $old = $safe.'/var/worktrees/'.$project;
+        $cache = $safe.'/.runs/compose/'.$project;
+        $new = $external.'/runtime/'.$project;
+        foreach ([$old, $cache, $new] as $path) {
+            self::checkDirectory($path);
+        }
+        Native::require(
+            $sibling ? !Native::exists($old) && !Native::exists($cache) : !Native::exists($new),
+            'Competing or foreign runtime state; reconcile with its owner'
+        );
+
+        return $sibling ? $new : $old;
     }
 
     /**
@@ -75,7 +123,8 @@ final readonly class Runtime
      */
     public static function locator(string $safe, string $checkout, string $project): ?array
     {
-        $locator = $safe.'/var/worktrees/'.$project.'/locator.json';
+        $state = self::state($safe, $checkout, $project);
+        $locator = $state.'/locator.json';
         if (!Native::exists($locator)) {
             return null;
         }
@@ -89,9 +138,15 @@ final readonly class Runtime
             && ($entry['project'] ?? null) === $project && is_string($entry['branch'] ?? null),
             'Locator identity mismatch'
         );
-        unset($entry['project']);
+        if (count($entry) !== 3 || $state !== $safe.'/var/worktrees/'.$project) {
+            Native::require(
+                ($entry['main'] ?? null) === $safe && ($entry['runtime'] ?? null) === $state
+                    && ($entry['identity'] ?? null) === self::identity($state),
+                'Replaced or moved runtime directory'
+            );
+        }
 
-        return $entry;
+        return ['path' => $entry['path'], 'branch' => $entry['branch']];
     }
 
     /**
@@ -112,7 +167,7 @@ final readonly class Runtime
             $checkout,
             $project,
             $entry
-        ] = self::resolve($this->root, $selector ?? ($main ? null : $this->root), $removed);
+        ] = self::resolve($this->root, $selector ?? ($main ? null : self::gitTop($this->root)), $removed);
         $isolated = $checkout !== $safe;
 
         return [$safe, $checkout, $isolated ? $project : $this->config['project'], $entry, $isolated];
@@ -165,13 +220,16 @@ final readonly class Runtime
             case 'docker':
                 return $this->docker($selector, $args);
             case 'inspect':
-                $selection = $this->selected($selector);
-                [$safe, $checkout, $project] = $selection;
-                $this->compose($selection);
+                [$safe, $checkout, $project, $entry] = $this->selected($selector, removed: true);
+                $state = self::state($safe, $checkout, $project);
                 self::guard($safe, $checkout, $project);
                 echo Native::json([
                     'checkout'  => $checkout,
                     'project'   => $project,
+                    'runtime'   => $state,
+                    'locator'   => Native::exists($state.'/locator.json') ? $state.'/locator.json' : null,
+                    'branch'    => $entry['branch'] ?? null,
+                    'head'      => is_dir($checkout) ? Native::text(['git', 'rev-parse', 'HEAD'], $checkout) : null,
                     'resources' => self::inventory($safe, $project)
                 ])."\n";
 
@@ -184,6 +242,36 @@ final readonly class Runtime
     }
 
     /**
+     * Checks for aliases and non-directory ancestors, including dangling links
+     */
+    private static function checkDirectory(string $path): void
+    {
+        Native::require(Native::canonical($path) === $path, 'Aliased checkout or runtime path: '.$path);
+        for ($current = $path; $current !== dirname($current); $current = dirname($current)) {
+            Native::require(
+                !is_link($current) && (!Native::exists($current) || is_dir($current)),
+                'Aliased or non-directory checkout or runtime path: '.$current
+            );
+        }
+    }
+
+    /**
+     * Identifies a runtime directory independently of its name (also read by the ingress supplier)
+     */
+    private static function identity(string $state): array
+    {
+        clearstatcache(true, $state);
+        $info = lstat($state);
+        Native::require(
+            is_array($info) && ($info['mode'] & 0170000) === 0040000 && ($info['mode'] & 0077) === 0
+                && $info['uid'] === posix_getuid(),
+            'Runtime directory must be private to its owner'
+        );
+
+        return [$info['dev'], $info['ino']];
+    }
+
+    /**
      * Removes ambient Compose selection variables
      */
     private static function environment(): array
@@ -193,6 +281,14 @@ final readonly class Runtime
             static fn (string $key): bool => !str_starts_with($key, 'COMPOSE_'),
             ARRAY_FILTER_USE_KEY
         );
+    }
+
+    /**
+     * Resolves the Git checkout even when invoked from a linked subdirectory
+     */
+    private static function gitTop(string $path): string
+    {
+        return Native::text(['git', 'rev-parse', '--show-toplevel'], $path);
     }
 
     /**
@@ -347,6 +443,22 @@ final readonly class Runtime
                 && is_file($checkout.'/.env') ? $checkout.'/.env' : '/dev/null', '--file', $checkout.'/compose.yaml'];
         $model = Native::query([...$command, '--profile', '*', 'config', '--format=json'], $checkout, $env);
         $common = self::gitCommon($checkout);
+        $state = self::state($safe, $checkout, $project);
+        $sibling = Native::beneath($state, self::external($safe).'/runtime');
+        Native::require(
+            !$isolated || !Native::exists($state) || self::locator($safe, $checkout, $project) !== null,
+            'Unlocated runtime state; preserve it and reconcile with its owner'
+        );
+        if ($sibling) {
+            $output = $state.'/app-runtime';
+            self::checkDirectory($output);
+            $local = $checkout.'/var/runtime';
+            self::checkDirectory($local);
+            Native::require(
+                !Native::exists($local) || !(new FilesystemIterator($local))->valid(),
+                'Checkout-local runtime would be shadowed'
+            );
+        }
         $yaml = ['services:'];
         foreach ($model['services'] as $name => $service) {
             $settings = ['labels' => ['io.fight.checkout' => $checkout]];
@@ -377,6 +489,14 @@ final readonly class Runtime
                     'read_only' => true
                 ]];
             }
+            if ($name === 'app' && $sibling) {
+                $settings['volumes'][] = [
+                    'type'   => 'bind',
+                    'source' => $output,
+                    'target' => '/app/var/runtime',
+                    'bind'   => ['create_host_path' => false]
+                ];
+            }
             $yaml[] = '  '.Native::json($name).':';
             foreach ($settings as $key => $value) {
                 $yaml[] = '    '.$key.': '.($key === 'ports' ? $value : Native::json($value));
@@ -394,10 +514,15 @@ final readonly class Runtime
                 $yaml[] = '    labels: '.Native::json(['io.fight.checkout' => $checkout]);
             }
         }
-        $state = $safe.'/var/worktrees/'.$project;
-        Native::require(Native::canonical($state) === $state, 'Runtime configuration alias refused');
+        Native::mkdir($state);
+        $locator = [...$entry, 'project' => $project];
+        if ($sibling) {
+            $locator += ['main' => $safe, 'runtime' => $state, 'identity' => self::identity($state)];
+            Native::mkdir($output);
+            self::identity($output);
+        }
+        Native::writePrivate($state.'/locator.json', Native::json($locator)."\n");
         Native::writePrivate($state.'/override.yaml', implode("\n", $yaml)."\n");
-        Native::writePrivate($state.'/locator.json', Native::json([...$entry, 'project' => $project])."\n");
 
         return [[...$command, '--file', $state.'/override.yaml'], $env];
     }
@@ -424,22 +549,25 @@ final readonly class Runtime
      */
     private function down(?string $selector): int
     {
-        [$safe, $checkout, $project, , $isolated] = $this->selected($selector, main: true, removed: true);
+        [$safe, $checkout, $project, $entry, $isolated] = $this->selected($selector, main: true, removed: true);
+        Native::require(
+            $selector === null || ($isolated && $selector === $checkout),
+            'Down requires the exact absolute linked worktree path'
+        );
         if (!empty($this->config['legacy_down'])) {
             Native::run([...$this->config['legacy_down'], $checkout], $this->root);
         }
         self::guard($safe, $checkout, $project);
-        $state = $safe.'/var/worktrees/'.$project;
-        Native::require(
-            Native::canonical($state) === $state && !is_link($state),
-            'Runtime configuration alias refused'
-        );
-        if (
-            !file_exists($state) && array_filter(self::inventory(
-                $safe,
-                $project
-            )) === [] && (!$isolated || $this->imageTags($project) === [])
-        ) {
+        $state = self::state($safe, $checkout, $project);
+        if ($isolated && $entry === null) {
+            Native::require(
+                !Native::exists($state) && !Native::exists($safe.'/.runs/compose/'.$project)
+                    && array_filter(self::inventory($safe, $project)) === [] && $this->imageTags($project) === [],
+                'Unlocated runtime remains; reconcile exact project ownership before teardown'
+            );
+        }
+        $resources = array_filter(self::inventory($safe, $project));
+        if ($resources === [] && (!$isolated || $this->imageTags($project) === [])) {
             echo "Runtime already absent; shared images and caches retained\n";
 
             return 0;
@@ -494,7 +622,8 @@ final readonly class Runtime
         $selection = $this->selected($selector, main: true);
         [$safe, $checkout, $project, $entry, $isolated] = $selection;
         if ($selector === null) {
-            Native::require($this->root === $safe, 'Linked checkout startup requires --worktree '.$this->root);
+            $top = self::gitTop($this->root);
+            Native::require($top === $safe, 'Linked checkout startup requires --worktree '.$top);
         } else {
             Native::require($isolated && $checkout === $selector, 'Select an exact registered --worktree path');
         }
@@ -511,7 +640,7 @@ final readonly class Runtime
         if (!empty($this->config['https_preview'])) {
             $provider = Ingress::supplier();
             if ($provider === null) {
-                Ingress::requireUnbound($checkout, false);
+                Ingress::requireUnbound($safe, $checkout, $project, false);
             }
         }
         self::guard($safe, $checkout, $project);
@@ -519,7 +648,7 @@ final readonly class Runtime
         if ($provider !== null) {
             $binding = Ingress::ensure($provider, $safe, $checkout, $task);
             if ($binding === null) {
-                Ingress::requireUnbound($checkout);
+                Ingress::requireUnbound($safe, $checkout, $project);
             }
         }
         [$command, $env] = $this->compose($selection);

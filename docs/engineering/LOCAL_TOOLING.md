@@ -7,6 +7,28 @@ and run offline. Guarded source removal also needs `lsof` and Worktrunk with
 
 ## Select the checkout
 
+Resolve main from the first Git worktree registration and verify its Git common directory, even from a linked
+subdirectory. Work and Build reuse the selected registration. Sync reuses its bound registration or uses the
+current allocation rule for an authorized recreation; Land retires only the exact bound checkout and runtime.
+Keep run IDs, revisions, locks, handoffs and reports in canonical `.runs/`, not on a disposable checkout or in a PR.
+
+Both source layouts are supported:
+
+| Exact registered source | Generated runtime state |
+| --- | --- |
+| Existing paths, including `<main>/.runs/worktrees/<slug>` | `<main>/var/worktrees/<project>`; any existing `.runs/compose/<project>` stays in place |
+| `<main-parent>/.worktrees/<main-basename>/source/<slug>` | `<main-parent>/.worktrees/<main-basename>/runtime/<project>` |
+
+`./bin/runtime inspect --worktree /exact/path` reports the current Git revision, project, runtime and locator
+without writing config. It also reads the surviving locator after source removal. There is no migration: aliases,
+foreign workspace slots, conflicting state or a replaced external runtime directory stop the operation.
+
+The allocation default remains unchanged until the installed Agent OS workflow and supplier, and rollout with
+Slim, are qualified. To qualify an external fixture, register its exact vacant path using the normal approved Git
+or Worktrunk procedure; pass that path explicitly to each workflow. When that rollout is approved, the installed
+provider reads `.config/fight-worktree-layout` in canonical main (`sibling-v1` plus a newline) for **new**
+allocations. Removing the declaration rolls back allocation only; never move an existing checkout or locator.
+
 Bare `bin/up` starts the primary stack only when run from the primary checkout. From a linked checkout,
 `bin/up` requires `--worktree` with the exact absolute registered path, even for `--build-only`. A branch,
 short name, or alias is not a startup selector. Bare `bin/down` still selects primary, so always use the exact
@@ -41,10 +63,11 @@ From the selected isolated checkout prepare dependencies/runtime with:
 `bin/up --worktree PATH --build-only` builds images without starting the stack. This repository's tooling
 service is `app`. Composer/quality commands retain the local project's dependency and coverage policy.
 The app image maps its `systemuser` account to the invoking host UID/GID through local build arguments.
-Preparation does not recursively change checkout ownership: canonical `var/worktrees/` configuration stays
-private to its host owner, and application dependency/cache files use that same identity.
-Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
-directory is mounted read-only so linked-worktree locators function without a metadata copy.
+Preparation does not recursively change checkout ownership. Generated config stays private to its host owner,
+and application dependencies and caches use the mapped account. External checkouts mount only their source and
+an exact `app-runtime/` directory from their private runtime, not the shared `.worktrees/` parent or main.
+The native Git common directory is mounted read-only so linked Git works without a metadata copy. Main and
+legacy checkouts keep their current data locations.
 
 ## Two caches with different lifetimes
 
@@ -71,8 +94,8 @@ services does not invalidate an otherwise qualifying receipt. Old cache formats 
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
-Ignored `var/worktrees/<project>/` in canonical main contains generated Compose configuration and a locator,
-not a second resource inventory or a worker/PID admission ledger. Application boot never depends on `.runs/`.
+The selected runtime directory contains generated Compose configuration and its locator, not a second resource
+inventory or a worker/PID admission ledger. Application boot never depends on `.runs/`.
 Keep evidence while consumed; record final results in the existing work record/PR before retiring exact owned
 scratch and generated output. Preserve unknown/unique data and unrelated sessions. No new TASK record is
 required for this explicitly authorized rollout.
@@ -91,8 +114,11 @@ the canonical safe checkout:
 ./bin/runtime finish --worktree /absolute/registered/path   --outcome /absolute/surviving/outcome.md --published-oid FULL_OID   --pr https://github.com/OWNER/REPOSITORY/pull/NUMBER
 ```
 
-The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR,
-ref and published OID. The shared guarded remover then requires clean tracked/untracked source, no active source consumers and no filesystem protections.
+The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR, ref and published OID. For an enrolled preview, retire
+and verify the exact binding with its supplier before removing source. The guarded remover requires clean source,
+qualified runtime state and no remaining consumers or filesystem protections. It inspects mount inventories
+before probing overlapping parent mounts; unrelated mounts do not need process inspection. Stopped direct bind
+consumers, known readers and unknown visibility hold removal. Host readers and overlapping mounts are rechecked.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
 build output. Save anything needed for delivery in the PR or surviving outcome before running finish. It rechecks effective
 pre/post-remove hooks in both canonical and target contexts. Only absent hooks or the exact repository hook
@@ -103,9 +129,9 @@ circumvent that hold.
 
 An open PR qualifies once it is ready for review and its exact head is published. Check status
 does not affect cleanup. A verified merged PR also qualifies.
-Finish removes the checkout with Worktrunk's ordinary clean-source check and uses its
-`--force-delete` branch option for the exact published local branch. The remote PR branch survives.
-Verify source, registration, local ref, runtime and generated config absence separately.
+Finish uses Worktrunk's ordinary clean-source and branch checks without force. An exact unmerged local ref may be
+retained; the remote PR branch survives. Verify source, registration, local ref outcome, runtime and generated
+config separately. An unqualified legacy `.runs/compose/<project>` directory stays for its owner to reconcile.
 After successful retirement, repeat using the original absolute path; do not redirect through a surviving ref.
 
 ## Runtime-free qualification fixtures
@@ -120,8 +146,9 @@ application QA environments use their separate Docker-first finish commands.
 ## Exact-revision QA fixtures
 
 Use this lifecycle for an approved, disposable Yii application fixture, not a delivery checkout. Keep its
-proof and logs in the canonical QA evidence directory, outside the fixture. Use a surviving canonical checkout
-that contains `finish-qa`; the tested revision itself, including an older baseline, need not contain it.
+proof and logs in the canonical QA evidence directory, outside the fixture. Use a surviving canonical checkout with `finish-qa` and both layout readers before retiring an external fixture;
+the tested revision itself need not contain `finish-qa`. An older baseline without the external runtime reader
+must be prepared at a legacy path.
 
 Set `task=task-NNNNN` (lowercase) and `oid` to the approved **full** commit OID. Use different OIDs for the
 candidate and the comparison baseline. Check `git worktree list --porcelain`, the exact ref and path, and
@@ -132,9 +159,10 @@ project Worktrunk hooks with qualified inputs before running them. Do not bypass
 ```sh
 root=$(git rev-parse --show-toplevel) # Run from canonical main, not a linked worktree
 ref="qa/$task/$oid"
-fixture="$root/.runs/worktrees/qa-$task-$oid"
+fixture="$root/.runs/worktrees/qa-$task-$oid" # Legacy path; verify it is ignored
+# Alternatively, for a revision that supports sibling runtime:
+# fixture="$(dirname "$root")/.worktrees/$(basename "$root")/source/qa-$task-$oid"
 test "$(git rev-parse --verify "$oid^{commit}")" = "$oid" &&
-  git check-ignore -q -- "$fixture" &&
   git worktree add -b "$ref" "$fixture" "$oid"
 git -C "$fixture" status --short --branch
 git -C "$fixture" rev-parse HEAD
@@ -255,8 +283,10 @@ HTTPS readiness. Startup does not enroll trust, restart shared services, or impo
 The [enrolled HTTPS flow](enrolled-https-flow.md) shows the request path: browser → shared Fight ingress →
 checkout TLS gateway → owned Unix socket → private relay → Yii Nginx → PHP. The gateway checks the TLS server
 name and exact Host. Yii qualifies the native gateway and relay after Fight verifies normal HTTPS reachability.
-It records the bound host, relay address and that container's Docker ID alias in `var/runtime/enrolled-preview.json`.
-The file describes the current preview only; rerun `bin/up` or the Yii `bin/ingress preview` after recreating the relay.
+It records the bound host, relay address and Docker ID alias in `var/runtime/enrolled-preview.json` inside the app.
+On the host this file is in the external runtime's `app-runtime/` directory for sibling checkouts; main and
+legacy checkouts still read it from their own `var/runtime/`. Rerun `bin/up` or `bin/ingress preview` after
+recreating the relay.
 
 PHP accepts the enrolled HTTPS scheme only when Nginx's native TCP peer matches the recorded address, that
 alias still resolves to exactly the same address, and the Host exactly matches the binding. Forwarding headers

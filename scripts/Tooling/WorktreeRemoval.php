@@ -42,7 +42,12 @@ final class WorktreeRemoval
             self::tearDown($safe, $checkout, $project, $runtimeFreeFixture);
         };
         $tearDown();
-        $state = $safe.'/var/worktrees/'.$project;
+        $state = Runtime::state($safe, $checkout, $project);
+        $locator = Runtime::locator($safe, $checkout, $project);
+        Native::require(
+            !Native::exists($safe.'/.runs/compose/'.$project),
+            'Legacy Compose state remains; retain it for its owner to qualify and retire'
+        );
         if ($entry === null) {
             Native::require(
                 !Native::exists($state),
@@ -53,6 +58,7 @@ final class WorktreeRemoval
                 'No locator; original source path/registration must remain absent'
             );
             if (!$qaRevision) {
+                self::requireProjectAbsent($safe, $project, 'Unlocated runtime');
                 self::report($project, ['already_absent' => true, 'branch_outcome' => 'not_observed']);
 
                 return 0;
@@ -82,7 +88,7 @@ final class WorktreeRemoval
             $ref,
             $oid,
             $tearDown,
-            $qaRevision
+            $locator
         ): int {
             $postconditions = static function () use ($safe, $checkout, $branch, $ref, $oid, $outcome): void {
                 foreach (Native::registrations($safe) as $current) {
@@ -103,14 +109,19 @@ final class WorktreeRemoval
             };
             $postconditions();
             $tearDown();
+            self::requireProjectAbsent($safe, $project, 'Runtime retirement');
             $postconditions();
             Native::require(Native::canonical($state) === $state && !is_link($state), 'Runtime state alias refused');
             if (Native::exists($state)) {
-                if ($qaRevision) {
-                    self::qaState($state, $safe, $project);
-                }
-                Native::removeDirectory($state, last: $qaRevision ? 'locator.json' : null);
+                Native::require(
+                    $locator !== null && Runtime::locator($safe, $checkout, $project) === $locator,
+                    'Runtime locator changed or is missing; retain configuration'
+                );
+                self::checkState($state, $safe, $project);
+                SourceProtection::checkConsumers($state, $safe);
+                Native::removeDirectory($state, last: 'locator.json');
             }
+            Native::require(!Native::exists($state), 'Runtime state remains after removal');
             self::report($project, [
                 'ref'            => $ref,
                 'branch_outcome' => $outcome,
@@ -122,6 +133,10 @@ final class WorktreeRemoval
         if (!$present) {
             $actual = self::refOid($safe, $ref);
             if ($actual === '') {
+                if ($delivery !== null) {
+                    $delivery($safe, $checkout, $ref);
+                }
+
                 return $complete();
             }
             // Never attempt branch-only deletion of a surviving QA ref, even on a retry.
@@ -129,8 +144,12 @@ final class WorktreeRemoval
                 return $complete('retained_unmerged');
             }
         }
-        if ($qaRevision && Native::exists($state)) {
-            self::qaState($state, $safe, $project);
+        if (Native::exists($state)) {
+            Native::require(
+                $locator !== null && $locator['branch'] === $branch,
+                'Runtime locator does not name the exact source ref; retain source'
+            );
+            self::checkState($state, $safe, $project);
         }
         $sourceState = static function () use (
             $safe,
@@ -198,6 +217,9 @@ final class WorktreeRemoval
             );
         }
         if ($present) {
+            if (!$runtimeFreeFixture) {
+                Ingress::requireRetired($safe, $checkout, $project);
+            }
             SourceProtection::check($checkout, $safe);
         }
         $sourceState();
@@ -209,15 +231,24 @@ final class WorktreeRemoval
             $delivery($safe, $checkout, $ref);
         }
         $sourceState();
+        if ($present) {
+            SourceProtection::checkConsumers($checkout, $safe);
+        }
+        if (Native::exists($state)) {
+            Native::require(
+                Runtime::locator($safe, $checkout, $project) === $locator,
+                'Runtime locator changed before removal'
+            );
+            SourceProtection::checkConsumers($state, $safe);
+        }
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
-        $options = $delivery === null ? [] : ['--force-delete'];
         [
             $status,
             $output,
             $error
         ] = Native::process(
-            ['wt', 'remove', ...$options, '--foreground', '--format=json', '--yes', '--', $target],
+            ['wt', 'remove', '--foreground', '--format=json', '--yes', '--', $target],
             $safe,
             capture: true,
             timeout: 120,
@@ -240,7 +271,7 @@ final class WorktreeRemoval
             && array_key_exists('branch_checked_out_at', $actual) && $actual['branch_checked_out_at'] === null
             && ($present ? ($actual['path'] ?? '') === $checkout : (array_key_exists('detached_worktree', $actual)
                 && $actual['detached_worktree'] === null && is_bool($actual['pruned'] ?? null)))
-            && in_array($outcome, $delivery === null ? ['deleted', 'retained_unmerged'] : ['deleted'], true),
+            && in_array($outcome, ['deleted', 'retained_unmerged'], true),
             'Unqualified Worktrunk removal outcome; inspect actual source/ref/registration, never force'
         );
 
@@ -273,12 +304,13 @@ final class WorktreeRemoval
                 'view',
                 $pr,
                 '--json',
-                'url,state,isDraft,headRefName,headRefOid,baseRefName,mergedAt,mergeCommit'
+                'url,state,isDraft,isCrossRepository,headRefName,headRefOid,baseRefName,mergedAt,mergeCommit'
             ],
             $root
         );
         Native::require(
             ($proof['url'] ?? null) === $pr && ($proof['headRefOid'] ?? null) === $oid
+            && ($proof['isCrossRepository'] ?? null) === false
             && ($proof['headRefName'] ?? null) === substr($ref, 11) && ($proof['baseRefName'] ?? null) === 'develop',
             'Live PR repository/base/head identity mismatch'
         );
@@ -316,12 +348,15 @@ final class WorktreeRemoval
     {
         $parent = $safe.'/.runs/worktrees';
         Native::require(
-            preg_match('/^[a-f0-9]{40}$/D', $oid) === 1 && dirname($checkout) === $parent
+            preg_match('/^[a-f0-9]{40}$/D', $oid) === 1
+                && in_array(dirname($checkout), [$parent, Runtime::external($safe).'/source'], true)
                 && preg_match('/^qa-(task-[0-9]{5})-'.$oid.'$/D', basename($checkout), $match) === 1
                 && Native::canonical($checkout) === $checkout && !is_link($checkout),
             'Expected the exact nonaliased QA worktree path and full commit OID'
         );
-        Native::run(['git', 'check-ignore', '-q', '--', $checkout], $safe);
+        if (dirname($checkout) === $parent) {
+            Native::run(['git', 'check-ignore', '-q', '--', $checkout], $safe);
+        }
         $branch = 'qa/'.$match[1].'/'.$oid;
         $registered = false;
         foreach (Native::registrations($safe, canonical: false) as $registration) {
@@ -348,7 +383,7 @@ final class WorktreeRemoval
      */
     private static function qaRuntime(string $safe, string $checkout, string $project, string $branch): bool
     {
-        $state = $safe.'/var/worktrees/'.$project;
+        $state = Runtime::state($safe, $checkout, $project);
         $legacy = $safe.'/.runs/compose/'.$project;
         Native::require(
             Native::canonical($state) === $state && !is_link($state)
@@ -364,7 +399,7 @@ final class WorktreeRemoval
         $reason = 'Missing exact QA runtime locator';
         Native::require(!Native::exists($state), $reason.': generated configuration remains');
         Native::require(
-            !Native::exists($checkout.'/var/runtime/enrolled-preview.json'),
+            !Native::exists(Ingress::origin($safe, $checkout, $project)),
             $reason.': enrolled preview output remains'
         );
         self::requireProjectAbsent($safe, $project, $reason);
@@ -404,12 +439,13 @@ final class WorktreeRemoval
     /**
      * Qualifies config separately from source, including stopped Docker bind consumers
      */
-    private static function qaState(string $state, string $safe, string $project): void
+    private static function checkState(string $state, string $safe, string $project): void
     {
         $socket = 'ingress-preview/socket/backend.sock';
         SourceProtection::check($state, $safe, $state.'/'.$socket);
-        $directories = ['ingress-preview', 'ingress-preview/config', 'ingress-preview/socket'];
-        $files = ['locator.json', 'override.yaml', 'ingress-preview/compose.json',
+        $directories = ['app-runtime', 'app-runtime/scheduler', 'ingress-preview',
+            'ingress-preview/config', 'ingress-preview/socket'];
+        $files = ['locator.json', 'override.yaml', 'app-runtime/enrolled-preview.json', 'ingress-preview/compose.json',
             'ingress-preview/config/nginx.conf', 'ingress-preview/config/relay.conf'];
         $model = Runtime::downModel($project);
         $entries = new \RecursiveIteratorIterator(
@@ -424,7 +460,7 @@ final class WorktreeRemoval
                     || $name === 'down.json' && $member->isFile() && $member->getSize() === strlen($model)
                     && Native::read($member->getPathname()) === $model
                     || $name === $socket && $member->getType() === 'socket'),
-                'Unknown QA runtime output; retain configuration'
+                'Unknown runtime output; retain configuration'
             );
         }
     }
@@ -482,12 +518,11 @@ final class WorktreeRemoval
                 );
             }
         }
-        foreach (['var/worktrees', '.runs/compose'] as $directory) {
-            Native::require(
-                !Native::exists($safe.'/'.$directory.'/'.$project),
-                'Runtime-free fixture has generated runtime state; use its owning teardown'
-            );
-        }
+        Native::require(
+            !Native::exists(Runtime::state($safe, $checkout, $project))
+                && !Native::exists($safe.'/.runs/compose/'.$project),
+            'Runtime-free fixture has generated runtime state; use its owning teardown'
+        );
         self::requireProjectAbsent($safe, $project, 'Runtime-free fixture');
     }
 
