@@ -18,8 +18,8 @@
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00042](tasks/00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
-| Needs Info | [TASK-00045](tasks/00045-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | [TASK-00041](tasks/00041-TASK.md) |
-| Active Work | [TASK-00041](tasks/00041-TASK.md) | Keep Yii run evidence in its owning workspace | in-progress | — |
+| Needs Info | [TASK-00045](tasks/00045-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
+| Ready Frontier | [TASK-00043](tasks/00043-TASK.md) | Qualify and enable external worktree allocation for Yii | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.
