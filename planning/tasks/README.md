@@ -18,6 +18,7 @@ work and the execution frontier. Standalone bugs/chores may omit a parent TICKET
 | 1 | [TASK-00040](00040-TASK.md) | Separate Yii worktrees and preview state from the main app mount | — | done | — | https://github.com/johnnickell/project-yii/pull/52 |
 | 2 | [TASK-00012](00012-TASK.md) | Bind Shared Engineering and Agent Workflows to Yii | [TICKET-00005 — Adopt Shared Engineering and Agent Workflow Conventions](../tickets/00005-TICKET.md) | done | [TASK-00011](00011-TASK.md) | https://github.com/johnnickell/project-yii/pull/14 |
 | 2 | [TASK-00018](00018-TASK.md) | Invite the First Administrator | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00017](00017-TASK.md) | https://github.com/johnnickell/project-yii/pull/37 |
+| 2 | [TASK-00043](00043-TASK.md) | Qualify and enable external worktree allocation for Yii | — | ready-for-agent | [TASK-00040](00040-TASK.md) | — |
 | 3 | [TASK-00008](00008-TASK.md) | Install and Verify the Stable Fight Package Baseline | [TICKET-00003 — Adopt Stable Fight Common and AccessControl Contracts](../tickets/00003-TICKET.md) | done | [TASK-00007](00007-TASK.md), [TASK-00011](00011-TASK.md) | https://github.com/johnnickell/project-yii/pull/15 |
 | 3 | [TASK-00019](00019-TASK.md) | Activate and Sign In Through the Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00018](00018-TASK.md) | https://github.com/johnnickell/project-yii/pull/43 |
 | 4 | [TASK-00009](00009-TASK.md) | Replace the Disposable Build with a Running-Container PHP Gate | [TICKET-00004 — Verify Yii Through a Running-Container PHP Gate](../tickets/00004-TICKET.md) | done | [TASK-00008](00008-TASK.md) | https://github.com/johnnickell/project-yii/pull/16 |
@@ -48,4 +49,5 @@ work and the execution frontier. Standalone bugs/chores may omit a parent TICKET
 | — | [TASK-00016](00016-TASK.md) | Preserve the Fight-enrolled HTTPS origin in Yii | — | done | — | https://github.com/johnnickell/project-yii/pull/40 |
 | — | [TASK-00036](00036-TASK.md) | Speed up worktree cleanup and move repository tooling to PHP | — | done | — | https://github.com/johnnickell/project-yii/pull/42 |
 | — | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | — | needs-info | [TASK-00040](00040-TASK.md) | — |
+| — | [TASK-00044](00044-TASK.md) | Reconcile historical Yii run evidence | — | ready-for-agent | [TASK-00041](00041-TASK.md) | — |
 <!-- /planning:records -->
