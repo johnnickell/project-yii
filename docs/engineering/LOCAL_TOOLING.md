@@ -46,8 +46,10 @@ Other runtime tools can resolve branches and unambiguous short names. Ambiguity 
 worktree's project hashes the canonical repository and exact checkout path, not the branch. After a branch
 change, the runtime owner must reconcile the existing locator before startup or any Compose wrapper command,
 including `ps`. An external runtime directory, Docker resource or reserved image tag without the exact locator
-also blocks preparation; recover the original proof, not a replacement. Startup checks before asking the HTTPS
-supplier to ensure a binding. Worktree ports bind dynamically on loopback; inspect the actual published port
+also blocks preparation; recover the original proof, not a replacement. A nonempty checkout-local `var/runtime`
+also blocks sibling preparation because the external mount would hide it. Startup checks these conditions before
+asking the HTTPS supplier to ensure a binding, and Compose checks again before writing config. Worktree ports
+bind dynamically on loopback; inspect the actual published port
 with `./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
 ingress enrollment, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
 Already-enrolled local projects maintain their host binding and HTTPS preview during startup as described below.
@@ -124,11 +126,12 @@ Keep the outcome outside both disposable source and generated runtime. Delivery 
 revision, live PR and published head, and the surviving outcome before it invokes down. It rechecks proof before
 removing source, the eligible local ref or remaining configuration. Use public `bin/down --worktree PATH` for
 separately authorized runtime-only cleanup; it does not require publication proof. The original supplier owns
-retirement of an enrolled binding. Its current status
-interface does not prove retirement: a missing row can come from the wrong registry. When a checkout marker
-or saved HTTPS origin remains, guarded finish (including `finish-qa`) retains source until exact retirement
-can be proven. Keep both pieces of evidence; ask the supplier owner for scoped proof rather than clearing
-them or switching suppliers. The guarded remover also requires clean source,
+retirement of an enrolled binding. Its current status interface does not prove retirement: a missing row can
+come from the wrong registry. Enrolled source retirement with `finish` or `finish-qa` is blocked until the
+original supplier provides exact retirement proof that Yii can revalidate. Even after supplier removal, keep
+any checkout marker and saved HTTPS origin; do not clear them or switch suppliers to bypass the hold. The
+guarded remover rechecks the pinned sibling runtime directory identity before teardown, Git removal and
+configuration removal. It also requires clean source,
 qualified runtime state and no remaining consumers or filesystem protections. It inspects mount inventories
 before probing overlapping parent mounts; unrelated mounts do not need process inspection. Stopped direct bind
 consumers, known readers and unknown visibility hold removal. Host readers and overlapping mounts are rechecked.
@@ -191,17 +194,16 @@ For loopback-only preparation, run `./bin/runtime docker compose up --detach --b
 fixture**, not main. Prepare its locked dependencies and client assets as in [account setup](../account-setup.md).
 Use only fixture-local synthetic settings and the private Compose PostgreSQL and Mailpit services when needed.
 Do not import main data or point the fixture at shared stores. Loopback HTTP is not account or browser QA over
-HTTPS. Before provisioning a preview on an enrolled project, confirm the supplier can prepare a distinct exact
-host for that path, convey its HTTPS origin to Yii, and retire only that host. Follow the supplier's scoped host,
-leaf and route instructions. No implicit trust, DNS, privilege, or shared-service changes. If those prerequisites
-cannot be verified, stop before provisioning the preview and record the hold; do not test against main or use
-forwarding headers as a substitute.
+HTTPS. Do not provision an enrolled preview for this full fixture lifecycle until the original supplier can
+supply exact retirement proof that Yii can revalidate. Record the hold; do not test against main or use
+forwarding headers as a substitute. No implicit trust, DNS, privilege or shared-service changes.
 
-After testing, save evidence outside the fixture, leave its directory, and stop its consumers. For an enrolled
-fixture, first run `./bin/down --worktree "$fixture"` and verify its route is down. Retire and verify the exact
-supplier binding while the checkout is still registered. Unload only its owned host block before removing
-any referenced leaf, or keep the leaf and record the hold. Yii does not change shared ingress configuration or
-certificates. From the canonical root run:
+After testing, save evidence outside the fixture, leave its directory, and stop its consumers. If an enrolled
+fixture already exists, scoped runtime-only `./bin/down --worktree "$fixture"` remains available. Verify its
+route is down and coordinate binding retirement with the original supplier while the checkout is registered.
+Unload only the owned host block before removing any referenced leaf; otherwise retain the leaf and record
+the hold. Yii does not change shared ingress configuration or certificates. Keep source and enrollment evidence
+while guarded finish is blocked. For a standalone fixture, run from the canonical root:
 
 ```sh
 ./bin/runtime finish-qa --worktree "$fixture" --oid "$oid"
@@ -314,8 +316,8 @@ supplier's legacy `<project>.localhost` preview for a linked checkout with no bi
 checkout marker. The supplier cannot pin the
 absence of a binding, so finish any enrollment changes before running standalone preview. Yii does not report
 an unexpected ready URL or replace its saved origin.
-The supplier's local-domain plan/remove operation retires bindings explicitly
-before source retirement; `bin/down` stops runtime but retains names for restart.
+The supplier's local-domain plan/remove operation retires bindings explicitly, but it does not yet unblock
+[guarded source retirement](#retire-docker-before-source). `bin/down` stops runtime but retains names for restart.
 Project leaves cover the base and one-level wildcard; use explicit certificate
 `renew`/`restore` and refresh affected gateways, preserving the shared CA.
 

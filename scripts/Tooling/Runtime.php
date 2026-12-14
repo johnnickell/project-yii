@@ -74,7 +74,7 @@ final readonly class Runtime
         $locator = self::locator($safe, $checkout, $project);
         if ($entry === null) {
             Native::require(!Native::exists($checkout), 'Unregistered source remains at the selected path');
-            $entry = $locator;
+            $entry = $locator === null ? null : ['path' => $locator['path'], 'branch' => $locator['branch']];
         } else {
             Native::require(
                 self::gitTop($checkout) === $checkout && self::gitCommon($checkout) === $common,
@@ -138,15 +138,17 @@ final readonly class Runtime
             && ($entry['project'] ?? null) === $project && is_string($entry['branch'] ?? null),
             'Locator identity mismatch'
         );
+        $selection = ['path' => $entry['path'], 'branch' => $entry['branch']];
         if (count($entry) !== 3 || $state !== $safe.'/var/worktrees/'.$project) {
             Native::require(
                 ($entry['main'] ?? null) === $safe && ($entry['runtime'] ?? null) === $state
                     && ($entry['identity'] ?? null) === self::identity($state),
                 'Replaced or moved runtime directory'
             );
+            $selection['identity'] = $entry['identity'];
         }
 
-        return ['path' => $entry['path'], 'branch' => $entry['branch']];
+        return $selection;
     }
 
     /**
@@ -450,12 +452,6 @@ final readonly class Runtime
         if ($sibling) {
             $output = $state.'/app-runtime';
             self::checkDirectory($output);
-            $local = $checkout.'/var/runtime';
-            self::checkDirectory($local);
-            Native::require(
-                !Native::exists($local) || !(new FilesystemIterator($local))->valid(),
-                'Checkout-local runtime would be shadowed'
-            );
         }
         $yaml = ['services:'];
         foreach ($model['services'] as $name => $service) {
@@ -540,18 +536,27 @@ final readonly class Runtime
             return null;
         }
         Native::require($this->selected($checkout) === $selection, 'Source registration changed before preparation');
+        $state = self::state($safe, $checkout, $project);
+        $sibling = dirname($state) === self::external($safe).'/runtime';
+        if ($sibling) {
+            $local = $checkout.'/var/runtime';
+            self::checkDirectory($local);
+            Native::require(
+                !Native::exists($local) || !(new FilesystemIterator($local))->valid(),
+                'Checkout-local runtime would be shadowed'
+            );
+        }
         $locator = self::locator($safe, $checkout, $project);
         if ($locator !== null) {
             Native::require(
-                $locator === $entry,
+                $locator['branch'] === $entry['branch'],
                 'Runtime locator does not name the exact source ref; retain runtime'
             );
 
             return $locator;
         }
-        $state = self::state($safe, $checkout, $project);
         Native::require(!Native::exists($state), 'Unlocated runtime state; preserve it and reconcile with its owner');
-        if (dirname($state) === self::external($safe).'/runtime') {
+        if ($sibling) {
             Native::require(
                 array_filter(self::inventory($safe, $project)) === [] && $this->imageTags($project) === [],
                 'Unlocated runtime resources; reconcile exact project ownership before preparation'

@@ -34,18 +34,29 @@ final class WorktreeRemoval
             (int) $runtimeFreeFixture + (int) $qaRevision + (int) ($delivery !== null) === 1,
             'Select exactly one guarded removal purpose'
         );
+        $state = Runtime::state($safe, $checkout, $project);
+        $locator = Runtime::locator($safe, $checkout, $project);
         $qaBranch = $qaRevision ? self::qaIdentity($safe, $checkout, $oid) : null;
-        $tearDown = static function () use ($safe, $checkout, $project, $runtimeFreeFixture, $qaBranch): void {
-            if ($qaBranch !== null && !self::qaRuntime($safe, $checkout, $project, $qaBranch)) {
-                return;
+        $tearDown = static function () use (
+            $safe,
+            $checkout,
+            $project,
+            $runtimeFreeFixture,
+            $qaBranch,
+            $locator
+        ): void {
+            $needsDown = $qaBranch === null || self::qaRuntime($safe, $checkout, $project, $qaBranch);
+            Native::require(
+                Runtime::locator($safe, $checkout, $project) === $locator,
+                'Runtime locator changed before teardown'
+            );
+            if ($needsDown) {
+                self::tearDown($safe, $checkout, $project, $runtimeFreeFixture);
             }
-            self::tearDown($safe, $checkout, $project, $runtimeFreeFixture);
         };
         if ($delivery === null) {
             $tearDown();
         }
-        $state = Runtime::state($safe, $checkout, $project);
-        $locator = Runtime::locator($safe, $checkout, $project);
         Native::require(
             !Native::exists($safe.'/.runs/compose/'.$project),
             'Legacy Compose state remains; retain it for its owner to qualify and retire'
@@ -118,21 +129,18 @@ final class WorktreeRemoval
             };
             if ($delivery !== null) {
                 $delivery($safe, $checkout, $ref, $state);
-                Native::require(
-                    Runtime::locator($safe, $checkout, $project) === $locator,
-                    'Runtime locator changed before teardown'
-                );
             }
             $postconditions();
             $tearDown();
             self::requireProjectAbsent($safe, $project, 'Runtime retirement');
             $postconditions();
             Native::require(Native::canonical($state) === $state && !is_link($state), 'Runtime state alias refused');
+            Native::require(
+                Runtime::locator($safe, $checkout, $project) === $locator,
+                'Runtime locator changed; retain configuration'
+            );
             if (Native::exists($state)) {
-                Native::require(
-                    $locator !== null && Runtime::locator($safe, $checkout, $project) === $locator,
-                    'Runtime locator changed or is missing; retain configuration'
-                );
+                Native::require($locator !== null, 'Runtime locator is missing; retain configuration');
                 self::checkState($state, $safe, $project);
                 if ($delivery !== null) {
                     $delivery($safe, $checkout, $ref, $state);
@@ -222,10 +230,6 @@ final class WorktreeRemoval
         if ($delivery !== null) {
             $delivery($safe, $checkout, $ref, $state);
             $sourceState();
-            Native::require(
-                Runtime::locator($safe, $checkout, $project) === $locator,
-                'Runtime locator changed before teardown'
-            );
             $tearDown();
         }
         if (Native::exists($state)) {
@@ -256,13 +260,13 @@ final class WorktreeRemoval
             SourceProtection::checkConsumers($checkout, $safe);
         }
         if (Native::exists($state)) {
-            Native::require(
-                Runtime::locator($safe, $checkout, $project) === $locator,
-                'Runtime locator changed before removal'
-            );
             SourceProtection::checkConsumers($state, $safe);
         }
         $sourceState();
+        Native::require(
+            Runtime::locator($safe, $checkout, $project) === $locator,
+            'Runtime locator changed before removal'
+        );
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
         [
