@@ -33,7 +33,7 @@ flowchart TD
 | Step | Source and responsibility |
 | --- | --- |
 | Fight preview | [Fight's preview flow](https://github.com/johnnickell/fight-agent-os/blob/090ac321a438ef77fda1ed5580a36aabafe24824/docs/engineering/ingress-preview/README.md) traces the front door, exact server name and Host checks, and owned Unix socket. |
-| Yii startup | [`Ingress::preview()` and `Ingress::qualifyOrigin()`](../../scripts/Tooling/Ingress.php) pin the supplier binding, verify the private path, and save the bound host, relay address, and alias in `var/runtime/enrolled-preview.json`. |
+| Yii startup | [`Ingress::preview()` and `Ingress::qualifyOrigin()`](../../scripts/Tooling/Ingress.php) pin the supplier binding, verify the private path, and save the bound host, relay address, and alias in the app's `var/runtime/enrolled-preview.json`. The [checkout layout](LOCAL_TOOLING.md#select-the-checkout) determines the host path. |
 | Yii request | [Nginx](../../etc/docker/nginx/default.conf) supplies FastCGI request metadata. [`RequestTransport::isSecure()`](../../src/Adapter/Http/RequestTransport.php) checks exact Host, TCP peer and unique relay-alias resolution; caller forwarding headers are not used. [`public/index.php`](../../public/index.php) builds the request URI and HTTPS server flag from that decision. |
 | Absolute URL | [`RoutingProvider::getDefinitions()`](../../src/Adapter/Container/RoutingProvider.php) wires Yii's native URL generator to the current route and request origin. |
 

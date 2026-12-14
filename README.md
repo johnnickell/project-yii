@@ -38,7 +38,8 @@ The Dockerfiles pin PHP `8.5.12-fpm` and NGINX `1.30.6-alpine`. `./bin/up` refre
 `--pull` and starts the selected native Compose stack. Local builds map the image's non-root `systemuser`
 account to the invoking host UID/GID, including hosted runners. Composer, verification and FPM create
 dependency/cache files as that identity; preparation does not recursively change checkout ownership or
-private `var/worktrees/` configuration. The non-root PHP image includes PCOV for coverage. Planning validation
+private per-project runtime configuration. New sibling paths can be qualified without moving legacy registrations
+or main data. The non-root PHP image includes PCOV for coverage. Planning validation
 uses PHP both on the host and in the image. `./bin/build` verifies the prepared running service and does not refresh images or
 workers. Registry/Docker/build failures stop preparation rather than recreating services from stale images.
 Existing services may still be running after a failed preparation; inspect them and retry after fixing access.

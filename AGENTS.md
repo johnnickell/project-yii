@@ -42,8 +42,9 @@ Yii owns its configuration-provider composition, DI bindings, HTTP and console e
 
 For new runs, use the [canonical base-owned evidence layout](planning/CONVENTIONS.md#execution-evidence):
 `.runs/build/<TASK-ID>/`, `.runs/reviews/<TASK-ID>/`, `.runs/qa/<TASK-ID>/` and `.runs/tasks/<TASK-ID>/runs/`.
-This supersedes the dated coordinate-build rule for new runs only; preserve historical and already-started evidence
-in place. `.runs/` is gitignored and must never be staged. Runtime/tool caches remain Yii-owned `var/`.
+Preserve historical and already-started evidence in place. `.runs/` is gitignored and must never be staged.
+Select or reuse an exact registered checkout under the [local layout rules](docs/engineering/LOCAL_TOOLING.md#select-the-checkout).
+Keep generated runtime with that layout; never infer a move from the current allocation default.
 
 ## Branch Conventions
 

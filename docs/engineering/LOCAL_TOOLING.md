@@ -7,6 +7,28 @@ and run offline. Guarded source removal also needs `lsof` and Worktrunk with
 
 ## Select the checkout
 
+Resolve main from the first Git worktree registration and verify its Git common directory, even from a linked
+subdirectory. Work and Build reuse the selected registration. Sync reuses its bound registration or uses the
+current allocation rule for an authorized recreation; Land retires only the exact bound checkout and runtime.
+Keep run IDs, revisions, locks, handoffs and reports in canonical `.runs/`, not on a disposable checkout or in a PR.
+
+Both source layouts are supported:
+
+| Exact registered source | Generated runtime state |
+| --- | --- |
+| Existing paths, including `<main>/.runs/worktrees/<slug>` | `<main>/var/worktrees/<project>`; any existing `.runs/compose/<project>` stays in place |
+| `<main-parent>/.worktrees/<main-basename>/source/<slug>` | `<main-parent>/.worktrees/<main-basename>/runtime/<project>` |
+
+`./bin/runtime inspect --worktree /exact/path` reports the current Git revision, project, runtime and locator
+without writing config. It also reads the surviving locator after source removal. There is no migration: aliases,
+foreign workspace slots, conflicting state or a replaced external runtime directory stop the operation.
+
+The allocation default remains unchanged until the installed Agent OS workflow and supplier, and rollout with
+Slim, are qualified. To qualify an external fixture, register its exact vacant path using the normal approved Git
+or Worktrunk procedure; pass that path explicitly to each workflow. When that rollout is approved, the installed
+provider reads `.config/fight-worktree-layout` in canonical main (`sibling-v1` plus a newline) for **new**
+allocations. Removing the declaration rolls back allocation only; never move an existing checkout or locator.
+
 Bare `bin/up` starts the primary stack only when run from the primary checkout. From a linked checkout,
 `bin/up` requires `--worktree` with the exact absolute registered path, even for `--build-only`. A branch,
 short name, or alias is not a startup selector. Bare `bin/down` still selects primary, so always use the exact
@@ -21,9 +43,15 @@ select its project automatically. Do not set `COMPOSE_FILE` or `COMPOSE_PROJECT_
 ```
 
 Other runtime tools can resolve branches and unambiguous short names. Ambiguity fails before effects. Each
-worktree's project hashes the canonical repository and exact checkout path, so branches may change without
-renaming its resources. Worktree ports bind dynamically on loopback; inspect the actual published port with
-`./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
+worktree's project hashes the canonical repository and exact checkout path, not the branch. After a branch
+change, the runtime owner must reconcile the existing locator before startup or any Compose wrapper command,
+including `ps`. An external runtime directory, Docker resource or reserved image tag without the exact locator
+also blocks preparation; recover the original proof, not a replacement. A nonempty checkout-local `var/runtime`
+also blocks sibling preparation because the external mount would hide it. An existing external `app-runtime/`
+must be a real directory private to the invoking user. Startup checks these conditions before asking the HTTPS
+supplier to ensure a binding, and Compose checks again before writing config. Worktree ports
+bind dynamically on loopback; inspect the actual published port
+with `./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
 ingress enrollment, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
 Already-enrolled local projects maintain their host binding and HTTPS preview during startup as described below.
 
@@ -41,10 +69,11 @@ From the selected isolated checkout prepare dependencies/runtime with:
 `bin/up --worktree PATH --build-only` builds images without starting the stack. This repository's tooling
 service is `app`. Composer/quality commands retain the local project's dependency and coverage policy.
 The app image maps its `systemuser` account to the invoking host UID/GID through local build arguments.
-Preparation does not recursively change checkout ownership: canonical `var/worktrees/` configuration stays
-private to its host owner, and application dependency/cache files use that same identity.
-Main and worktrees have separate images, networks, source mounts and generated output. The native Git common
-directory is mounted read-only so linked-worktree locators function without a metadata copy.
+Preparation does not recursively change checkout ownership. Generated config stays private to its host owner,
+and application dependencies and caches use the mapped account. External checkouts mount only their source and
+an exact `app-runtime/` directory from their private runtime, not the shared `.worktrees/` parent or main.
+The native Git common directory is mounted read-only so linked Git works without a metadata copy. Main and
+legacy checkouts keep their current data locations.
 
 ## Two caches with different lifetimes
 
@@ -71,8 +100,8 @@ services does not invalidate an otherwise qualifying receipt. Old cache formats 
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
-Ignored `var/worktrees/<project>/` in canonical main contains generated Compose configuration and a locator,
-not a second resource inventory or a worker/PID admission ledger. Application boot never depends on `.runs/`.
+The selected runtime directory contains generated Compose configuration and its locator, not a second resource
+inventory or a worker/PID admission ledger. Application boot never depends on `.runs/`.
 Keep evidence while consumed; record final results in the existing work record/PR before retiring exact owned
 scratch and generated output. Preserve unknown/unique data and unrelated sessions. No new TASK record is
 required for this explicitly authorized rollout.
@@ -80,9 +109,12 @@ required for this explicitly authorized rollout.
 ## Retire Docker before source
 
 Both guarded finish commands below retire Docker through public `bin/down --worktree PATH` before retiring
-source. Down passes its teardown model directly to Compose without writing it into runtime state. Repeating a
-finish uses native Docker inventories; unavailable inventory is an error. Preserve the locator until source
-retirement. Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
+source. For a sibling worktree, down requires its exact locator before acting on remaining runtime state,
+Docker resources or reserved image tags. A Git registration alone is not enough. If all are absent, down is a
+no-op. Otherwise, recover the original locator with the runtime owner; do not generate a replacement from the
+path. Down passes its teardown model directly to Compose without writing runtime state. Repeating a finish
+uses native Docker inventories; unavailable inventory is an error. Keep the locator until source retirement.
+Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
 the canonical safe checkout:
@@ -91,8 +123,22 @@ the canonical safe checkout:
 ./bin/runtime finish --worktree /absolute/registered/path   --outcome /absolute/surviving/outcome.md --published-oid FULL_OID   --pr https://github.com/OWNER/REPOSITORY/pull/NUMBER
 ```
 
-The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR,
-ref and published OID. The shared guarded remover then requires clean tracked/untracked source, no active source consumers and no filesystem protections.
+Keep the outcome outside both disposable source and generated runtime. Delivery finish checks the exact local
+revision, live PR and published head, and the surviving outcome before it invokes down. It rechecks proof before
+removing source, the eligible local ref or remaining configuration. Use public `bin/down --worktree PATH` for
+separately authorized runtime-only cleanup; it does not require publication proof. The original supplier owns
+retirement of an enrolled binding. Automatic enrolled retirement is deferred to a follow-up requiring Fight
+Agent OS supplier support. Its current status interface does not prove retirement: a missing row can come
+from the wrong registry. Enrolled source retirement with `finish` or `finish-qa` is blocked until the
+original supplier provides exact retirement proof that Yii can revalidate. Even after supplier removal, keep
+any checkout marker and saved HTTPS origin; do not clear them or switch suppliers to bypass the hold. For
+an external checkout, both finish commands also hold on any nonempty or aliased checkout-local `var/runtime`,
+even if the sibling runtime has no saved origin and the Git marker is absent. Keep both locations and ask the
+runtime owner to reconcile the conflict. The guarded remover rechecks the pinned sibling runtime directory
+identity before teardown, Git removal and configuration removal. It also requires clean source,
+qualified runtime state and no remaining consumers or filesystem protections. It inspects mount inventories
+before probing overlapping parent mounts; unrelated mounts do not need process inspection. Stopped direct bind
+consumers, known readers and unknown visibility hold removal. Host readers and overlapping mounts are rechecked.
 All ignored files inside the delivered task checkout are disposable, including dependency installs and
 build output. Save anything needed for delivery in the PR or surviving outcome before running finish. It rechecks effective
 pre/post-remove hooks in both canonical and target contexts. Only absent hooks or the exact repository hook
@@ -103,9 +149,9 @@ circumvent that hold.
 
 An open PR qualifies once it is ready for review and its exact head is published. Check status
 does not affect cleanup. A verified merged PR also qualifies.
-Finish removes the checkout with Worktrunk's ordinary clean-source check and uses its
-`--force-delete` branch option for the exact published local branch. The remote PR branch survives.
-Verify source, registration, local ref, runtime and generated config absence separately.
+Finish uses Worktrunk's ordinary clean-source and branch checks without force. An exact unmerged local ref may be
+retained; the remote PR branch survives. Verify source, registration, local ref outcome, runtime and generated
+config separately. An unqualified legacy `.runs/compose/<project>` directory stays for its owner to reconcile.
 After successful retirement, repeat using the original absolute path; do not redirect through a surviving ref.
 
 ## Runtime-free qualification fixtures
@@ -120,8 +166,9 @@ application QA environments use their separate Docker-first finish commands.
 ## Exact-revision QA fixtures
 
 Use this lifecycle for an approved, disposable Yii application fixture, not a delivery checkout. Keep its
-proof and logs in the canonical QA evidence directory, outside the fixture. Use a surviving canonical checkout
-that contains `finish-qa`; the tested revision itself, including an older baseline, need not contain it.
+proof and logs in the canonical QA evidence directory, outside the fixture. Use a surviving canonical checkout with `finish-qa` and both layout readers before retiring an external fixture;
+the tested revision itself need not contain `finish-qa`. An older baseline without the external runtime reader
+must be prepared at a legacy path.
 
 Set `task=task-NNNNN` (lowercase) and `oid` to the approved **full** commit OID. Use different OIDs for the
 candidate and the comparison baseline. Check `git worktree list --porcelain`, the exact ref and path, and
@@ -132,9 +179,10 @@ project Worktrunk hooks with qualified inputs before running them. Do not bypass
 ```sh
 root=$(git rev-parse --show-toplevel) # Run from canonical main, not a linked worktree
 ref="qa/$task/$oid"
-fixture="$root/.runs/worktrees/qa-$task-$oid"
+fixture="$root/.runs/worktrees/qa-$task-$oid" # Legacy path; verify it is ignored
+# Alternatively, for a revision that supports sibling runtime:
+# fixture="$(dirname "$root")/.worktrees/$(basename "$root")/source/qa-$task-$oid"
 test "$(git rev-parse --verify "$oid^{commit}")" = "$oid" &&
-  git check-ignore -q -- "$fixture" &&
   git worktree add -b "$ref" "$fixture" "$oid"
 git -C "$fixture" status --short --branch
 git -C "$fixture" rev-parse HEAD
@@ -150,17 +198,16 @@ For loopback-only preparation, run `./bin/runtime docker compose up --detach --b
 fixture**, not main. Prepare its locked dependencies and client assets as in [account setup](../account-setup.md).
 Use only fixture-local synthetic settings and the private Compose PostgreSQL and Mailpit services when needed.
 Do not import main data or point the fixture at shared stores. Loopback HTTP is not account or browser QA over
-HTTPS. Before provisioning a preview on an enrolled project, confirm the supplier can prepare a distinct exact
-host for that path, convey its HTTPS origin to Yii, and retire only that host. Follow the supplier's scoped host,
-leaf and route instructions. No implicit trust, DNS, privilege, or shared-service changes. If those prerequisites
-cannot be verified, stop before provisioning the preview and record the hold; do not test against main or use
-forwarding headers as a substitute.
+HTTPS. Do not provision an enrolled preview for this full fixture lifecycle until the original supplier can
+supply exact retirement proof that Yii can revalidate. Record the hold; do not test against main or use
+forwarding headers as a substitute. No implicit trust, DNS, privilege or shared-service changes.
 
-After testing, save evidence outside the fixture, leave its directory, and stop its consumers. For an enrolled
-fixture, first run `./bin/down --worktree "$fixture"` and verify its route is down. Retire and verify the exact
-supplier binding while the checkout is still registered. Unload only its owned host block before removing
-any referenced leaf, or keep the leaf and record the hold. Yii does not change shared ingress configuration or
-certificates. From the canonical root run:
+After testing, save evidence outside the fixture, leave its directory, and stop its consumers. If an enrolled
+fixture already exists, scoped runtime-only `./bin/down --worktree "$fixture"` remains available. Verify its
+route is down and coordinate binding retirement with the original supplier while the checkout is registered.
+Unload only the owned host block before removing any referenced leaf; otherwise retain the leaf and record
+the hold. Yii does not change shared ingress configuration or certificates. Keep source and enrollment evidence
+while guarded finish is blocked. For a standalone fixture, run from the canonical root:
 
 ```sh
 ./bin/runtime finish-qa --worktree "$fixture" --oid "$oid"
@@ -168,7 +215,9 @@ certificates. From the canonical root run:
 
 This is discard consent for the selected fixture's Docker data, `vendor/`, `client/node_modules/`, `public/dist/`,
 `var/cache/`, `config/.merge-plan.php`, `.phpunit.result.cache`, and its synthetic `var/account.env`,
-`var/postgresql.password`, `var/invitation.key`, `var/password-reset.key` and `var/runtime/enrolled-preview.json`.
+`var/postgresql.password`, `var/invitation.key`, and `var/password-reset.key`. A checkout-local
+`var/runtime/enrolled-preview.json` is disposable only for a legacy-layout standalone fixture with no
+enrollment evidence. For an external checkout, that local file is competing state even if it contains `null`.
 The regular, nonaliased `.composer/.htaccess` file is also disposable if it contains exactly Composer's `Deny from all`
 marker (no newline). Other `.composer/` files, aliases and altered marker bytes retain source.
 Keep evidence and unique data out of those paths. Do not start or reconfigure the same fixture during retirement.
@@ -179,9 +228,10 @@ locator from the path or use `down` to bypass the hold.
 
 With a qualifying locator, Docker retirement can succeed while source is retained for unknown output, dirty
 source, consumers, protections or unqualified hooks. A legacy `down.json` is removable only if it matches the
-exact generated model and passes the configuration protection checks. Unexpected bytes remain untouched. The
-locator is removed last from the state directory; if an interrupted run leaves even an empty unlocated state
-directory, the fixture owner must reconcile it. Check source, registration, runtime and config absence separately.
+exact generated model and passes the configuration protection checks. Finish removes only the entries it
+qualified. Unexpected or replaced output is held for the owner, with the locator available for retry. Finish
+removes the locator only once the directory is otherwise empty. If an interruption during final removal leaves
+an unlocated state directory, the fixture owner must reconcile it. Check source, registration, runtime and config absence separately.
 An exact unmerged ref may be retained by Worktrunk; do not force-delete it. Retry only with the original path and
 OID. This does not replace `finish` or its live publication proof.
 
@@ -255,8 +305,10 @@ HTTPS readiness. Startup does not enroll trust, restart shared services, or impo
 The [enrolled HTTPS flow](enrolled-https-flow.md) shows the request path: browser → shared Fight ingress →
 checkout TLS gateway → owned Unix socket → private relay → Yii Nginx → PHP. The gateway checks the TLS server
 name and exact Host. Yii qualifies the native gateway and relay after Fight verifies normal HTTPS reachability.
-It records the bound host, relay address and that container's Docker ID alias in `var/runtime/enrolled-preview.json`.
-The file describes the current preview only; rerun `bin/up` or the Yii `bin/ingress preview` after recreating the relay.
+It records the bound host, relay address and Docker ID alias in `var/runtime/enrolled-preview.json` inside the app.
+On the host this file is in the external runtime's `app-runtime/` directory for sibling checkouts; main and
+legacy checkouts still read it from their own `var/runtime/`. Rerun `bin/up` or `bin/ingress preview` after
+recreating the relay.
 
 PHP accepts the enrolled HTTPS scheme only when Nginx's native TCP peer matches the recorded address, that
 alias still resolves to exactly the same address, and the Host exactly matches the binding. Forwarding headers
@@ -268,11 +320,13 @@ The local Docker operator and the selected checkout's private bridge members are
 `bin/ingress` can use the same discovery pointer when `--supplier` is omitted. Standalone `preview` reads
 `bin/local-domain status` instead of registering a name. It pins an existing binding, or delegates the
 supplier's legacy `<project>.localhost` preview for a linked checkout with no binding, saved origin, or Fight
-checkout marker. The supplier cannot pin the
-absence of a binding, so finish any enrollment changes before running standalone preview. Yii does not report
-an unexpected ready URL or replace its saved origin.
-The supplier's local-domain plan/remove operation retires bindings explicitly
-before source retirement; `bin/down` stops runtime but retains names for restart.
+checkout marker. Before delegating either kind of preview for a sibling checkout, Yii refuses a nonempty
+checkout-local `var/runtime`, including a saved origin the external mount would hide. Reconcile the state
+with its owner rather than deleting evidence. The supplier cannot pin the absence of a binding, so finish any
+enrollment changes before running standalone preview. Yii does not report an unexpected ready URL or replace
+its saved origin.
+The supplier's local-domain plan/remove operation retires bindings explicitly, but it does not yet unblock
+[guarded source retirement](#retire-docker-before-source). `bin/down` stops runtime but retains names for restart.
 Project leaves cover the base and one-level wildcard; use explicit certificate
 `renew`/`restore` and refresh affected gateways, preserving the shared CA.
 

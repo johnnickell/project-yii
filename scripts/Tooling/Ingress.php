@@ -73,11 +73,16 @@ final class Ingress
     }
 
     /**
-     * Rejects unbound startup when the checkout retains enrollment evidence
+     * Rejects unbound startup or preview with competing runtime or retained enrollment evidence
      */
-    public static function requireUnbound(string $checkout, bool $supplierDiscovered = true): void
-    {
-        $origin = self::origin($checkout);
+    public static function requireUnbound(
+        string $root,
+        string $checkout,
+        string $project,
+        bool $supplierDiscovered = true
+    ): void {
+        Runtime::requireEmptyLocalRuntime($root, $checkout);
+        $origin = self::origin($root, $checkout, $project);
         if (Native::exists($origin) && trim(Native::read($origin)) !== 'null') {
             $evidence = 'saved HTTPS origin';
         } elseif (Native::exists(self::gitAdmin($checkout).'/fight-local-checkout-id')) {
@@ -108,8 +113,9 @@ final class Ingress
             array_push($command, '--worktree', $checkout);
         }
         if ($binding === null) {
-            self::requireUnbound($checkout);
+            self::requireUnbound($root, $checkout, $project);
         } else {
+            Runtime::requireEmptyLocalRuntime($root, $checkout);
             array_push($command, '--expect-binding', $binding['id'].':'.$binding['host']);
         }
         [$status, $output, $error] = Native::process($command, getcwd(), capture: true, timeout: null);
@@ -174,6 +180,41 @@ final class Ingress
         }
 
         return Native::process($command, $supplier, timeout: null)[0];
+    }
+
+    /**
+     * Rejects source removal when enrollment evidence survives but retirement cannot be proven
+     */
+    public static function requireRetired(string $root, string $checkout, string $project): void
+    {
+        Runtime::requireEmptyLocalRuntime($root, $checkout, 'Competing checkout-local runtime; source retained');
+        $origin = self::origin($root, $checkout, $project);
+        if (
+            !Native::exists(self::gitAdmin($checkout).'/fight-local-checkout-id')
+            && (!Native::exists($origin) || trim(Native::read($origin)) === 'null')
+        ) {
+            return;
+        }
+        throw new RuntimeException(
+            'Cannot verify retirement of the exact enrolled HTTPS binding; source retained. Ask the original supplier.'
+        );
+    }
+
+    /**
+     * Resolves the exact non-aliased preview settings path
+     */
+    public static function origin(string $root, string $checkout, string $project): string
+    {
+        $state = Runtime::state($root, $checkout, $project);
+        $external = dirname($state) === Runtime::external($root).'/runtime';
+        $directory = $external ? $state.'/app-runtime' : $checkout.'/var/runtime';
+        $file = $directory.'/enrolled-preview.json';
+        Native::require(
+            Native::canonical($file) === $file && !is_link($file),
+            'Aliased enrolled preview settings refused'
+        );
+
+        return $file;
     }
 
     /**
@@ -260,20 +301,6 @@ final class Ingress
     }
 
     /**
-     * Resolves the exact non-aliased preview settings path
-     */
-    private static function origin(string $checkout): string
-    {
-        $file = $checkout.'/var/runtime/enrolled-preview.json';
-        Native::require(
-            Native::canonical($file) === $file && !is_link($file),
-            'Aliased enrolled preview settings refused'
-        );
-
-        return $file;
-    }
-
-    /**
      * Identifies the running checkout-owned service by exact labels
      */
     private static function ownedContainer(string $checkout, string $project, string $service): array
@@ -312,7 +339,17 @@ final class Ingress
         $relay = self::ownedContainer($checkout, $project, 'fight-preview-relay');
         $app = self::ownedContainer($checkout, $project, 'app');
         $web = self::ownedContainer($checkout, $project, 'web');
-        $state = $root.'/var/worktrees/'.$project.'/ingress-preview';
+        $runtime = Runtime::state($root, $checkout, $project);
+        $state = $runtime.'/ingress-preview';
+        if (Native::beneath($runtime, Runtime::external($root).'/runtime')) {
+            Native::require(
+                in_array([$runtime.'/app-runtime', '/app/var/runtime', true], array_map(
+                    static fn (array $mount): array => [$mount['Source'] ?? '', $mount['Destination'], $mount['RW']],
+                    array_filter($app['Mounts'], static fn (array $mount): bool => $mount['Type'] === 'bind')
+                ), true),
+                'App cannot read the exact external preview state'
+            );
+        }
         $private = $project.'_default';
         $endpoint = $relay['NetworkSettings']['Networks'][$private] ?? [];
         $networks = Native::query(['docker', 'network', 'inspect', $private], $checkout);
@@ -371,7 +408,7 @@ final class Ingress
         );
         Native::require($addresses === [$peer], 'The checkout app cannot resolve one owned relay address');
         Native::writePrivate(
-            self::origin($checkout),
+            self::origin($root, $checkout, $project),
             Native::json(['host' => $binding['host'], 'peer' => $peer, 'alias' => $alias])."\n"
         );
     }

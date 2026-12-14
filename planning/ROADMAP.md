@@ -17,8 +17,8 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
-| Needs Info | [TASK-00042](tasks/00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | [TASK-00040](tasks/00040-TASK.md) |
-| Ready Frontier | [TASK-00040](tasks/00040-TASK.md) | Separate Yii worktrees and preview state from the main app mount | ready-for-agent | — |
+| Needs Info | [TASK-00042](tasks/00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
+| Ready Frontier | [TASK-00041](tasks/00041-TASK.md) | Keep Yii run evidence in its owning workspace | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.

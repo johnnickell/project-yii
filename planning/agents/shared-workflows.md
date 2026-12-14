@@ -191,7 +191,8 @@ operator-authorized one-process `--skill` loading; do not copy/install it or sil
 Resolve the canonical base through Git common-directory and registered-worktree metadata, not a matching remote
 or guessed directory. The [local evidence layout](../CONVENTIONS.md#execution-evidence) supersedes the old dated
 coordinate-build rule **for new runs only**. Never relocate, delete or rewrite historical/in-flight evidence to
-conform. Runtime remains `var/`, not `.runs/`. Preserve another owner's reports and unrelated checkout changes.
+conform. Work, Build, Sync and Land reuse exact selections and follow the [local layout and rollout rules](../../docs/engineering/LOCAL_TOOLING.md#select-the-checkout).
+Keep generated runtime at its pinned path and reports in canonical `.runs/`. Preserve another owner's reports and unrelated checkout changes.
 
 New TASK branches start at `develop` as `feature/task-NNNNN-<slug>` after explicit main-checkout versus isolated
 worktree choice; preserve an existing authorized branch. Follow [local completion](../CONVENTIONS.md#automatic-parent-completion)

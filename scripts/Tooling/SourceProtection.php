@@ -19,7 +19,7 @@ final class SourceProtection
      */
     public static function check(string $checkout, string $safe, ?string $retiredSocket = null): void
     {
-        self::consumers($checkout, $safe);
+        self::checkConsumers($checkout, $safe);
         if (PHP_OS_FAMILY === 'Linux') {
             foreach (Native::lines(trim(Native::read('/proc/self/mountinfo'))) as $line) {
                 $fields = explode(' ', $line);
@@ -71,6 +71,62 @@ final class SourceProtection
                 $qualify($children);
                 $children = [];
             }
+        }
+    }
+
+    /**
+     * Qualifies Docker bind mounts and live host readers
+     */
+    public static function checkConsumers(string $checkout, string $safe): void
+    {
+        $ids = Native::lines(Native::text(['docker', 'ps', '-aq', '--no-trunc'], $safe));
+        $containers = $ids === [] ? [] : Native::queryList(['docker', 'inspect', ...$ids], $safe);
+        Native::require(
+            array_column($containers, 'Id') === $ids,
+            'Incomplete or changed source consumer inventory'
+        );
+        $volumes = [];
+        foreach ($containers as $container) {
+            Native::require(is_array($container['Mounts'] ?? null), 'Container mount inventory unavailable');
+            foreach ($container['Mounts'] as $mount) {
+                $source = match ($mount['Type'] ?? null) {
+                    'bind'   => $mount['Source'] ?? '',
+                    'volume' => self::volumeSource($safe, $mount, $volumes),
+                    'tmpfs'  => null,
+                    default  => '',
+                };
+                if ($source === null) {
+                    continue;
+                }
+                Native::require(
+                    str_starts_with($source, '/') && str_starts_with($mount['Destination'] ?? '', '/'),
+                    'Container mount identity unavailable'
+                );
+                $source = Native::canonical($source);
+                Native::require(
+                    !Native::beneath($source, $checkout),
+                    'Source bind dependency remains; qualify the actual consumer before source removal'
+                );
+                if (Native::beneath($checkout, $source)) {
+                    self::parentMount(
+                        $container,
+                        rtrim($mount['Destination'], '/').'/'.Native::relative($checkout, $source),
+                        $safe
+                    );
+                }
+            }
+        }
+        [
+            $status,
+            $output,
+            $error
+        ] = Native::process(['lsof', '-nP', '-Fpuaftn', '+D', $checkout], $safe, capture: true, timeout: 60);
+        Native::require(
+            in_array($status, [0, 1], true) && trim($error) === '',
+            'Source consumer visibility unavailable'
+        );
+        if (trim($output) !== '') {
+            self::dockerReaders($output, $safe);
         }
     }
 
@@ -145,44 +201,28 @@ final class SourceProtection
     }
 
     /**
-     * Qualifies Docker bind mounts and live host readers
+     * Identifies local volume backing without treating a host bind as native Docker storage
      */
-    private static function consumers(string $checkout, string $safe): void
+    private static function volumeSource(string $safe, array $mount, array &$volumes): string
     {
-        $ids = Native::lines(Native::text(['docker', 'ps', '-aq'], $safe));
-        $containers = $ids === [] ? [] : Native::queryList(['docker', 'inspect', ...$ids], $safe);
-        Native::require(count($containers) === count($ids), 'Incomplete source consumer inventory');
-        foreach ($containers as $container) {
-            foreach ($container['Mounts'] as $mount) {
-                if ($mount['Type'] !== 'bind') {
-                    continue;
-                }
-                $source = Native::canonical($mount['Source']);
-                Native::require(
-                    !Native::beneath($source, $checkout),
-                    'Source bind dependency remains; qualify the actual consumer before source removal'
-                );
-                if (Native::beneath($checkout, $source)) {
-                    self::parentMount(
-                        $container,
-                        rtrim($mount['Destination'], '/').'/'.Native::relative($checkout, $source),
-                        $safe
-                    );
-                }
-            }
+        $name = $mount['Name'] ?? '';
+        Native::require($name !== '', 'Docker volume mount has no name');
+        if (!array_key_exists($name, $volumes)) {
+            $items = Native::queryList(['docker', 'volume', 'inspect', $name], $safe);
+            $item = $items[0] ?? [];
+            Native::require(
+                count($items) === 1 && ($item['Name'] ?? null) === $name && ($item['Driver'] ?? null) === 'local',
+                'Unknown Docker volume backing; retain candidate path'
+            );
+            $options = $item['Options'] ?? [];
+            Native::require(
+                $options === [] || array_intersect(['bind', 'rbind'], explode(',', $options['o'] ?? '')) !== [],
+                'Unqualified Docker volume backing; retain candidate path'
+            );
+            $volumes[$name] = ($options === [] ? $item['Mountpoint'] : $options['device']) ?? '';
         }
-        [
-            $status,
-            $output,
-            $error
-        ] = Native::process(['lsof', '-nP', '-Fpuaftn', '+D', $checkout], $safe, capture: true, timeout: 60);
-        Native::require(
-            in_array($status, [0, 1], true) && trim($error) === '',
-            'Source consumer visibility unavailable'
-        );
-        if (trim($output) !== '') {
-            self::dockerReaders($output, $safe);
-        }
+
+        return $volumes[$name];
     }
 
     /**
@@ -201,6 +241,7 @@ final class SourceProtection
         );
         // Keep the configured identity and return only a disposition, not private process data.
         $script = <<<'SH'
+            [ -d /proc/1 ] || exit 2
             for process in /proc/[0-9]*; do
                 [ "$process" = "/proc/$$" ] && continue
                 [ -d "$process" ] || continue
