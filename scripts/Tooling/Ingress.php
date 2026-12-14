@@ -73,7 +73,7 @@ final class Ingress
     }
 
     /**
-     * Rejects unbound startup when the checkout retains enrollment evidence
+     * Rejects unbound startup or preview with competing runtime or retained enrollment evidence
      */
     public static function requireUnbound(
         string $root,
@@ -81,6 +81,7 @@ final class Ingress
         string $project,
         bool $supplierDiscovered = true
     ): void {
+        Runtime::requireEmptyLocalRuntime($root, $checkout);
         $origin = self::origin($root, $checkout, $project);
         if (Native::exists($origin) && trim(Native::read($origin)) !== 'null') {
             $evidence = 'saved HTTPS origin';
@@ -114,6 +115,7 @@ final class Ingress
         if ($binding === null) {
             self::requireUnbound($root, $checkout, $project);
         } else {
+            Runtime::requireEmptyLocalRuntime($root, $checkout);
             array_push($command, '--expect-binding', $binding['id'].':'.$binding['host']);
         }
         [$status, $output, $error] = Native::process($command, getcwd(), capture: true, timeout: null);
@@ -185,9 +187,7 @@ final class Ingress
      */
     public static function requireRetired(string $root, string $checkout, string $project): void
     {
-        if (dirname($checkout) === Runtime::external($root).'/source') {
-            Runtime::requireEmptyLocalRuntime($checkout, 'Competing checkout-local runtime; source retained');
-        }
+        Runtime::requireEmptyLocalRuntime($root, $checkout, 'Competing checkout-local runtime; source retained');
         $origin = self::origin($root, $checkout, $project);
         if (
             !Native::exists(self::gitAdmin($checkout).'/fight-local-checkout-id')

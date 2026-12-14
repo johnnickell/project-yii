@@ -320,9 +320,11 @@ The local Docker operator and the selected checkout's private bridge members are
 `bin/ingress` can use the same discovery pointer when `--supplier` is omitted. Standalone `preview` reads
 `bin/local-domain status` instead of registering a name. It pins an existing binding, or delegates the
 supplier's legacy `<project>.localhost` preview for a linked checkout with no binding, saved origin, or Fight
-checkout marker. The supplier cannot pin the
-absence of a binding, so finish any enrollment changes before running standalone preview. Yii does not report
-an unexpected ready URL or replace its saved origin.
+checkout marker. Before delegating either kind of preview for a sibling checkout, Yii refuses a nonempty
+checkout-local `var/runtime`, including a saved origin the external mount would hide. Reconcile the state
+with its owner rather than deleting evidence. The supplier cannot pin the absence of a binding, so finish any
+enrollment changes before running standalone preview. Yii does not report an unexpected ready URL or replace
+its saved origin.
 The supplier's local-domain plan/remove operation retires bindings explicitly, but it does not yet unblock
 [guarded source retirement](#retire-docker-before-source). `bin/down` stops runtime but retains names for restart.
 Project leaves cover the base and one-level wildcard; use explicit certificate
