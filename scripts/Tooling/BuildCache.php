@@ -80,10 +80,17 @@ final readonly class BuildCache
      */
     private static function lock(string $path, bool $create)
     {
-        $lock = $create ? @fopen($path, 'xb') : false;
-        if (is_resource($lock)) {
-            Native::require(chmod($path, 0600), 'Cannot protect build lock: '.$path);
-        } else {
+        $lock = false;
+        if ($create) {
+            // An interruption after exclusive creation must leave a private inode.
+            $previousMask = umask(0077);
+            try {
+                $lock = @fopen($path, 'xb');
+            } finally {
+                umask($previousMask);
+            }
+        }
+        if (!is_resource($lock)) {
             Native::require(is_file($path) && !is_link($path), 'Invalid build lock: '.$path);
             $lock = @fopen($path, 'rb');
         }

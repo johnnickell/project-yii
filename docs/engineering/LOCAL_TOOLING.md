@@ -119,16 +119,23 @@ required for this explicitly authorized rollout.
 
 Resolve the canonical base and use the TASK run already selected by Work, Build, Sync or Land. From the
 registered checkout, set `task_run` to that run's exact absolute path under the canonical
-`.runs/tasks/TASK-NNNNN/runs/<run-id>/`. Reserve a new private directory for the screen log and exit file:
+`.runs/tasks/TASK-NNNNN/runs/<run-id>/`. If the private capture directory cannot be reserved, stop before
+launching screen and check that the selected TASK run exists and is writable.
 
 ```sh
-umask 077
-capture=$(mktemp -d "$task_run/gate-screen.XXXXXXXX")
-screen -dmS "yii-${capture##*.}" /bin/zsh -lc '
-  umask 077
-  ./bin/build > "$1/build.log" 2>&1
-  print -r -- $? > "$1/build.exit"
-' zsh "$capture"
+(
+  umask 077 || exit 1
+  capture=$(mktemp -d "${task_run:?Set task_run to the selected TASK run}/gate-screen.XXXXXXXX") || {
+    printf '%s\n' "Cannot reserve a build capture in $task_run" >&2
+    exit 1
+  }
+  printf 'Build capture: %s\n' "$capture"
+  screen -dmS "yii-${capture##*.}" /bin/zsh -lc '
+    umask 077
+    ./bin/build > "$1/build.log" 2>&1
+    print -r -- $? > "$1/build.exit"
+  ' zsh "$capture"
+)
 ```
 
 Save the capture path with the handoff. Inspect both files; only exit `0` with a matching inspected log
