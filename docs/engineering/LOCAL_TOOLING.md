@@ -47,8 +47,9 @@ worktree's project hashes the canonical repository and exact checkout path, not 
 change, the runtime owner must reconcile the existing locator before startup or any Compose wrapper command,
 including `ps`. An external runtime directory, Docker resource or reserved image tag without the exact locator
 also blocks preparation; recover the original proof, not a replacement. A nonempty checkout-local `var/runtime`
-also blocks sibling preparation because the external mount would hide it. Startup checks these conditions before
-asking the HTTPS supplier to ensure a binding, and Compose checks again before writing config. Worktree ports
+also blocks sibling preparation because the external mount would hide it. An existing external `app-runtime/`
+must be a real directory private to the invoking user. Startup checks these conditions before asking the HTTPS
+supplier to ensure a binding, and Compose checks again before writing config. Worktree ports
 bind dynamically on loopback; inspect the actual published port
 with `./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
 ingress enrollment, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
@@ -126,8 +127,9 @@ Keep the outcome outside both disposable source and generated runtime. Delivery 
 revision, live PR and published head, and the surviving outcome before it invokes down. It rechecks proof before
 removing source, the eligible local ref or remaining configuration. Use public `bin/down --worktree PATH` for
 separately authorized runtime-only cleanup; it does not require publication proof. The original supplier owns
-retirement of an enrolled binding. Its current status interface does not prove retirement: a missing row can
-come from the wrong registry. Enrolled source retirement with `finish` or `finish-qa` is blocked until the
+retirement of an enrolled binding. Automatic enrolled retirement is deferred to a follow-up requiring Fight
+Agent OS supplier support. Its current status interface does not prove retirement: a missing row can come
+from the wrong registry. Enrolled source retirement with `finish` or `finish-qa` is blocked until the
 original supplier provides exact retirement proof that Yii can revalidate. Even after supplier removal, keep
 any checkout marker and saved HTTPS origin; do not clear them or switch suppliers to bypass the hold. The
 guarded remover rechecks the pinned sibling runtime directory identity before teardown, Git removal and
@@ -222,9 +224,10 @@ locator from the path or use `down` to bypass the hold.
 
 With a qualifying locator, Docker retirement can succeed while source is retained for unknown output, dirty
 source, consumers, protections or unqualified hooks. A legacy `down.json` is removable only if it matches the
-exact generated model and passes the configuration protection checks. Unexpected bytes remain untouched. The
-locator is removed last from the state directory; if an interrupted run leaves even an empty unlocated state
-directory, the fixture owner must reconcile it. Check source, registration, runtime and config absence separately.
+exact generated model and passes the configuration protection checks. Finish removes only the entries it
+qualified. Unexpected or replaced output is held for the owner, with the locator available for retry. Finish
+removes the locator only once the directory is otherwise empty. If an interruption during final removal leaves
+an unlocated state directory, the fixture owner must reconcile it. Check source, registration, runtime and config absence separately.
 An exact unmerged ref may be retained by Worktrunk; do not force-delete it. Retry only with the original path and
 OID. This does not replace `finish` or its live publication proof.
 

@@ -12,6 +12,7 @@ use Closure;
 final class WorktreeRemoval
 {
     private const string DOWN_HOOK = '{{ primary_worktree_path }}/bin/down --worktree {{ worktree_path }}';
+    private const string RETIRED_SOCKET = 'ingress-preview/socket/backend.sock';
 
     /**
      * Runs one guarded native removal for delivery, exact-revision QA, or runtime-free qualification
@@ -141,7 +142,7 @@ final class WorktreeRemoval
             );
             if (Native::exists($state)) {
                 Native::require($locator !== null, 'Runtime locator is missing; retain configuration');
-                self::checkState($state, $safe, $project);
+                $admitted = self::checkState($state, $safe, $project);
                 if ($delivery !== null) {
                     $delivery($safe, $checkout, $ref, $state);
                 }
@@ -151,7 +152,7 @@ final class WorktreeRemoval
                     Runtime::locator($safe, $checkout, $project) === $locator,
                     'Runtime locator changed before configuration removal'
                 );
-                Native::removeDirectory($state, last: 'locator.json');
+                self::removeState($state, $project, $admitted);
             }
             Native::require(!Native::exists($state), 'Runtime state remains after removal');
             self::report($project, [
@@ -465,29 +466,128 @@ final class WorktreeRemoval
     /**
      * Qualifies config separately from source, including stopped Docker bind consumers
      */
-    private static function checkState(string $state, string $safe, string $project): void
+    private static function checkState(string $state, string $safe, string $project): array
     {
-        $socket = 'ingress-preview/socket/backend.sock';
-        SourceProtection::check($state, $safe, $state.'/'.$socket);
+        $admitted = self::stateEntries($state, $project);
+        SourceProtection::check($state, $safe, $state.'/'.self::RETIRED_SOCKET);
+
+        return $admitted;
+    }
+
+    /**
+     * Lists only documented runtime entries, with children ordered before their parents
+     */
+    private static function stateEntries(string $state, string $project): array
+    {
         $directories = ['app-runtime', 'app-runtime/scheduler', 'ingress-preview',
             'ingress-preview/config', 'ingress-preview/socket'];
         $files = ['locator.json', 'override.yaml', 'app-runtime/enrolled-preview.json', 'ingress-preview/compose.json',
             'ingress-preview/config/nginx.conf', 'ingress-preview/config/relay.conf'];
         $model = Runtime::downModel($project);
+        $root = self::stateIdentity($state);
+        Native::require(
+            Native::canonical($state) === $state && ($root['mode'] & 0170000) === 0040000,
+            'Runtime state directory changed'
+        );
+        $found = ['' => $root];
         $entries = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($state, \FilesystemIterator::SKIP_DOTS),
             \RecursiveIteratorIterator::SELF_FIRST
         );
         foreach ($entries as $member) {
-            $name = Native::relative($member->getPathname(), $state);
+            $path = $member->getPathname();
+            $name = Native::relative($path, $state);
+            $identity = self::stateIdentity($path);
+            $type = $identity['mode'] & 0170000;
             Native::require(
-                !$member->isLink() && (in_array($name, $directories, true) && $member->isDir()
-                    || in_array($name, $files, true) && $member->isFile()
-                    || $name === 'down.json' && $member->isFile() && $member->getSize() === strlen($model)
-                    && Native::read($member->getPathname()) === $model
-                    || $name === $socket && $member->getType() === 'socket'),
-                'Unknown runtime output; retain configuration'
+                $identity['dev'] === $root['dev'] && $identity['uid'] === posix_getuid(),
+                'Runtime output has a foreign filesystem or owner; retain configuration'
             );
+            Native::require(match ($type) {
+                0040000 => in_array($name, $directories, true),
+                0100000 => in_array($name, $files, true)
+                    || $name === 'down.json' && $identity['size'] === strlen($model) && Native::read($path) === $model,
+                0140000 => $name === self::RETIRED_SOCKET,
+                default => false
+            }, 'Unknown runtime output; retain configuration');
+            $found[$name] = $identity;
+        }
+        krsort($found, SORT_STRING);
+
+        return $found;
+    }
+
+    /**
+     * Identifies an entry without following links; child removal legitimately changes directory timestamps
+     */
+    private static function stateIdentity(string $path): array
+    {
+        clearstatcache(true, $path);
+        $info = @lstat($path);
+        Native::require(is_array($info), 'Runtime output changed; retain configuration');
+        $keys = ['dev', 'ino', 'mode', 'uid', 'gid'];
+        if (($info['mode'] & 0170000) !== 0040000) {
+            array_push($keys, 'nlink', 'size', 'mtime', 'ctime');
+        }
+
+        return array_intersect_key($info, array_flip($keys));
+    }
+
+    /**
+     * Removes only admitted entries and keeps the retry locator until the directory is otherwise empty
+     */
+    private static function removeState(string $state, string $project, array $admitted): void
+    {
+        Native::require(
+            self::stateEntries($state, $project) === $admitted && isset($admitted['locator.json']),
+            'Runtime output changed; retain configuration'
+        );
+        $recheck = static function (string $name) use ($state, $admitted): void {
+            Native::require(
+                Native::canonical($state) === $state && self::stateIdentity($state) === $admitted[''],
+                'Runtime state directory changed'
+            );
+            $relative = '';
+            foreach ($name === '' ? [] : explode('/', $name) as $component) {
+                $relative .= $relative === '' ? $component : '/'.$component;
+                Native::require(
+                    self::stateIdentity($state.'/'.$relative) === $admitted[$relative],
+                    'Runtime output changed; retain configuration'
+                );
+            }
+        };
+        foreach ($admitted as $name => $identity) {
+            if ($name === '' || $name === 'locator.json') {
+                continue;
+            }
+            $recheck($name);
+            $path = $state.'/'.$name;
+            if ($name === 'down.json') {
+                Native::require(Native::read($path) === Runtime::downModel($project), 'Teardown model changed');
+            }
+            $removed = ($identity['mode'] & 0170000) === 0040000 ? @rmdir($path) : @unlink($path);
+            Native::require($removed, 'Cannot remove admitted runtime output; retain locator');
+        }
+        $recheck('locator.json');
+        $file = $state.'/locator.json';
+        $record = Native::read($file);
+        Native::require(scandir($state) === ['.', '..', 'locator.json'], 'Unexpected runtime residue; retain locator');
+        $recheck('locator.json');
+        Native::require(@unlink($file), 'Cannot remove final runtime locator');
+        if (!@rmdir($state)) {
+            // A late writer can defeat rmdir, but cannot make us remove its output or overwrite a new locator.
+            $recheck('');
+            $stream = @fopen($file, 'xb');
+            Native::require(is_resource($stream), 'Cannot restore runtime locator; inspect state before retry');
+            try {
+                Native::require(
+                    chmod($file, 0600) && fwrite($stream, $record) === strlen($record) && fflush($stream),
+                    'Cannot restore runtime locator; inspect state before retry'
+                );
+            } finally {
+                fclose($stream);
+            }
+            Native::require(false, 'Runtime directory removal held; locator restored');
         }
     }
 

@@ -448,11 +448,8 @@ final readonly class Runtime
         $model = Native::query([...$command, '--profile', '*', 'config', '--format=json'], $checkout, $env);
         $common = self::gitCommon($checkout);
         $state = self::state($safe, $checkout, $project);
-        $sibling = Native::beneath($state, self::external($safe).'/runtime');
-        if ($sibling) {
-            $output = $state.'/app-runtime';
-            self::checkDirectory($output);
-        }
+        $sibling = dirname($state) === self::external($safe).'/runtime';
+        $output = $state.'/app-runtime';
         $yaml = ['services:'];
         foreach ($model['services'] as $name => $service) {
             $settings = ['labels' => ['io.fight.checkout' => $checkout]];
@@ -545,6 +542,11 @@ final readonly class Runtime
                 !Native::exists($local) || !(new FilesystemIterator($local))->valid(),
                 'Checkout-local runtime would be shadowed'
             );
+            $output = $state.'/app-runtime';
+            self::checkDirectory($output);
+            if (Native::exists($output)) {
+                self::identity($output);
+            }
         }
         $locator = self::locator($safe, $checkout, $project);
         if ($locator !== null) {
