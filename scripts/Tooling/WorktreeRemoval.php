@@ -73,16 +73,14 @@ final class WorktreeRemoval
                 && ($qaBranch === null || self::qaRuntime($safe, $checkout, $project, $qaBranch));
             $checkRuntime('teardown');
             if ($needsDown) {
+                self::requireLegacyComposeAbsent($safe, $project);
                 self::tearDown($safe, $checkout, $project, $runtimeFreeFixture);
             }
         };
         if ($delivery === null) {
             $tearDown();
         }
-        Native::require(
-            !Native::exists($safe.'/.runs/compose/'.$project),
-            'Legacy Compose state remains; retain it for its owner to qualify and retire'
-        );
+        self::requireLegacyComposeAbsent($safe, $project);
         if ($entry === null) {
             Native::require(
                 !Native::exists($state),
@@ -98,7 +96,7 @@ final class WorktreeRemoval
                 } else {
                     self::requireProjectAbsent($safe, $project, 'Unlocated runtime');
                 }
-                self::report($project, ['already_absent' => true, 'branch_outcome' => 'not_observed']);
+                self::report($safe, $project, ['already_absent' => true, 'branch_outcome' => 'not_observed']);
 
                 return 0;
             }
@@ -177,10 +175,10 @@ final class WorktreeRemoval
                     Runtime::locator($safe, $checkout, $project) === $locator,
                     'Runtime locator changed before configuration removal'
                 );
-                self::removeState($state, $project, $admitted);
+                self::removeState($state, $safe, $project, $admitted);
             }
             Native::require(!Native::exists($state), 'Runtime state remains after removal');
-            self::report($project, [
+            self::report($safe, $project, [
                 'ref'            => $ref,
                 'branch_outcome' => $outcome,
                 'retained_oid'   => $outcome === 'retained_unmerged' ? $oid : null
@@ -302,6 +300,7 @@ final class WorktreeRemoval
                 'Runtime output changed before removal; retain source and configuration'
             );
         }
+        self::requireLegacyComposeAbsent($safe, $project);
         [
             $status,
             $output,
@@ -461,6 +460,18 @@ final class WorktreeRemoval
     }
 
     /**
+     * Rejects legacy Compose state outside the located runtime directory
+     */
+    private static function requireLegacyComposeAbsent(string $safe, string $project): void
+    {
+        $legacy = $safe.'/.runs/compose/'.$project;
+        Native::require(
+            Native::canonical($legacy) === $legacy && !Native::exists($legacy),
+            'Legacy Compose state remains or is aliased; retain it for its owner to qualify and retire'
+        );
+    }
+
+    /**
      * Verifies complete runtime absence when there is no exact locator
      */
     private static function requireUnlocatedRuntimeAbsent(
@@ -598,8 +609,9 @@ final class WorktreeRemoval
     /**
      * Removes only admitted entries and keeps the retry locator until the directory is otherwise empty
      */
-    private static function removeState(string $state, string $project, array $admitted): void
+    private static function removeState(string $state, string $safe, string $project, array $admitted): void
     {
+        self::requireLegacyComposeAbsent($safe, $project);
         Native::require(
             self::stateEntries($state, $project) === $admitted && isset($admitted['locator.json']),
             'Runtime output changed; retain configuration'
@@ -637,6 +649,7 @@ final class WorktreeRemoval
         $record = Native::read($file);
         Native::require(scandir($state) === ['.', '..', 'locator.json'], 'Unexpected runtime residue; retain locator');
         $recheck('locator.json');
+        self::requireLegacyComposeAbsent($safe, $project);
         Native::require(@unlink($file), 'Cannot remove final runtime locator');
         if (!@rmdir($state)) {
             // A late writer can defeat rmdir, but cannot make us remove its output or overwrite a new locator.
@@ -789,8 +802,9 @@ final class WorktreeRemoval
     /**
      * Reports verified removal postconditions and the observed ref outcome
      */
-    private static function report(string $project, array $refOutcome): void
+    private static function report(string $safe, string $project, array $refOutcome): void
     {
+        self::requireLegacyComposeAbsent($safe, $project);
         $result = [
             'project'             => $project,
             'eligible_closeout'   => true,
