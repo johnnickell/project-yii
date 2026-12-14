@@ -39,19 +39,39 @@ final class WorktreeRemoval
         $state = Runtime::state($safe, $checkout, $project);
         $locator = Runtime::locator($safe, $checkout, $project);
         $qaBranch = $qaRevision ? self::qaIdentity($safe, $checkout, $oid) : null;
+        $deliveryWithoutLocator = $delivery !== null && $locator === null;
+        $checkRuntime = static function (string $effect) use (
+            $safe,
+            $checkout,
+            $project,
+            $locator,
+            $deliveryWithoutLocator
+        ): void {
+            if ($deliveryWithoutLocator) {
+                self::requireUnlocatedRuntimeAbsent(
+                    $safe,
+                    $checkout,
+                    $project,
+                    'Missing exact delivery runtime locator'
+                );
+            }
+            Native::require(
+                Runtime::locator($safe, $checkout, $project) === $locator,
+                'Runtime locator changed before '.$effect
+            );
+        };
         $tearDown = static function () use (
             $safe,
             $checkout,
             $project,
             $runtimeFreeFixture,
             $qaBranch,
-            $locator
+            $deliveryWithoutLocator,
+            $checkRuntime
         ): void {
-            $needsDown = $qaBranch === null || self::qaRuntime($safe, $checkout, $project, $qaBranch);
-            Native::require(
-                Runtime::locator($safe, $checkout, $project) === $locator,
-                'Runtime locator changed before teardown'
-            );
+            $needsDown = !$deliveryWithoutLocator
+                && ($qaBranch === null || self::qaRuntime($safe, $checkout, $project, $qaBranch));
+            $checkRuntime('teardown');
             if ($needsDown) {
                 self::tearDown($safe, $checkout, $project, $runtimeFreeFixture);
             }
@@ -73,7 +93,11 @@ final class WorktreeRemoval
                 'No locator; original source path/registration must remain absent'
             );
             if (!$qaRevision) {
-                self::requireProjectAbsent($safe, $project, 'Unlocated runtime');
+                if ($deliveryWithoutLocator) {
+                    $checkRuntime('absence report');
+                } else {
+                    self::requireProjectAbsent($safe, $project, 'Unlocated runtime');
+                }
                 self::report($project, ['already_absent' => true, 'branch_outcome' => 'not_observed']);
 
                 return 0;
@@ -265,13 +289,10 @@ final class WorktreeRemoval
             SourceProtection::checkConsumers($state, $safe);
         }
         $sourceState();
-        Native::require(
-            Runtime::locator($safe, $checkout, $project) === $locator,
-            'Runtime locator changed before removal'
-        );
         if ($present && !$runtimeFreeFixture) {
             Ingress::requireRetired($safe, $checkout, $project);
         }
+        $checkRuntime('removal');
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
         [
@@ -427,15 +448,30 @@ final class WorktreeRemoval
 
             return true;
         }
-        $reason = 'Missing exact QA runtime locator';
-        Native::require(!Native::exists($state), $reason.': generated configuration remains');
+        self::requireUnlocatedRuntimeAbsent($safe, $checkout, $project, 'Missing exact QA runtime locator');
+
+        return false;
+    }
+
+    /**
+     * Verifies complete runtime absence when there is no exact locator
+     */
+    private static function requireUnlocatedRuntimeAbsent(
+        string $safe,
+        string $checkout,
+        string $project,
+        string $reason
+    ): void {
+        $state = Runtime::state($safe, $checkout, $project);
+        Native::require(
+            !Native::exists($state) && !Native::exists($safe.'/.runs/compose/'.$project),
+            $reason.': generated configuration remains'
+        );
         Native::require(
             !Native::exists(Ingress::origin($safe, $checkout, $project)),
             $reason.': enrolled preview output remains'
         );
         self::requireProjectAbsent($safe, $project, $reason);
-
-        return false;
     }
 
     /**

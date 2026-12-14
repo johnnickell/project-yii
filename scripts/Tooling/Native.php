@@ -325,14 +325,16 @@ final class Native
      */
     public static function relative(string $path, string $directory): string
     {
-        $to = explode('/', trim($path, '/'));
-        $from = explode('/', trim($directory, '/'));
+        $path = trim($path, '/');
+        $directory = trim($directory, '/');
+        $to = $path === '' ? [] : explode('/', $path);
+        $from = $directory === '' ? [] : explode('/', $directory);
         while ($to !== [] && $from !== [] && $to[0] === $from[0]) {
             array_shift($to);
             array_shift($from);
         }
 
-        return implode('/', [...array_fill(0, count($from), '..'), ...$to]) ?: '.';
+        return $from === [] && $to === [] ? '.' : implode('/', [...array_fill(0, count($from), '..'), ...$to]);
     }
 
     /**
