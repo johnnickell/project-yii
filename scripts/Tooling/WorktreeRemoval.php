@@ -13,6 +13,7 @@ final class WorktreeRemoval
 {
     private const string DOWN_HOOK = '{{ primary_worktree_path }}/bin/down --worktree {{ worktree_path }}';
     private const string RETIRED_SOCKET = 'ingress-preview/socket/backend.sock';
+    private const string SAVED_ORIGIN = 'app-runtime/enrolled-preview.json';
 
     /**
      * Runs one guarded native removal for delivery, exact-revision QA, or runtime-free qualification
@@ -481,7 +482,7 @@ final class WorktreeRemoval
     {
         $directories = ['app-runtime', 'app-runtime/scheduler', 'ingress-preview',
             'ingress-preview/config', 'ingress-preview/socket'];
-        $files = ['locator.json', 'override.yaml', 'app-runtime/enrolled-preview.json', 'ingress-preview/compose.json',
+        $files = ['locator.json', 'override.yaml', self::SAVED_ORIGIN, 'ingress-preview/compose.json',
             'ingress-preview/config/nginx.conf', 'ingress-preview/config/relay.conf'];
         $model = Runtime::downModel($project);
         $root = self::stateIdentity($state);
@@ -510,11 +511,26 @@ final class WorktreeRemoval
                 0140000 => $name === self::RETIRED_SOCKET,
                 default => false
             }, 'Unknown runtime output; retain configuration');
+            if ($name === self::SAVED_ORIGIN) {
+                Native::require($identity['nlink'] === 1, 'Unqualified saved HTTPS origin; retain configuration');
+                self::requireStandaloneOrigin($path);
+            }
             $found[$name] = $identity;
         }
         krsort($found, SORT_STRING);
 
         return $found;
+    }
+
+    /**
+     * Rejects disposal of saved enrollment evidence even after source removal
+     */
+    private static function requireStandaloneOrigin(string $path): void
+    {
+        Native::require(
+            trim(Native::read($path), " \t\n\r") === 'null',
+            'Cannot verify enrolled HTTPS retirement; configuration retained. Ask the original supplier.'
+        );
     }
 
     /**
@@ -564,6 +580,8 @@ final class WorktreeRemoval
             $path = $state.'/'.$name;
             if ($name === 'down.json') {
                 Native::require(Native::read($path) === Runtime::downModel($project), 'Teardown model changed');
+            } elseif ($name === self::SAVED_ORIGIN) {
+                self::requireStandaloneOrigin($path);
             }
             $removed = ($identity['mode'] & 0170000) === 0040000 ? @rmdir($path) : @unlink($path);
             Native::require($removed, 'Cannot remove admitted runtime output; retain locator');
