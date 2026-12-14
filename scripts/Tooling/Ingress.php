@@ -185,6 +185,9 @@ final class Ingress
      */
     public static function requireRetired(string $root, string $checkout, string $project): void
     {
+        if (dirname($checkout) === Runtime::external($root).'/source') {
+            Runtime::requireEmptyLocalRuntime($checkout, 'Competing checkout-local runtime; source retained');
+        }
         $origin = self::origin($root, $checkout, $project);
         if (
             !Native::exists(self::gitAdmin($checkout).'/fight-local-checkout-id')

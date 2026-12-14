@@ -131,9 +131,11 @@ retirement of an enrolled binding. Automatic enrolled retirement is deferred to 
 Agent OS supplier support. Its current status interface does not prove retirement: a missing row can come
 from the wrong registry. Enrolled source retirement with `finish` or `finish-qa` is blocked until the
 original supplier provides exact retirement proof that Yii can revalidate. Even after supplier removal, keep
-any checkout marker and saved HTTPS origin; do not clear them or switch suppliers to bypass the hold. The
-guarded remover rechecks the pinned sibling runtime directory identity before teardown, Git removal and
-configuration removal. It also requires clean source,
+any checkout marker and saved HTTPS origin; do not clear them or switch suppliers to bypass the hold. For
+an external checkout, both finish commands also hold on any nonempty or aliased checkout-local `var/runtime`,
+even if the sibling runtime has no saved origin and the Git marker is absent. Keep both locations and ask the
+runtime owner to reconcile the conflict. The guarded remover rechecks the pinned sibling runtime directory
+identity before teardown, Git removal and configuration removal. It also requires clean source,
 qualified runtime state and no remaining consumers or filesystem protections. It inspects mount inventories
 before probing overlapping parent mounts; unrelated mounts do not need process inspection. Stopped direct bind
 consumers, known readers and unknown visibility hold removal. Host readers and overlapping mounts are rechecked.
@@ -213,7 +215,9 @@ while guarded finish is blocked. For a standalone fixture, run from the canonica
 
 This is discard consent for the selected fixture's Docker data, `vendor/`, `client/node_modules/`, `public/dist/`,
 `var/cache/`, `config/.merge-plan.php`, `.phpunit.result.cache`, and its synthetic `var/account.env`,
-`var/postgresql.password`, `var/invitation.key`, `var/password-reset.key` and `var/runtime/enrolled-preview.json`.
+`var/postgresql.password`, `var/invitation.key`, and `var/password-reset.key`. A checkout-local
+`var/runtime/enrolled-preview.json` is disposable only for a legacy-layout standalone fixture with no
+enrollment evidence. For an external checkout, that local file is competing state even if it contains `null`.
 The regular, nonaliased `.composer/.htaccess` file is also disposable if it contains exactly Composer's `Deny from all`
 marker (no newline). Other `.composer/` files, aliases and altered marker bytes retain source.
 Keep evidence and unique data out of those paths. Do not start or reconfigure the same fixture during retirement.

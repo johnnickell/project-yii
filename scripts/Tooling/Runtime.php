@@ -119,6 +119,16 @@ final readonly class Runtime
     }
 
     /**
+     * Rejects checkout-local runtime that would compete with an external app-runtime mount
+     */
+    public static function requireEmptyLocalRuntime(string $checkout, string $reason): void
+    {
+        $local = $checkout.'/var/runtime';
+        self::checkDirectory($local);
+        Native::require(!Native::exists($local) || !(new FilesystemIterator($local))->valid(), $reason);
+    }
+
+    /**
      * Reads only the exact checkout's generated runtime locator
      */
     public static function locator(string $safe, string $checkout, string $project): ?array
@@ -536,12 +546,7 @@ final readonly class Runtime
         $state = self::state($safe, $checkout, $project);
         $sibling = dirname($state) === self::external($safe).'/runtime';
         if ($sibling) {
-            $local = $checkout.'/var/runtime';
-            self::checkDirectory($local);
-            Native::require(
-                !Native::exists($local) || !(new FilesystemIterator($local))->valid(),
-                'Checkout-local runtime would be shadowed'
-            );
+            self::requireEmptyLocalRuntime($checkout, 'Checkout-local runtime would be shadowed');
             $output = $state.'/app-runtime';
             self::checkDirectory($output);
             if (Native::exists($output)) {

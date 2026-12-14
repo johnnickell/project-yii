@@ -269,6 +269,9 @@ final class WorktreeRemoval
             Runtime::locator($safe, $checkout, $project) === $locator,
             'Runtime locator changed before removal'
         );
+        if ($present && !$runtimeFreeFixture) {
+            Ingress::requireRetired($safe, $checkout, $project);
+        }
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
         [
