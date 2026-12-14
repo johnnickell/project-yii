@@ -258,9 +258,7 @@ final class WorktreeRemoval
             $sourceState();
             $tearDown();
         }
-        if (Native::exists($state)) {
-            self::checkState($state, $safe, $project);
-        }
+        $admitted = $locator !== null || Native::exists($state) ? self::checkState($state, $safe, $project) : null;
         $help = Native::text(['wt', 'remove', '--help'], $safe);
         foreach (['--yes', '--foreground', '--format'] as $option) {
             Native::require(
@@ -298,6 +296,12 @@ final class WorktreeRemoval
         $checkRuntime('removal');
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
+        if ($admitted !== null) {
+            Native::require(
+                self::stateEntries($state, $project) === $admitted,
+                'Runtime output changed before removal; retain source and configuration'
+            );
+        }
         [
             $status,
             $output,
