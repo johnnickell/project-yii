@@ -43,9 +43,12 @@ select its project automatically. Do not set `COMPOSE_FILE` or `COMPOSE_PROJECT_
 ```
 
 Other runtime tools can resolve branches and unambiguous short names. Ambiguity fails before effects. Each
-worktree's project hashes the canonical repository and exact checkout path, so branches may change without
-renaming its resources. Worktree ports bind dynamically on loopback; inspect the actual published port with
-`./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
+worktree's project hashes the canonical repository and exact checkout path, not the branch. After a branch
+change, the runtime owner must reconcile the existing locator before startup or any Compose wrapper command,
+including `ps`. An external runtime directory, Docker resource or reserved image tag without the exact locator
+also blocks preparation; recover the original proof, not a replacement. Startup checks before asking the HTTPS
+supplier to ensure a binding. Worktree ports bind dynamically on loopback; inspect the actual published port
+with `./bin/runtime docker compose ps`. Compose health is not proof of an application/browser journey. No shared
 ingress enrollment, custom DNS, certificate enrollment, database migrations or imported main data is implicit.
 Already-enrolled local projects maintain their host binding and HTTPS preview during startup as described below.
 
@@ -117,8 +120,11 @@ the canonical safe checkout:
 ./bin/runtime finish --worktree /absolute/registered/path   --outcome /absolute/surviving/outcome.md --published-oid FULL_OID   --pr https://github.com/OWNER/REPOSITORY/pull/NUMBER
 ```
 
-The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR,
-ref and published OID. The original supplier owns retirement of an enrolled binding. Its current status
+Keep the outcome outside both disposable source and generated runtime. Delivery finish checks the exact local
+revision, live PR and published head, and the surviving outcome before it invokes down. It rechecks proof before
+removing source, the eligible local ref or remaining configuration. Use public `bin/down --worktree PATH` for
+separately authorized runtime-only cleanup; it does not require publication proof. The original supplier owns
+retirement of an enrolled binding. Its current status
 interface does not prove retirement: a missing row can come from the wrong registry. When a checkout marker
 or saved HTTPS origin remains, guarded finish (including `finish-qa`) retains source until exact retirement
 can be proven. Keep both pieces of evidence; ask the supplier owner for scoped proof rather than clearing

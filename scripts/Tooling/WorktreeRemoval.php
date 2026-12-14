@@ -41,7 +41,9 @@ final class WorktreeRemoval
             }
             self::tearDown($safe, $checkout, $project, $runtimeFreeFixture);
         };
-        $tearDown();
+        if ($delivery === null) {
+            $tearDown();
+        }
         $state = Runtime::state($safe, $checkout, $project);
         $locator = Runtime::locator($safe, $checkout, $project);
         Native::require(
@@ -79,6 +81,12 @@ final class WorktreeRemoval
             $present === file_exists($checkout) && !is_link($checkout),
             'Source path/registration mismatch; inspect partial effects'
         );
+        if (Native::exists($state)) {
+            Native::require(
+                $locator !== null && $locator['branch'] === $branch,
+                'Runtime locator does not name the exact source ref; retain source'
+            );
+        }
         $complete = static function (string $outcome = 'already_absent') use (
             $safe,
             $checkout,
@@ -88,7 +96,8 @@ final class WorktreeRemoval
             $ref,
             $oid,
             $tearDown,
-            $locator
+            $locator,
+            $delivery
         ): int {
             $postconditions = static function () use ($safe, $checkout, $branch, $ref, $oid, $outcome): void {
                 foreach (Native::registrations($safe) as $current) {
@@ -107,6 +116,13 @@ final class WorktreeRemoval
                     'Worktrunk ref postcondition changed; source/config closeout incomplete'
                 );
             };
+            if ($delivery !== null) {
+                $delivery($safe, $checkout, $ref, $state);
+                Native::require(
+                    Runtime::locator($safe, $checkout, $project) === $locator,
+                    'Runtime locator changed before teardown'
+                );
+            }
             $postconditions();
             $tearDown();
             self::requireProjectAbsent($safe, $project, 'Runtime retirement');
@@ -118,7 +134,15 @@ final class WorktreeRemoval
                     'Runtime locator changed or is missing; retain configuration'
                 );
                 self::checkState($state, $safe, $project);
+                if ($delivery !== null) {
+                    $delivery($safe, $checkout, $ref, $state);
+                }
                 SourceProtection::checkConsumers($state, $safe);
+                $postconditions();
+                Native::require(
+                    Runtime::locator($safe, $checkout, $project) === $locator,
+                    'Runtime locator changed before configuration removal'
+                );
                 Native::removeDirectory($state, last: 'locator.json');
             }
             Native::require(!Native::exists($state), 'Runtime state remains after removal');
@@ -133,23 +157,12 @@ final class WorktreeRemoval
         if (!$present) {
             $actual = self::refOid($safe, $ref);
             if ($actual === '') {
-                if ($delivery !== null) {
-                    $delivery($safe, $checkout, $ref);
-                }
-
                 return $complete();
             }
             // Never attempt branch-only deletion of a surviving QA ref, even on a retry.
             if ($qaRevision) {
                 return $complete('retained_unmerged');
             }
-        }
-        if (Native::exists($state)) {
-            Native::require(
-                $locator !== null && $locator['branch'] === $branch,
-                'Runtime locator does not name the exact source ref; retain source'
-            );
-            self::checkState($state, $safe, $project);
         }
         $sourceState = static function () use (
             $safe,
@@ -207,7 +220,16 @@ final class WorktreeRemoval
         };
         $sourceState();
         if ($delivery !== null) {
-            $delivery($safe, $checkout, $ref);
+            $delivery($safe, $checkout, $ref, $state);
+            $sourceState();
+            Native::require(
+                Runtime::locator($safe, $checkout, $project) === $locator,
+                'Runtime locator changed before teardown'
+            );
+            $tearDown();
+        }
+        if (Native::exists($state)) {
+            self::checkState($state, $safe, $project);
         }
         $help = Native::text(['wt', 'remove', '--help'], $safe);
         foreach (['--yes', '--foreground', '--format'] as $option) {
@@ -228,9 +250,8 @@ final class WorktreeRemoval
             $tearDown();
         }
         if ($delivery !== null) {
-            $delivery($safe, $checkout, $ref);
+            $delivery($safe, $checkout, $ref, $state);
         }
-        $sourceState();
         if ($present) {
             SourceProtection::checkConsumers($checkout, $safe);
         }
@@ -241,6 +262,7 @@ final class WorktreeRemoval
             );
             SourceProtection::checkConsumers($state, $safe);
         }
+        $sourceState();
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
         [
@@ -493,7 +515,7 @@ final class WorktreeRemoval
     private static function tearDown(string $safe, string $checkout, string $project, bool $runtimeFreeFixture): void
     {
         if (!$runtimeFreeFixture) {
-            // Publication and source holds never suppress public down for the selected worktree.
+            // The public down command remains available independently of delivery finish.
             Native::run([$safe.'/bin/down', '--worktree', $checkout], $safe);
 
             return;

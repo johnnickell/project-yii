@@ -204,14 +204,16 @@ final readonly class Runtime
                 return WorktreeRemoval::remove($this->root, $selector, $options['published-oid'], static function (
                     string $safe,
                     string $checkout,
-                    ?string $ref
+                    ?string $ref,
+                    string $state
                 ) use ($options): void {
+                    WorktreeRemoval::published($safe, $ref, $options['published-oid'], $options['pr']);
                     $outcome = realpath($options['outcome']);
                     Native::require(
-                        $outcome !== false && is_file($outcome) && !Native::beneath($outcome, $checkout),
-                        'Record final outcomes outside disposable source first'
+                        $outcome !== false && is_file($outcome)
+                        && !Native::beneath($outcome, $checkout) && !Native::beneath($outcome, $state),
+                        'Record final outcomes outside disposable source and runtime first'
                     );
-                    WorktreeRemoval::published($safe, $ref, $options['published-oid'], $options['pr']);
                 });
             case 'finish-qa':
                 Native::require(isset($selector, $options['oid']), 'finish-qa requires --worktree and --oid');
@@ -445,10 +447,6 @@ final readonly class Runtime
         $common = self::gitCommon($checkout);
         $state = self::state($safe, $checkout, $project);
         $sibling = Native::beneath($state, self::external($safe).'/runtime');
-        Native::require(
-            !$isolated || !Native::exists($state) || self::locator($safe, $checkout, $project) !== null,
-            'Unlocated runtime state; preserve it and reconcile with its owner'
-        );
         if ($sibling) {
             $output = $state.'/app-runtime';
             self::checkDirectory($output);
@@ -514,17 +512,53 @@ final readonly class Runtime
                 $yaml[] = '    labels: '.Native::json(['io.fight.checkout' => $checkout]);
             }
         }
+        $locator = $this->requireComposeState($selection);
         Native::mkdir($state);
-        $locator = [...$entry, 'project' => $project];
         if ($sibling) {
-            $locator += ['main' => $safe, 'runtime' => $state, 'identity' => self::identity($state)];
             Native::mkdir($output);
             self::identity($output);
         }
-        Native::writePrivate($state.'/locator.json', Native::json($locator)."\n");
+        if ($locator === null) {
+            $locator = [...$entry, 'project' => $project];
+            if ($sibling) {
+                $locator += ['main' => $safe, 'runtime' => $state, 'identity' => self::identity($state)];
+            }
+            Native::writePrivate($state.'/locator.json', Native::json($locator)."\n");
+        }
         Native::writePrivate($state.'/override.yaml', implode("\n", $yaml)."\n");
 
         return [[...$command, '--file', $state.'/override.yaml'], $env];
+    }
+
+    /**
+     * Qualifies existing isolated state before Compose writes or supplier setup
+     */
+    private function requireComposeState(array $selection): ?array
+    {
+        [$safe, $checkout, $project, $entry, $isolated] = $selection;
+        if (!$isolated) {
+            return null;
+        }
+        Native::require($this->selected($checkout) === $selection, 'Source registration changed before preparation');
+        $locator = self::locator($safe, $checkout, $project);
+        if ($locator !== null) {
+            Native::require(
+                $locator === $entry,
+                'Runtime locator does not name the exact source ref; retain runtime'
+            );
+
+            return $locator;
+        }
+        $state = self::state($safe, $checkout, $project);
+        Native::require(!Native::exists($state), 'Unlocated runtime state; preserve it and reconcile with its owner');
+        if (dirname($state) === self::external($safe).'/runtime') {
+            Native::require(
+                array_filter(self::inventory($safe, $project)) === [] && $this->imageTags($project) === [],
+                'Unlocated runtime resources; reconcile exact project ownership before preparation'
+            );
+        }
+
+        return null;
     }
 
     /**
@@ -655,6 +689,7 @@ final readonly class Runtime
         self::guard($safe, $checkout, $project);
         $binding = null;
         if ($provider !== null) {
+            $this->requireComposeState($selection);
             $binding = Ingress::ensure($provider, $safe, $checkout, $task);
             if ($binding === null) {
                 Ingress::requireUnbound($safe, $checkout, $project);
@@ -694,8 +729,8 @@ final readonly class Runtime
         if (($args[0] ?? null) === 'compose') {
             $selection = $this->selected($selector);
             [$safe, $checkout, $project] = $selection;
-            [$command, $env] = $this->compose($selection);
             self::guard($safe, $checkout, $project);
+            [$command, $env] = $this->compose($selection);
 
             return Native::process([...$command, ...array_slice($args, 1)], $checkout, $env, timeout: null)[0];
         }
