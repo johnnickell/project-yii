@@ -13,7 +13,7 @@ use RuntimeException;
  */
 final readonly class BuildCache
 {
-    private const int SCHEMA = 3;
+    private const int SCHEMA = 4;
 
     private array $config;
 
@@ -34,30 +34,73 @@ final readonly class BuildCache
             array_diff($args, ['--force', ...($this->config['build_options'] ?? [])]) === [],
             'Usage: ./bin/build [--force]'
         );
-        $var = $this->root.'/var';
-        $cache = $var.'/build.json';
-        $lockPath = $var.'/build.lock';
-        $evidenceRoot = $this->root.'/.runs/build';
-        foreach ([$var, $cache, $lockPath, $evidenceRoot] as $path) {
+        $entries = Runtime::registrations($this->root);
+        Native::require(
+            in_array($this->root, array_column($entries, 'path'), true),
+            'Build checkout is not registered'
+        );
+        $base = $entries[0]['path'];
+        $evidenceRoot = $base.'/.runs/build/gates/'.hash('sha256', $this->root);
+        $cache = $this->root.'/var/build.json';
+        $legacy = $this->root.'/var/build.lock';
+        $lockPath = $evidenceRoot.'/build.lock';
+        foreach ([$cache, $legacy, $lockPath, $evidenceRoot.'/runs'] as $path) {
             Native::require(
                 Native::canonical($path) === $path && !is_link($path),
                 'Refusing aliased build state: '.$path
             );
         }
-        Native::mkdir($var);
-        $lock = fopen($lockPath, 'ab');
-        Native::require(is_resource($lock), 'Cannot open build lock');
+        Native::require(!Native::exists($cache) || is_file($cache), 'Invalid build pointer: '.$cache);
+        Native::mkdir($evidenceRoot);
+        $lock = self::lock($lockPath, true);
+        $oldLock = null;
         try {
-            Native::require(flock($lock, LOCK_EX | LOCK_NB), 'Another build holds this checkout lock');
+            // Protect already-started local gates without moving or creating their legacy locks.
+            if (Native::exists($legacy)) {
+                $oldLock = self::lock($legacy, false);
+            }
             $force = in_array('--force', $args, true);
             if ($force) {
                 self::invalidate($cache);
             }
 
-            return $this->verify($cache, $evidenceRoot, $force);
+            return $this->verify($cache, $evidenceRoot.'/runs', $force);
         } finally {
+            if ($oldLock !== null) {
+                fclose($oldLock);
+            }
             fclose($lock);
         }
+    }
+
+    /**
+     * Acquires the original inode without truncating or replacing another owner's lock
+     *
+     * @return resource
+     */
+    private static function lock(string $path, bool $create)
+    {
+        $lock = $create ? @fopen($path, 'xb') : false;
+        if (is_resource($lock)) {
+            Native::require(chmod($path, 0600), 'Cannot protect build lock: '.$path);
+        } else {
+            Native::require(is_file($path) && !is_link($path), 'Invalid build lock: '.$path);
+            $lock = @fopen($path, 'rb');
+        }
+        Native::require(is_resource($lock), 'Cannot open build lock: '.$path);
+        $opened = fstat($lock);
+        clearstatcache(true, $path);
+        $current = lstat($path);
+        Native::require(
+            is_array($opened) && is_array($current) && ($current['mode'] & 0170000) === 0100000
+                && $current['nlink'] === 1 && $current['uid'] === posix_getuid()
+                && (!$create || ($current['mode'] & 0077) === 0)
+                && $opened['dev'] === $current['dev'] && $opened['ino'] === $current['ino'],
+            'Unqualified build lock: '.$path
+        );
+        Native::require(flock($lock, LOCK_EX | LOCK_NB), 'Another build holds this checkout lock: '.$path);
+
+        return $lock;
     }
 
     /**
@@ -190,14 +233,17 @@ final readonly class BuildCache
                 && is_string($pointer['receipt'] ?? null),
             'Invalid original receipt or old cache format'
         );
-        $receipt = realpath($this->root.'/'.$pointer['receipt']);
+        $receipt = $evidenceRoot.'/'.$pointer['receipt'];
+        $log = dirname($receipt).'/build.log';
         Native::require(
-            is_string($receipt) && $receipt !== $evidenceRoot && Native::beneath($receipt, $evidenceRoot),
-            'Invalid receipt path'
+            preg_match('~^[0-9a-f]{32}/receipt\\.json$~D', $pointer['receipt']) === 1
+                && realpath($receipt) === $receipt && is_file($receipt) && realpath($log) === $log && is_file($log),
+            'Invalid receipt or log path'
         );
         $evidence = json_decode(Native::read($receipt), true, flags: JSON_THROW_ON_ERROR);
         Native::require(is_array($evidence)
             && ($evidence['schema'] ?? null) === self::SCHEMA
+            && ($evidence['checkout'] ?? null) === $this->root
             && ($evidence['exit'] ?? null) === 0
             && ($evidence['verification_exit'] ?? null) === 0
             && ($evidence['cacheable'] ?? false) === true, 'Invalid original receipt');
@@ -208,7 +254,7 @@ final readonly class BuildCache
             'Generated artifacts changed or missing'
         );
         Native::require(
-            ($evidence['log_sha256'] ?? null) === self::tree(dirname($receipt).'/build.log'),
+            ($evidence['log_sha256'] ?? null) === self::tree($log),
             'Original evidence changed'
         );
         Native::require($source === $this->source(), 'Inputs changed during reuse checks');
@@ -283,18 +329,21 @@ final readonly class BuildCache
             $source = $this->sourceOrMiss('Build cache unavailable after preparation: ');
         }
         Native::mkdir($evidenceRoot);
-        $run = $evidenceRoot.'/'.gmdate('Ymd\THis\Z').'-'.getmypid();
+        $run = $evidenceRoot.'/'.bin2hex(random_bytes(16));
         Native::require(mkdir($run, 0700), 'Cannot reserve unique build evidence directory');
         $receipt = $run.'/receipt.json';
         $log = $run.'/build.log';
         $evidence = [
             'schema'     => self::SCHEMA,
+            'checkout'   => $this->root,
+            'head'       => Native::text(['git', 'rev-parse', 'HEAD'], $this->root),
             'command'    => $this->config['gate'],
             'started'    => microtime(true),
             'exit'       => null,
             'cache_miss' => $reason
         ];
         Native::writePrivate($receipt, Native::json($evidence, JSON_PRETTY_PRINT)."\n");
+        echo 'Build attempt: '.$run."\n";
         $status = $this->gate($log);
         $evidence['exit'] = $status;
         $evidence['finished'] = microtime(true);
@@ -325,7 +374,7 @@ final readonly class BuildCache
         if ($cacheable) {
             $pointer = [
                 'schema'         => self::SCHEMA,
-                'receipt'        => Native::relative($receipt, $this->root),
+                'receipt'        => basename($run).'/receipt.json',
                 'receipt_sha256' => self::tree($receipt)
             ];
             Native::writePrivate($cache, Native::json($pointer)."\n");

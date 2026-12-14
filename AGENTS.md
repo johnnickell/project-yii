@@ -52,7 +52,9 @@ Create TASK branches from `develop` as `feature/task-NNNNN-<slug>`. Preserve exi
 
 ## Pre-Submit Gate
 
-For a long non-interactive build, run `screen -dmS <task>-build /bin/zsh -lc './bin/build > /private/tmp/<task>-build.log 2>&1; print -r -- $? > /private/tmp/<task>-build.exit'`, then inspect the log and require an exit file containing `0`; never treat foreground timeout output as a build result.
+For a long noninteractive build, use the [screen recipe](docs/engineering/LOCAL_TOOLING.md#record-a-detached-build)
+with the canonical TASK run. Inspect the log and require an exit file containing `0`; a foreground timeout
+or an absent exit file is not a build result.
 
 Always run before committing or creating a PR:
 

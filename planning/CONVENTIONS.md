@@ -217,9 +217,11 @@ For new runs resolve the canonical base through Git common-directory and registe
 | Base-owned ignored path | Owner / purpose |
 | --- | --- |
 | `.runs/build/<TASK-ID>/` | Build coordinator context, ledger, active lock and unique attempts |
+| `.runs/build/gates/<checkout-key>/` | Yii application gate lock and unique `runs/<gate-id>/` logs and receipts |
 | `.runs/reviews/<TASK-ID>/review.md` | Independent Reviewer only; canonical latest verdict, preserved history |
 | `.runs/qa/<TASK-ID>/qa.md` | Independent QA only; canonical disposition, unique `runs/<run-id>/` evidence |
-| `.runs/tasks/<TASK-ID>/runs/<run-id>/` | Unique task-owned implementation, checks and delivery evidence |
+| `.runs/tasks/<TASK-ID>/runs/<run-id>/` | Work, checks, Land and other delivery evidence in the selected TASK run |
+| `.runs/handoffs/<scope>/` | Cross-task or package handoffs; no duplicate of a TASK handoff |
 | `.runs/prototypes/<scope>/` | Disposable design/prototype artifacts, never production code |
 | `.runs/worktrees/` | Explicitly selected registered isolated worktrees, managed through Git |
 
@@ -227,8 +229,11 @@ This supersedes the old `.runs/<YYYY-MM-DD>-<slug>/` coordinate-build convention
 historical and in-flight runs in place, including failed evidence; adoption grants no relocation/deletion authority.
 Never stage `.runs/`. Keep application runtime and tool caches under Yii's `var/`, not provider scratch/cache paths.
 Independent owners alone replace canonical reports; implementers/coordinators may read but never fabricate or
-rewrite them. Unknown report/base ownership holds that action. See the [shared binding](agents/shared-workflows.md)
-for identity, continuation and publication contracts. Existing explicit archive rules remain unchanged.
+rewrite them. Unknown report/base ownership holds that action. Resume from the original TASK and Build run, even
+after source removal; never choose the newest directory by name or silently allocate a replacement. See the
+[shared binding](agents/shared-workflows.md) for identity, continuation and publication contracts and
+[local tooling](../docs/engineering/LOCAL_TOOLING.md#inventory-old-evidence-without-moving-it) for inventory.
+Existing explicit archive rules remain unchanged.
 
 ## Explicit-only archive operation
 

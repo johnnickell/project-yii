@@ -83,20 +83,29 @@ removes only reserved task image tags, project containers, private networks and 
 Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
 containers, hold the affected teardown instead of being treated as disposable.
 
-A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` points
-to the original successful full-gate receipt and log under ignored `.runs/build/`. Reuse requires identical
+A normal `bin/build` runs offline planning validation freshly under its checkout's gate lock. The lock and
+non-reused gate attempts live at `<main>/.runs/build/gates/<checkout-key>/`, where the key is the SHA-256 of
+the exact registered source path. This is independent of the TASK coordinator lock and of Compose. The
+checkout-local `var/build.json` points to the original successful receipt and log under `runs/<gate-id>/`
+in that gate workspace. Reuse requires identical
 source, installed dependencies/lockfile, governing instructions and generated artifacts, plus unchanged
 original evidence. Database contents/schema/identity, containers, runtime tools and inherited environment
 values are not fingerprinted or queried for cache reuse. Ordinary planning record Markdown is
 excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
 planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
-evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock.
+evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock; different checkouts do
+not share gate state. Leave the lock file in place after the process releases it. The receipt records the
+producer checkout and its starting Git revision; it describes the tested files, not necessarily a clean commit.
 
 A cache hit skips build preparation, including dependency installation/update and image builds.
 On a miss, configured preparation runs first and its resulting dependency contents become the gate inputs.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Old cache formats require one fresh build.
+services does not invalidate an otherwise qualifying receipt. Old cache formats require one fresh gate; old
+logs and receipts stay where their original links point. An existing checkout-local `var/build.lock` is
+checked in place so an already-running old gate is not displaced. Update from an idle checkout and do not
+start old and new gate writers against the same source. After an interruption, confirm the original gate and
+its children stopped before starting a new attempt; never delete a lock or treat a partial receipt as a pass.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
@@ -105,6 +114,44 @@ inventory or a worker/PID admission ledger. Application boot never depends on `.
 Keep evidence while consumed; record final results in the existing work record/PR before retiring exact owned
 scratch and generated output. Preserve unknown/unique data and unrelated sessions. No new TASK record is
 required for this explicitly authorized rollout.
+
+## Record a detached build
+
+Resolve the canonical base and use the TASK run already selected by Work, Build, Sync or Land. From the
+registered checkout, set `task_run` to that run's exact absolute path under the canonical
+`.runs/tasks/TASK-NNNNN/runs/<run-id>/`. Reserve a new private directory for the screen log and exit file:
+
+```sh
+umask 077
+capture=$(mktemp -d "$task_run/gate-screen.XXXXXXXX")
+screen -dmS "yii-${capture##*.}" /bin/zsh -lc '
+  umask 077
+  ./bin/build > "$1/build.log" 2>&1
+  print -r -- $? > "$1/build.exit"
+' zsh "$capture"
+```
+
+Save the capture path with the handoff. Inspect both files; only exit `0` with a matching inspected log
+is a pass. When reconnecting, inspect the same capture and the original process before retrying. A retry
+gets its own capture within the same TASK run. Neither screen nor the gate should create a loose log.
+
+## Inventory old evidence without moving it
+
+Start read-only: list only top-level `.runs/` entry types and trace known writer, reader, and historical
+references. Note Git registrations and exact, parent or child overlap with host readers and Docker binds,
+including stopped containers. A missing handle or unavailable inventory does not prove inactivity. Classify
+as **keep**, **relocate**, **retire** or **unresolved**, recording the owner and reason. Protect live or shared
+paths, unknown owners, private data, locks, reports, recovery locators and required history. Names and dates
+do not grant permission. Never move source registrations or runtime to tidy evidence.
+
+For an explicitly selected inactive disposable batch, save an exact old-to-new path map, modes, SHA-256 file
+hashes, empty directories and exclusions outside both ends. Confirm exclusive ownership and recheck readers,
+mounts, permissions, manifests and vacant destinations immediately before each same-filesystem move. Stop on
+changed bytes, aliases, ambiguity or collisions. After interruption, compare both endpoints to the recorded
+manifest: only matching source means pending; only matching destination means already moved. Otherwise stop.
+Verify old references through the checked map (no compatibility symlinks), and apply the same checks in
+reverse to rehearse restoration. Repeat the forward preview at the completed state: no new moves should be
+proposed. This procedure does not authorize a real historical move, retirement or upload.
 
 ## Retire Docker before source
 

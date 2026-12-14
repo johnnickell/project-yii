@@ -42,15 +42,8 @@ final readonly class Runtime
      */
     public static function resolve(string $root, ?string $selector = null, bool $removed = false): array
     {
-        $entries = Native::registrations($root, canonical: false);
+        $entries = self::registrations($root);
         $safe = $entries[0]['path'];
-        self::checkDirectory($safe);
-        $common = self::gitCommon($root);
-        Native::require(
-            self::gitCommon($safe) === $common && self::gitTop($safe) === $safe
-                && Native::canonical($common) === $common,
-            'Canonical checkout and Git common directory disagree'
-        );
         if ($selector === null || $selector === $safe) {
             return [$safe, $safe, basename($safe), $entries[0]];
         }
@@ -77,12 +70,32 @@ final readonly class Runtime
             $entry = $locator === null ? null : ['path' => $locator['path'], 'branch' => $locator['branch']];
         } else {
             Native::require(
-                self::gitTop($checkout) === $checkout && self::gitCommon($checkout) === $common,
+                self::gitTop($checkout) === $checkout && self::gitCommon($checkout) === self::gitCommon($safe),
                 'Selected checkout does not match its Git registration'
             );
         }
 
         return [$safe, $checkout, $project, $entry];
+    }
+
+    /**
+     * Reads exact Git registrations without resolving or inspecting runtime state
+     *
+     * @return list<array{path: string, branch: string}>
+     */
+    public static function registrations(string $root): array
+    {
+        $entries = Native::registrations($root, canonical: false);
+        $safe = $entries[0]['path'];
+        self::checkDirectory($safe);
+        $common = self::gitCommon($root);
+        Native::require(
+            self::gitCommon($safe) === $common && self::gitTop($safe) === $safe
+                && Native::canonical($common) === $common,
+            'Canonical checkout and Git common directory disagree'
+        );
+
+        return $entries;
     }
 
     /**
