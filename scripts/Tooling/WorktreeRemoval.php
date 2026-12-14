@@ -292,6 +292,9 @@ final class WorktreeRemoval
         if ($present && !$runtimeFreeFixture) {
             Ingress::requireRetired($safe, $checkout, $project);
         }
+        if ($qaRevision && $locator === null) {
+            self::requireUnlocatedRuntimeAbsent($safe, $checkout, $project, 'Missing exact QA runtime locator');
+        }
         $checkRuntime('removal');
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
