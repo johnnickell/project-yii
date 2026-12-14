@@ -554,23 +554,32 @@ final readonly class Runtime
             $selector === null || ($isolated && $selector === $checkout),
             'Down requires the exact absolute linked worktree path'
         );
-        if (!empty($this->config['legacy_down'])) {
-            Native::run([...$this->config['legacy_down'], $checkout], $this->root);
-        }
         self::guard($safe, $checkout, $project);
         $state = self::state($safe, $checkout, $project);
-        if ($isolated && $entry === null) {
-            Native::require(
-                !Native::exists($state) && !Native::exists($safe.'/.runs/compose/'.$project)
-                    && array_filter(self::inventory($safe, $project)) === [] && $this->imageTags($project) === [],
-                'Unlocated runtime remains; reconcile exact project ownership before teardown'
-            );
-        }
         $resources = array_filter(self::inventory($safe, $project));
-        if ($resources === [] && (!$isolated || $this->imageTags($project) === [])) {
+        $absent = $resources === [] && (!$isolated || $this->imageTags($project) === []);
+        if ($isolated && ($entry === null || dirname($state) === self::external($safe).'/runtime')) {
+            $locator = self::locator($safe, $checkout, $project);
+            if ($locator !== null) {
+                Native::require(
+                    $locator['branch'] === ($entry['branch'] ?? null),
+                    'Runtime locator does not name the exact source ref; retain runtime'
+                );
+            } else {
+                Native::require(
+                    $absent && !Native::exists($state) && !Native::exists($safe.'/.runs/compose/'.$project),
+                    'Unlocated runtime remains; reconcile exact project ownership before teardown'
+                );
+            }
+        }
+        if ($absent) {
             echo "Runtime already absent; shared images and caches retained\n";
 
             return 0;
+        }
+        if (!empty($this->config['legacy_down'])) {
+            Native::run([...$this->config['legacy_down'], $checkout], $this->root);
+            self::guard($safe, $checkout, $project);
         }
         $command = ['docker', 'compose', '--project-directory', $safe, '--project-name', $project,
             '--env-file', '/dev/null', '--file', '-', 'down', '--remove-orphans'];

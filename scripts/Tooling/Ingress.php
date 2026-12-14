@@ -181,7 +181,7 @@ final class Ingress
     }
 
     /**
-     * Requires explicit retirement by the supplier; legacy standalone previews have no binding
+     * Rejects source removal when enrollment evidence survives but retirement cannot be proven
      */
     public static function requireRetired(string $root, string $checkout, string $project): void
     {
@@ -192,11 +192,8 @@ final class Ingress
         ) {
             return;
         }
-        $supplier = self::supplier();
-        Native::require($supplier !== null, 'Verify exact enrolled binding retirement with its supplier first');
-        Native::require(
-            self::currentBinding($supplier, $root, $checkout) === null,
-            'Retire the selected HTTPS binding through its owning supplier before source removal'
+        throw new RuntimeException(
+            'Cannot verify retirement of the exact enrolled HTTPS binding; source retained. Ask the original supplier.'
         );
     }
 

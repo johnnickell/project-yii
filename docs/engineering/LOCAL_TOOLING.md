@@ -103,9 +103,12 @@ required for this explicitly authorized rollout.
 ## Retire Docker before source
 
 Both guarded finish commands below retire Docker through public `bin/down --worktree PATH` before retiring
-source. Down passes its teardown model directly to Compose without writing it into runtime state. Repeating a
-finish uses native Docker inventories; unavailable inventory is an error. Preserve the locator until source
-retirement. Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
+source. For a sibling worktree, down requires its exact locator before acting on remaining runtime state,
+Docker resources or reserved image tags. A Git registration alone is not enough. If all are absent, down is a
+no-op. Otherwise, recover the original locator with the runtime owner; do not generate a replacement from the
+path. Down passes its teardown model directly to Compose without writing runtime state. Repeating a finish
+uses native Docker inventories; unavailable inventory is an error. Keep the locator until source retirement.
+Do not delete source with raw Git/rm, force Worktrunk or bypass its hooks.
 
 After required independent acceptance, exact publication verification and durable outcome recording, run from
 the canonical safe checkout:
@@ -114,8 +117,12 @@ the canonical safe checkout:
 ./bin/runtime finish --worktree /absolute/registered/path   --outcome /absolute/surviving/outcome.md --published-oid FULL_OID   --pr https://github.com/OWNER/REPOSITORY/pull/NUMBER
 ```
 
-The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR, ref and published OID. For an enrolled preview, retire
-and verify the exact binding with its supplier before removing source. The guarded remover requires clean source,
+The outcome must survive outside disposable source. Finish invokes down first and checks the exact live PR,
+ref and published OID. The original supplier owns retirement of an enrolled binding. Its current status
+interface does not prove retirement: a missing row can come from the wrong registry. When a checkout marker
+or saved HTTPS origin remains, guarded finish (including `finish-qa`) retains source until exact retirement
+can be proven. Keep both pieces of evidence; ask the supplier owner for scoped proof rather than clearing
+them or switching suppliers. The guarded remover also requires clean source,
 qualified runtime state and no remaining consumers or filesystem protections. It inspects mount inventories
 before probing overlapping parent mounts; unrelated mounts do not need process inspection. Stopped direct bind
 consumers, known readers and unknown visibility hold removal. Host readers and overlapping mounts are rechecked.
