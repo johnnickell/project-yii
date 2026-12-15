@@ -137,7 +137,9 @@ TICKETs require `epic: EPIC-NNNNN`. TASKs require `ticket: TICKET-NNNNN`, except
 edges; only unfinished blockers prevent execution. `order` is an optional positive priority number, lower first.
 Unranked work sorts last; IDs break ties for deterministic display, not implicit priority. `pr` is an optional
 full pull-request URL recording publication history, not live merge state. See [publication closeout](#publication-closeout).
-Frontmatter uses flat, single-line values.
+Frontmatter uses flat, single-line values. Assign behavioral checks to the
+[independent QA agent](agents/shared-workflows.md#qa-ownership). Reserve human action for decisions or external
+operations outside QA's authority, not for running checks, returning evidence or waiving missing proof.
 
 | Status | Meaning |
 | --- | --- |

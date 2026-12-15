@@ -30,8 +30,12 @@ queue or recurring post-merge planning chore.
 
 ## Verification
 
-List focused checks and the canonical `./bin/build`. For bugs, record a failing regression before repair or explain
-why reproduction is infeasible. Validate tools directly, not with product tests or invalid fixtures.
+List focused Work checks and the canonical `./bin/build`. For bugs, record a failing regression before repair or
+explain why reproduction is infeasible. Validate tools directly, not with product tests or invalid fixtures.
+
+For independent [QA](../agents/shared-workflows.md#qa-ownership), name the allowed setup, interface, actions,
+expected results and refusals, and the evidence to keep. Name external prerequisites separately. Do not assign
+testing or evidence collection to the operator.
 
 ## Completion Notes
 
