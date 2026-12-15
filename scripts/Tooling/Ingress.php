@@ -123,11 +123,13 @@ final class Ingress
         if ($error !== '') {
             fwrite(STDERR, rtrim($error)."\n");
         }
-        $ready = 'Project preview ready: https://'.($binding['host'] ?? $project.'.localhost');
+        $url = 'https://'.($binding['host'] ?? $project.'.localhost');
+        $ready = 'Project preview ready: '.$url;
         Native::require(
             in_array($ready, preg_split('/\r?\n/', $output), true),
             'Fight ingress did not confirm the selected HTTPS URL; check for an enrollment change before retrying'
         );
+        self::requireReady($url, $checkout);
         if ($binding !== null) {
             self::qualifyOrigin($root, $checkout, $project, $binding);
         }
@@ -196,7 +198,7 @@ final class Ingress
             return;
         }
         throw new RuntimeException(
-            'Cannot verify retirement of the exact enrolled HTTPS binding; source retained. Ask the original supplier.'
+            'Cannot verify enrolled HTTPS retirement with the original supplier; source and evidence retained.'
         );
     }
 
@@ -215,6 +217,20 @@ final class Ingress
         );
 
         return $file;
+    }
+
+    /**
+     * Verifies HTTP 200 at the selected origin through the local HTTPS front door
+     */
+    private static function requireReady(string $url, string $checkout): void
+    {
+        [$exit, $status, $error] = Native::process([
+            'curl', '--disable', '--proto', '=https', '--noproxy', '*', '--silent', '--show-error',
+            '--connect-timeout', '3', '--max-time', '10', '--output', '/dev/null', '--write-out', '%{http_code}',
+            $url.'/'
+        ], $checkout, capture: true, timeout: 12);
+        Native::require($exit === 0, 'Cannot verify '.$url.' through the HTTPS front door: '.trim($error));
+        Native::require($status === '200', 'Expected HTTP 200 from '.$url.'/; got HTTP '.$status);
     }
 
     /**

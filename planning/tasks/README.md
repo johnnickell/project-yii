@@ -24,7 +24,7 @@ work and the execution frontier. Standalone bugs/chores may omit a parent TICKET
 | 3 | [TASK-00019](00019-TASK.md) | Activate and Sign In Through the Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00018](00018-TASK.md) | https://github.com/johnnickell/project-yii/pull/43 |
 | 4 | [TASK-00009](00009-TASK.md) | Replace the Disposable Build with a Running-Container PHP Gate | [TICKET-00004 — Verify Yii Through a Running-Container PHP Gate](../tickets/00004-TICKET.md) | done | [TASK-00008](00008-TASK.md) | https://github.com/johnnickell/project-yii/pull/16 |
 | 4 | [TASK-00020](00020-TASK.md) | Change or Recover a Password | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00019](00019-TASK.md) | https://github.com/johnnickell/project-yii/pull/46 |
-| 4 | [TASK-00041](00041-TASK.md) | Keep Yii run evidence in its owning workspace | — | ready-for-agent | [TASK-00040](00040-TASK.md) | — |
+| 4 | [TASK-00041](00041-TASK.md) | Keep Yii run evidence in its owning workspace | — | done | [TASK-00040](00040-TASK.md) | https://github.com/johnnickell/project-yii/pull/55 |
 | 5 | [TASK-00021](00021-TASK.md) | View and Revoke Own Sessions | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | 6 | [TASK-00022](00022-TASK.md) | Schedule Invitation and Reset Delivery | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00020](00020-TASK.md) | — |
 | 7 | [TASK-00023](00023-TASK.md) | Browse Roles and Permissions | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
@@ -51,4 +51,5 @@ work and the execution frontier. Standalone bugs/chores may omit a parent TICKET
 | — | [TASK-00036](00036-TASK.md) | Speed up worktree cleanup and move repository tooling to PHP | — | done | — | https://github.com/johnnickell/project-yii/pull/42 |
 | — | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | — | needs-info | [TASK-00040](00040-TASK.md) | — |
 | — | [TASK-00044](00044-TASK.md) | Reconcile historical Yii run evidence | — | ready-for-agent | [TASK-00041](00041-TASK.md) | — |
+| — | [TASK-00046](00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | — | needs-info | [TASK-00041](00041-TASK.md) | — |
 <!-- /planning:records -->

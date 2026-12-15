@@ -83,20 +83,29 @@ removes only reserved task image tags, project containers, private networks and 
 Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
 containers, hold the affected teardown instead of being treated as disposable.
 
-A normal `bin/build` first runs offline planning validation freshly. The checkout-local `var/build.json` points
-to the original successful full-gate receipt and log under ignored `.runs/build/`. Reuse requires identical
+A normal `bin/build` runs offline planning validation freshly under its checkout's gate lock. The lock and
+non-reused gate attempts live at `<main>/.runs/build/gates/<checkout-key>/`, where the key is the SHA-256 of
+the exact registered source path. This is independent of the TASK coordinator lock and of Compose. The
+checkout-local `var/build.json` points to the original successful receipt and log under `runs/<gate-id>/`
+in that gate workspace. Reuse requires identical
 source, installed dependencies/lockfile, governing instructions and generated artifacts, plus unchanged
 original evidence. Database contents/schema/identity, containers, runtime tools and inherited environment
 values are not fingerprinted or queried for cache reuse. Ordinary planning record Markdown is
 excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
 planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
-evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock.
+evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock; different checkouts do
+not share gate state. Leave the lock file in place after the process releases it. The receipt records the
+producer checkout and its starting Git revision; it describes the tested files, not necessarily a clean commit.
 
 A cache hit skips build preparation, including dependency installation/update and image builds.
 On a miss, configured preparation runs first and its resulting dependency contents become the gate inputs.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Old cache formats require one fresh build.
+services does not invalidate an otherwise qualifying receipt. Old cache formats require one fresh gate; old
+logs and receipts stay where their original links point. An existing checkout-local `var/build.lock` is
+checked in place so an already-running old gate is not displaced. Update from an idle checkout and do not
+start old and new gate writers against the same source. After an interruption, confirm the original gate and
+its children stopped before starting a new attempt; never delete a lock or treat a partial receipt as a pass.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
 independent Review/QA acceptance or permit publication/merge by itself.
 
@@ -105,6 +114,51 @@ inventory or a worker/PID admission ledger. Application boot never depends on `.
 Keep evidence while consumed; record final results in the existing work record/PR before retiring exact owned
 scratch and generated output. Preserve unknown/unique data and unrelated sessions. No new TASK record is
 required for this explicitly authorized rollout.
+
+## Record a detached build
+
+Resolve the canonical base and use the TASK run already selected by Work, Build, Sync or Land. From the
+registered checkout, set `task_run` to that run's exact absolute path under the canonical
+`.runs/tasks/TASK-NNNNN/runs/<run-id>/`. If the private capture directory cannot be reserved, stop before
+launching screen and check that the selected TASK run exists and is writable.
+
+```sh
+(
+  umask 077 || exit 1
+  capture=$(mktemp -d "${task_run:?Set task_run to the selected TASK run}/gate-screen.XXXXXXXX") || {
+    printf '%s\n' "Cannot reserve a build capture in $task_run" >&2
+    exit 1
+  }
+  printf 'Build capture: %s\n' "$capture"
+  screen -dmS "yii-${capture##*.}" /bin/zsh -lc '
+    umask 077
+    ./bin/build > "$1/build.log" 2>&1
+    print -r -- $? > "$1/build.exit"
+  ' zsh "$capture"
+)
+```
+
+Save the capture path with the handoff. Inspect both files; only exit `0` with a matching inspected log
+is a pass. When reconnecting, inspect the same capture and the original process before retrying. A retry
+gets its own capture within the same TASK run. Neither screen nor the gate should create a loose log.
+
+## Inventory old evidence without moving it
+
+Start read-only: list only top-level `.runs/` entry types and trace known writer, reader, and historical
+references. Note Git registrations and exact, parent or child overlap with host readers and Docker binds,
+including stopped containers. A missing handle or unavailable inventory does not prove inactivity. Classify
+as **keep**, **relocate**, **retire** or **unresolved**, recording the owner and reason. Protect live or shared
+paths, unknown owners, private data, locks, reports, recovery locators and required history. Names and dates
+do not grant permission. Never move source registrations or runtime to tidy evidence.
+
+For an explicitly selected inactive disposable batch, save an exact old-to-new path map, modes, SHA-256 file
+hashes, empty directories and exclusions outside both ends. Confirm exclusive ownership and recheck readers,
+mounts, permissions, manifests and vacant destinations immediately before each same-filesystem move. Stop on
+changed bytes, aliases, ambiguity or collisions. After interruption, compare both endpoints to the recorded
+manifest: only matching source means pending; only matching destination means already moved. Otherwise stop.
+Verify old references through the checked map (no compatibility symlinks), and apply the same checks in
+reverse to rehearse restoration. Repeat the forward preview at the completed state: no new moves should be
+proposed. This procedure does not authorize a real historical move, retirement or upload.
 
 ## Retire Docker before source
 
@@ -127,12 +181,10 @@ Keep the outcome outside both disposable source and generated runtime. Delivery 
 revision, live PR and published head, and the surviving outcome before it invokes down. It rechecks proof before
 removing source, the eligible local ref or remaining configuration. Use public `bin/down --worktree PATH` for
 separately authorized runtime-only cleanup; it does not require publication proof. The original supplier owns
-retirement of an enrolled binding. Automatic enrolled retirement is deferred to a follow-up requiring Fight
-Agent OS supplier support. Its current status interface does not prove retirement: a missing row can come
-from the wrong registry. Enrolled source retirement with `finish` or `finish-qa` is blocked until the
-original supplier provides exact retirement proof that Yii can revalidate. Even after supplier removal, keep
-any checkout marker and saved HTTPS origin; do not clear them or switch suppliers to bypass the hold. For
-an external checkout, both finish commands also hold on any nonempty or aliased checkout-local `var/runtime`,
+retirement of an enrolled binding. Follow [binding recovery](#recover-an-enrolled-binding-retirement) while the
+checkout is still registered. Both `finish` and `finish-qa` retain enrolled source and saved settings until Yii
+can revalidate retirement with the original supplier. For an external checkout, both finish commands also hold
+on any nonempty or aliased checkout-local `var/runtime`,
 even if the sibling runtime has no saved origin and the Git marker is absent. Keep both locations and ask the
 runtime owner to reconcile the conflict. The guarded remover rechecks the pinned sibling runtime directory
 identity before teardown, Git removal and configuration removal. It also requires clean source,
@@ -237,25 +289,44 @@ OID. This does not replace `finish` or its live publication proof.
 
 ## Local QA and shared HTTPS
 
-Prepare dependencies and start the exact isolated checkout using the commands above. For a browser smoke
-check, use the loopback URL reported by `./bin/runtime docker compose ps`. To preview the same running
-checkout through shared HTTPS, run from that checkout with an absolute path to a Fight Agent OS supplier
-checkout that supports framework previews.
+For an unbound linked checkout, verify that the original supplier has no binding for its Git admin directory and
+that the checkout has no saved HTTPS origin or Fight checkout marker. This can be a linked checkout of an
+already-enrolled project: use the [loopback preparation above](#exact-revision-qa-fixtures) rather than
+`bin/up`, which would enroll it. Keep other enrollment writers idle for this checkout during preview and leaf
+operations. Prepare its dependencies and start its own app and web containers first.
+
+From that checkout, set `supplier` to the exact canonical checkout of the existing Fight Agent OS supplier.
+Omit `--supplier` only if you have verified [discovery](#automatic-local-domain-registration) selects it. The
+supplier requires an OpenSSL with `x509 -checkhost` and `verify -verify_hostname`. On macOS, select an already
+installed compatible binary with `FIGHT_INGRESS_OPENSSL=/absolute/path/to/openssl` if needed, including for
+preview and certificate status. Never install trust or start shared services from this procedure.
 
 ```sh
-./bin/ingress certificate --certificate-action setup --supplier "$supplier"
-./bin/ingress preview --supplier "$supplier"
+./bin/ingress certificate --certificate-action setup --supplier "$supplier" --worktree "$PWD"
+# Herd only: prepare the exact scoped include before preview (see below).
+./bin/ingress preview --supplier "$supplier" --worktree "$PWD"
+./bin/ingress certificate --certificate-action status --supplier "$supplier" --worktree "$PWD"
 ```
 
-Operate the shared supplier separately. In Herd mode, render the owned include after certificate setup
-and before preview. For a single framework, use `./bin/ingress herd-config --supplier "$supplier"`.
-For multiple frameworks, render all consumers together using the supplier's documented command.
-Inspect, install, syntax-check and reload the owned Herd include explicitly. See
-`docs/engineering/RESOURCE_LIFECYCLE.md` in Fight Agent OS for details.
+Setup prepares the exact `<compose-project>.localhost` leaf with the existing CA. It does not verify a route.
+In external mode the existing router must pass the exact TLS name to Fight; in Herd mode, prepare the exact
+name in the owned include before preview. For one framework, `./bin/ingress herd-config --supplier "$supplier"`
+renders a candidate only. For multiple frameworks, use the supplier's documented combined command. Follow
+`docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement` in the supplier checkout: preserve
+peer blocks and all referenced leaves, qualify the full test and graceful reload of the same master, and stop
+if the exact operation lacks privileges. Do not start or restart shared services to fix a task-local route.
 
-The framework owns its HTTP service and readiness. Stop this checkout and its gateway together using
-`./bin/down --worktree "$PWD"`. Remove its preview leaf explicitly with
-`./bin/ingress certificate --certificate-action remove --supplier "$supplier"` after teardown.
+`bin/ingress status` in the supplier checks *all* rendered names; a peer failure there neither proves this preview
+is down nor qualifies it. Yii prints the selected ready URL only after the supplier reports that exact URL and a
+separate request through the normal HTTPS front door returns 200 at `/`. The request uses verified TLS without
+following redirects or reading `.curlrc`. The scoped certificate status is useful to diagnose that one name.
+This is a root smoke check, not browser trust or an account journey.
+
+Stop this checkout and its gateway with `./bin/down --worktree "$PWD"`. Check that its route no longer serves
+and that peer routes still work. Unload any owned Herd block before leaf removal and never remove a leaf that a
+loaded or pending include still references. While the checkout is still registered and remains unbound, use
+`./bin/ingress certificate --certificate-action remove --supplier "$supplier" --worktree "$PWD"` to remove only
+that standalone leaf. Keep shared project wildcard leaves, the CA, trust and peer routes.
 
 ## Maintainer ownership
 
@@ -325,10 +396,32 @@ checkout-local `var/runtime`, including a saved origin the external mount would 
 with its owner rather than deleting evidence. The supplier cannot pin the absence of a binding, so finish any
 enrollment changes before running standalone preview. Yii does not report an unexpected ready URL or replace
 its saved origin.
-The supplier's local-domain plan/remove operation retires bindings explicitly, but it does not yet unblock
-[guarded source retirement](#retire-docker-before-source). `bin/down` stops runtime but retains names for restart.
-Project leaves cover the base and one-level wildcard; use explicit certificate
-`renew`/`restore` and refresh affected gateways, preserving the shared CA.
+`bin/down` stops runtime but retains names for restart. Project leaves cover the base and one-level wildcard;
+use explicit certificate `renew`/`restore` and refresh affected gateways, preserving the shared CA.
+
+### Recover an enrolled binding retirement
+
+Keep the original supplier, canonical app root, exact registered path and binding ID/host identified. Retire
+Docker first with Yii's `bin/down --worktree "$checkout"` and verify the selected gateway and route are gone.
+The supplier owner can explicitly retire just that binding via its supported commands:
+
+```sh
+"$supplier/bin/local-domain" plan --remove --project-root "$root" --worktree "$checkout"
+# Inspect checkout, previous host, inbox and tool names, and the null next host.
+"$supplier/bin/local-domain" apply "$reviewed_plan"
+"$supplier/bin/local-domain" status
+```
+
+Keep the checkout registered. If interrupted, inspect status from the same original supplier before retrying;
+if the exact binding is still present, use a fresh reviewed plan. An inventory error is not absence. The supplier
+validates the registry contents, checkout and plan under its lock at apply, but consumes a successful plan and
+returns no durable, binding-specific retirement result. Status returns a snapshot, with no stable registry
+identity or retirement history; even a missing registry can report an empty inventory. Yii cannot revalidate
+that proof after interruption. Do not substitute the current discovery pointer, edit the registry, or clear the
+Git marker or saved HTTPS origin. The supplier's removal-only support for certain legacy consumer locators does
+not qualify them for Yii Docker or source removal. Keep source, locator and saved settings until the original
+supplier provides revalidatable proof. Do not create a disposable enrolled checkout until its complete retirement
+can be qualified. No part of this hold prevents already-authorized runtime-only teardown with a Yii locator.
 
 This adapter rollout was authorized with Fight Agent OS TASK-00589 on 2026-11-10.
 Only local tooling changes; no framework product capability or dependency upgrade.

@@ -18,6 +18,7 @@
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00042](tasks/00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
+| Needs Info | [TASK-00046](tasks/00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
 | Ready Frontier | [TASK-00045](tasks/00045-TASK.md) | Prevent Yii containers from outliving their worktree | ready-for-agent | — |
 <!-- /planning:execution -->
 

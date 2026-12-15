@@ -192,7 +192,19 @@ Resolve the canonical base through Git common-directory and registered-worktree 
 or guessed directory. The [local evidence layout](../CONVENTIONS.md#execution-evidence) supersedes the old dated
 coordinate-build rule **for new runs only**. Never relocate, delete or rewrite historical/in-flight evidence to
 conform. Work, Build, Sync and Land reuse exact selections and follow the [local layout and rollout rules](../../docs/engineering/LOCAL_TOOLING.md#select-the-checkout).
-Keep generated runtime at its pinned path and reports in canonical `.runs/`. Preserve another owner's reports and unrelated checkout changes.
+Keep generated runtime at its pinned path and reports in canonical `.runs/`. Work and Land append to the exact
+TASK run named by the Build/Sync ledger. A fresh session starts from the canonical base and that ledger, not
+from a retired checkout, a direct TASK folder or a separate Land tree. If the ledger or handoff is missing,
+unreadable or names a different subject, stop and ask its owner; keep older evidence readable in place.
+Preserve another owner's reports and unrelated checkout changes.
+
+To adopt the compatible provider, follow `harness/pi/README.md#install` in the reviewed Agent OS provider.
+For the standard personal install, use its `./bin/install-harness` and `./bin/install-harness --check`; for a
+user-managed local package, use the provider's documented Pi install path. Confirm that the fresh process
+loads one intended Fight engine and resolves the owning skills from the reviewed provider. Let existing
+sessions finish or resume on their original installation and run. Verify the installed Work/Build/Sync/Land
+paths on a disposable project before rollout; upstream source acceptance alone is not live qualification.
+Do not copy provider skills into Yii, reinstall a live worker or update the allocation default as part of a TASK.
 
 New TASK branches start at `develop` as `feature/task-NNNNN-<slug>` after explicit main-checkout versus isolated
 worktree choice; preserve an existing authorized branch. Follow [local completion](../CONVENTIONS.md#automatic-parent-completion)
