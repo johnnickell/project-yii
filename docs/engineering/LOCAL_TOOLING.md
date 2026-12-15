@@ -24,8 +24,10 @@ without writing config. It also reads the surviving locator after source removal
 foreign workspace slots, conflicting state or a replaced external runtime directory stop the operation.
 
 The allocation default remains unchanged until the installed Agent OS workflow and supplier, and rollout with
-Slim, are qualified. To qualify an external fixture, register its exact vacant path using the normal approved Git
-or Worktrunk procedure; pass that path explicitly to each workflow. When that rollout is approved, the installed
+Slim, are qualified. To exercise workflows on an existing external fixture, register its exact vacant path using
+the normal approved Git or Worktrunk procedure and pass it explicitly. To qualify the **default**, QA follows
+[TASK-00043](../../planning/tasks/00043-TASK.md) in a disposable canonical project without supplying a checkout.
+Explicit registration or selection does not prove default allocation. When that rollout is approved, the installed
 provider reads `.config/fight-worktree-layout` in canonical main (`sibling-v1` plus a newline) for **new**
 allocations. Removing the declaration rolls back allocation only; never move an existing checkout or locator.
 
@@ -217,8 +219,9 @@ application QA environments use their separate Docker-first finish commands.
 
 ## Exact-revision QA fixtures
 
-Use this lifecycle for an approved, disposable Yii application fixture, not a delivery checkout. Keep its
-proof and logs in the canonical QA evidence directory, outside the fixture. Use a surviving canonical checkout with `finish-qa` and both layout readers before retiring an external fixture;
+The [QA agent](../../planning/agents/shared-workflows.md#qa-ownership) uses this lifecycle for an approved,
+disposable Yii application fixture, not a delivery checkout. Keep proof and logs in the canonical QA evidence
+directory, outside the fixture. Use a surviving canonical checkout with `finish-qa` and both layout readers before retiring an external fixture;
 the tested revision itself need not contain `finish-qa`. An older baseline without the external runtime reader
 must be prepared at a legacy path.
 
@@ -354,8 +357,9 @@ own loopback front door and scoped DNS. Unenrolled projects retain ordinary star
 Enroll this app's chosen `local.{domain}` explicitly using the supplier's
 `bin/local-domain plan --project-root /absolute/canonical/app --namespace local.example.com
 --primary`, then apply the printed plan. `local.example.com` is illustrative; this
-starter does not choose a public domain for its users. DNS, trust and project leaf
-preparation remain separate explicit operator operations.
+starter does not choose a public domain for its users. DNS, trust and project leaf preparation remain separate, explicitly authorized operations. QA may use an
+already authorized scoped setup; a missing permission or shared setup is a prerequisite, not a request for the
+operator to run the test.
 
 Once enrolled, `bin/up --worktree /exact/path --task TASK-NNNNN` updates the shared
 local registry, including build-only preparation. Existing bindings remain stable;

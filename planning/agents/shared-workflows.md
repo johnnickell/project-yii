@@ -217,7 +217,7 @@ never dispatches a stage.
   and reads it back. Use version 3 identity (TASK, branch, full base/head, status, verdict), separate Spec/Standards
   passes, every TASK criterion and evidence/limitations. Version 2 is usable only with matching identity/snapshot.
   Stale/wrong-subject/ambiguous reports need reconciliation or reassessment, never a guessed acceptance.
-- **QA:** independently challenges reviewed observable behavior, including executable instructions without a UI.
+- **[QA](#qa-ownership):** independently challenges reviewed observable behavior, including executable instructions without a UI.
   Only QA writes `.runs/qa/<TASK-ID>/qa.md`, preserving run history and publishing initial INCOMPLETE for reruns.
   Verify subject/runtime, scenarios and evidence; PASS, FAIL, INCOMPLETE and criterion-specific N/A are distinct.
   Current FAIL beats an older accept/PASS; missing tools/proof is not N/A or a license to repair source.
@@ -243,6 +243,22 @@ Keep TASK in progress until acceptance and required verification are complete; c
 parents up in the same operation, with refreshed views, not a separate closeout approval.
 
 Land marks the TASK `done`, refreshes planning, and publishes the subject PR ready for human review. Convert an existing draft to ready. Verify the published head and ready state, report hosted CI as observed, and remove eligible task resources and the worktree in the same session. Required hosted checks gate merge.
+
+## QA ownership
+
+The independent Yii QA agent sets up authorized fixtures, runs the checks against the reviewed revision and collects
+its own evidence. Use [Yii's exact-revision fixture procedure](../../docs/engineering/LOCAL_TOOLING.md#exact-revision-qa-fixtures)
+when a disposable app is needed. Use browser or terminal automation, direct inspection and qualifying existing
+evidence as appropriate. Record the setup, actions, observed results, refusal cases and sanitized artifacts in the
+canonical QA report and its run. A person may preview voluntarily; Yii never requires them to run checks, watch a
+session, return logs or screenshots, confirm a test result or waive missing proof. Provider examples for human QA
+or operator previews do not define Yii acceptance.
+
+If a required capability, environment or permission is unavailable, keep the affected scenario INCOMPLETE, not
+PASS or N/A. Record the unverified behavior, impact, missing prerequisite, owner and next team action. Continue
+independent checks that remain authorized. Ask the responsible owner for a prerequisite or decision, not for a
+test result. Resume verification in QA after resolution. This rule grants no access and does not replace required
+HTTPS, supplier proof, product or rollout decisions, independent Review, or human merge.
 
 ## Pi and optional harness capabilities
 
