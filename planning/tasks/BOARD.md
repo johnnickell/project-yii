@@ -24,8 +24,8 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
-| Needs Info | [TASK-00045](00045-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
-| Ready Frontier | [TASK-00043](00043-TASK.md) | Qualify and enable external worktree allocation for Yii | ready-for-agent | — |
+| Needs Info | [TASK-00046](00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
+| Ready Frontier | [TASK-00045](00045-TASK.md) | Prevent Yii containers from outliving their worktree | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
@@ -112,6 +112,7 @@ None.
 <!-- planning:ready -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00045](00045-TASK.md) | Prevent Yii containers from outliving their worktree | — | ready-for-agent | — | — |
 | 2 | [TASK-00043](00043-TASK.md) | Qualify and enable external worktree allocation for Yii | — | ready-for-agent | [TASK-00040](00040-TASK.md) | — |
 | 5 | [TASK-00021](00021-TASK.md) | View and Revoke Own Sessions | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | 6 | [TASK-00022](00022-TASK.md) | Schedule Invitation and Reset Delivery | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00018](00018-TASK.md), [TASK-00020](00020-TASK.md) | — |
@@ -144,7 +145,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | — | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | needs-info | — | — |
 | — | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | — | needs-info | [TASK-00040](00040-TASK.md) | — |
-| — | [TASK-00045](00045-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | — | needs-info | [TASK-00041](00041-TASK.md) | — |
+| — | [TASK-00046](00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | — | needs-info | [TASK-00041](00041-TASK.md) | — |
 <!-- /planning:needs-info -->
 
 ## Human Action
