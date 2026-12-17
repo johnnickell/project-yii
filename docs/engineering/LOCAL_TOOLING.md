@@ -5,6 +5,15 @@ POSIX support, Git, and Docker with native Compose `!override` support. Planning
 and run offline. Guarded source removal also needs `lsof` and Worktrunk with
 `remove --foreground --format=json --yes`. The optional shared HTTPS supplier owns its own prerequisites.
 
+## Planned AccessControl rollout
+
+After Symfony qualification, the [planned AccessControl baseline](../account-setup.md#planned-accesscontrol-baseline)
+aligns Docker, `bin/*` and `scripts/*` while keeping Yii's native launcher. The host-wide OpenAPI and named-form
+validation exports are future work; today's private account-only OpenAPI artifact is not a served document. The
+rollout also targets separate development and production PHP profiles (production for staging), a scheduler with
+overlap protection, scalable async Command and Event workers, and authorized post-commit Mercure notifications.
+Use the current tooling below until Yii's rollout is verified.
+
 ## Select the checkout
 
 Resolve main from the first Git worktree registration and verify its Git common directory, even from a linked
