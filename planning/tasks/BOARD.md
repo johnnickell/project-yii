@@ -26,7 +26,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00046](00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
-| Active Work | [TASK-00049](00049-TASK.md) | Update Yii FPM and CLI to PHP 8.5.14 | in-progress | — |
+| Ready Frontier | [TASK-00043](00043-TASK.md) | Qualify and enable external worktree allocation for Yii | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
@@ -105,9 +105,7 @@ work routing.
 ## Active Work
 
 <!-- planning:active -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00049](00049-TASK.md) | Update Yii FPM and CLI to PHP 8.5.14 | — | in-progress | — | — |
+None.
 <!-- /planning:active -->
 
 ## Ready Frontier
@@ -181,6 +179,7 @@ None.
 | 1 | [TASK-00039](00039-TASK.md) | Align Yii account actions, SQL repositories, and SPA routing with Fight CQRS | — | done | — | https://github.com/johnnickell/project-yii/pull/50 |
 | 1 | [TASK-00040](00040-TASK.md) | Separate Yii worktrees and preview state from the main app mount | — | done | — | https://github.com/johnnickell/project-yii/pull/52 |
 | 1 | [TASK-00045](00045-TASK.md) | Prevent Yii containers from outliving their worktree | — | wontfix | — | — |
+| 1 | [TASK-00049](00049-TASK.md) | Update Yii FPM and CLI to PHP 8.5.14 | — | done | — | — |
 | 2 | [TASK-00012](00012-TASK.md) | Bind Shared Engineering and Agent Workflows to Yii | [TICKET-00005 — Adopt Shared Engineering and Agent Workflow Conventions](../tickets/00005-TICKET.md) | done | [TASK-00011](00011-TASK.md) | https://github.com/johnnickell/project-yii/pull/14 |
 | 2 | [TASK-00018](00018-TASK.md) | Invite the First Administrator | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00017](00017-TASK.md) | https://github.com/johnnickell/project-yii/pull/37 |
 | 3 | [TASK-00008](00008-TASK.md) | Install and Verify the Stable Fight Package Baseline | [TICKET-00003 — Adopt Stable Fight Common and AccessControl Contracts](../tickets/00003-TICKET.md) | done | [TASK-00007](00007-TASK.md), [TASK-00011](00011-TASK.md) | https://github.com/johnnickell/project-yii/pull/15 |
