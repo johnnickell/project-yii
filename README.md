@@ -34,7 +34,7 @@ distribution without a separately accepted local TASK. Planning follows EPIC →
 
 ## Container runtime refresh
 
-The Dockerfiles pin PHP `8.5.12-fpm` and NGINX `1.30.6-alpine`. `./bin/up` refreshes both service builds with
+The Dockerfiles pin PHP `8.5.14-fpm` and NGINX `1.30.6-alpine`. `./bin/up` refreshes both service builds with
 `--pull` and starts the selected native Compose stack. Local builds map the image's non-root `systemuser`
 account to the invoking host UID/GID, including hosted runners. Composer, verification and FPM create
 dependency/cache files as that identity; preparation does not recursively change checkout ownership or
@@ -43,22 +43,22 @@ or main data. The non-root PHP image includes PCOV for coverage. Planning valida
 uses PHP both on the host and in the image. `./bin/build` verifies the prepared running service and does not refresh images or
 workers. Registry/Docker/build failures stop preparation rather than recreating services from stale images.
 Existing services may still be running after a failed preparation; inspect them and retry after fixing access.
-A successful image build alone does not refresh running services: run `./bin/up` too.
-Explicit release pins still need deliberate updates when later security releases appear.
+After a PHP pin update, use `./bin/up` to rebuild and recreate the services (`./bin/up --worktree "$PWD"`
+for a linked checkout). A build-only run does not replace running workers. Check the running executables
+with `./bin/exec php --version` and `./bin/exec php-fpm --version`. `./bin/build` checks the app's CLI PHP
+before running or reusing the application gate; it requires PHP 8.5.14 or a later stable 8.5 patch.
+Composer's compatibility platform is not a runtime version check.
 
 For parallel registered checkouts use [local tooling](docs/engineering/LOCAL_TOOLING.md), which selects a
 stable project per path and allocates a free loopback port. Ambient Compose project variables do not choose
 the target. In an isolated checkout use `./bin/up --worktree "$PWD"`, inspect
-`./bin/runtime docker compose ps`, and retire it with `./bin/down --worktree "$PWD"`. Plain up/down select
-main, whose normal port remains 8088. The normal build validates planning freshly and can reuse its own
-qualifying application receipt; `--force` deliberately executes the unchanged complete gate.
+`./bin/runtime docker compose ps`, and retire it with `./bin/down --worktree "$PWD"`. Use plain up/down
+from the main checkout, whose normal port remains 8088. The normal build validates planning freshly and can
+reuse its own qualifying application receipt; `--force` deliberately executes the unchanged complete gate.
 
-The startup INI disables `session.upload_progress.enabled` per PHP's
-[follow-up guidance](https://www.php.net/archive/2026.php#2026-10-23-1) for CVE-2026-115560; PHP 8.5.12 fixes
-the two original October advisories, not this follow-up. The application does not change the session serialize
-handler at runtime, so the reported follow-up preconditions are not present; disabling the unused feature is
-additional protection. Keep it disabled pending evaluation of a subsequent fix, and rebuild/recreate all workers
-after INI changes. Finite PHP/request limits remain enabled: base defaults are `memory_limit=128M`,
+PHP 8.5.14 includes the [fix for CVE-2026-115560](https://www.php.net/ChangeLog-8.php#8.5.13) first shipped in 8.5.13.
+The startup INI still disables the unused `session.upload_progress.enabled` setting. Rebuild and recreate
+workers after INI changes. Finite PHP/request limits remain enabled: base defaults are `memory_limit=128M`,
 `post_max_size=8M`, `upload_max_filesize=2M`, and NGINX `client_max_body_size=1m`; FPM terminates requests after
 60 seconds. These limits are not a substitute for patched runtimes. No container memory cap is configured here.
 

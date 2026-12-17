@@ -317,6 +317,13 @@ final readonly class BuildCache
         $planning = self::tree($this->root.'/planning');
         Native::run([$this->root.'/bin/planning-check'], $this->root);
         Native::require($planning === self::tree($this->root.'/planning'), 'Planning changed during validation');
+        $php = Native::text([$this->root.'/bin/exec', 'php', '-r', 'echo PHP_VERSION;'], $this->root);
+        $rebuild = 'Rebuild with ./bin/up (add --worktree "$PWD" in a linked checkout).';
+        Native::require(
+            preg_match('/^8\.5\.\d+$/D', $php) === 1 && version_compare($php, '8.5.14', '>='),
+            "Build requires PHP 8.5.14 or a later stable 8.5 patch in the running app (found $php). $rebuild"
+        );
+        echo "Running app PHP: $php\n";
         $source = $this->sourceOrMiss('Build cache unavailable; executing full gate: ');
         $reason = $force ? 'Explicit --force' : 'No qualifying successful receipt';
         if (is_file($cache) && !$force && $source !== null) {

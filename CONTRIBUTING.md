@@ -28,11 +28,11 @@ see [runtime refresh and checkout isolation](README.md#container-runtime-refresh
 
 ## Verification contract
 
-`./bin/build` checks planning on the host and reuses a qualifying application receipt. On a cache miss it runs
-`scripts/build.php` in the already-running `app` service. Missing service, locked development tools, enabled PCOV
-or runtime tools fail with setup guidance; the gate does not repair them. It checks planning again inside the
-service, then validates FPM, Composer metadata/lock and
-installed platform requirements, PHP syntax,
+`./bin/build` checks planning on the host and verifies the running `app` service's PHP version before reusing
+an application receipt. On a cache miss it runs `scripts/build.php` in that same service. An absent or stale app,
+missing locked development tools, disabled PCOV or missing runtime tools fail the gate; it does not repair them.
+It checks planning again inside the service, then validates FPM, Composer metadata/lock, installed platform
+requirements, PHP syntax,
 Common PHPCS formatting, PHPStan, inward Deptrac boundaries and Rector dry-run before one PHPUnit invocation runs
 every configured Unit, Integration and Functional suite exactly once, followed by final offline planning
 validation. No frontend/browser suites are configured.
