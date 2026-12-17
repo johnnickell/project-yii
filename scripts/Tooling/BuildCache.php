@@ -317,8 +317,17 @@ final readonly class BuildCache
         $planning = self::tree($this->root.'/planning');
         Native::run([$this->root.'/bin/planning-check'], $this->root);
         Native::require($planning === self::tree($this->root.'/planning'), 'Planning changed during validation');
-        $php = Native::text([$this->root.'/bin/exec', 'php', '-r', 'echo PHP_VERSION;'], $this->root);
-        $rebuild = 'Rebuild with ./bin/up (add --worktree "$PWD" in a linked checkout).';
+        $rebuild = 'Run ./bin/up in the primary checkout or ./bin/up --worktree "$PWD" in a linked checkout.';
+        try {
+            $php = Native::text([$this->root.'/bin/exec', 'php', '-r', 'echo PHP_VERSION;'], $this->root);
+        } catch (RuntimeException $error) {
+            $unavailable = 'Cannot check PHP in the running Compose app. Make sure Docker is running.';
+            $install = './bin/composer install --no-interaction --prefer-dist --no-progress';
+            throw new RuntimeException(
+                "$unavailable $rebuild If dependencies are missing, run $install before retrying ./bin/build.",
+                previous: $error
+            );
+        }
         Native::require(
             preg_match('/^8\.5\.\d+$/D', $php) === 1 && version_compare($php, '8.5.14', '>='),
             "Build requires PHP 8.5.14 or a later stable 8.5 patch in the running app (found $php). $rebuild"
