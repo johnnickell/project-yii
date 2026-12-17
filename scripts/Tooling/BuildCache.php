@@ -317,6 +317,22 @@ final readonly class BuildCache
         $planning = self::tree($this->root.'/planning');
         Native::run([$this->root.'/bin/planning-check'], $this->root);
         Native::require($planning === self::tree($this->root.'/planning'), 'Planning changed during validation');
+        $rebuild = 'Run ./bin/up in the primary checkout or ./bin/up --worktree "$PWD" in a linked checkout.';
+        try {
+            $php = Native::text([$this->root.'/bin/exec', 'php', '-r', 'echo PHP_VERSION;'], $this->root);
+        } catch (RuntimeException $error) {
+            $unavailable = 'Cannot check PHP in the running Compose app. Make sure Docker is running.';
+            $install = './bin/composer install --no-interaction --prefer-dist --no-progress';
+            throw new RuntimeException(
+                "$unavailable $rebuild If dependencies are missing, run $install before retrying ./bin/build.",
+                previous: $error
+            );
+        }
+        Native::require(
+            preg_match('/^8\.5\.\d+$/D', $php) === 1 && version_compare($php, '8.5.14', '>='),
+            "Build requires PHP 8.5.14 or a later stable 8.5 patch in the running app (found $php). $rebuild"
+        );
+        echo "Running app PHP: $php\n";
         $source = $this->sourceOrMiss('Build cache unavailable; executing full gate: ');
         $reason = $force ? 'Explicit --force' : 'No qualifying successful receipt';
         if (is_file($cache) && !$force && $source !== null) {

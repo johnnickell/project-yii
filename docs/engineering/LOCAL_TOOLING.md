@@ -74,6 +74,7 @@ From the selected isolated checkout prepare dependencies/runtime with:
 ./bin/build
 ./bin/build --force                           # Deliberate fresh application gate
 ./bin/exec php --version
+./bin/exec php-fpm --version
 ./bin/runtime inspect
 ```
 
@@ -94,17 +95,17 @@ removes only reserved task image tags, project containers, private networks and 
 Main down preserves named data volumes. Unknown resource labels and foreign consumers, including stopped
 containers, hold the affected teardown instead of being treated as disposable.
 
-A normal `bin/build` runs offline planning validation freshly under its checkout's gate lock. The lock and
-non-reused gate attempts live at `<main>/.runs/build/gates/<checkout-key>/`, where the key is the SHA-256 of
-the exact registered source path. This is independent of the TASK coordinator lock and of Compose. The
-checkout-local `var/build.json` points to the original successful receipt and log under `runs/<gate-id>/`
-in that gate workspace. Reuse requires identical
-source, installed dependencies/lockfile, governing instructions and generated artifacts, plus unchanged
-original evidence. Database contents/schema/identity, containers, runtime tools and inherited environment
-values are not fingerprinted or queried for cache reuse. Ordinary planning record Markdown is
-excluded from application inputs; planning conventions, agent instructions, ADRs, templates and executable
-planning inputs remain covered. Symlink targets and bytes/modes are covered. Missing, changed or unreadable
-evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock; different checkouts do
+A normal `bin/build` runs offline planning validation and checks the running app's CLI PHP version before
+considering reuse. If the app is absent or still runs an older patch, rebuild and recreate it with the same
+startup command above. The lock and non-reused gate attempts live at `<main>/.runs/build/gates/<checkout-key>/`,
+where the key is the SHA-256 of the exact registered source path. This is independent of the TASK coordinator
+lock and of Compose. The checkout-local `var/build.json` points to the original successful receipt and log
+under `runs/<gate-id>/` in that gate workspace. Reuse requires identical source, installed dependencies/lockfile,
+governing instructions and generated artifacts, plus unchanged original evidence. Apart from the PHP version preflight, reuse does not query the runtime or fingerprint
+container identity, database contents/schema/identity, other runtime tools or inherited environment values.
+Ordinary planning record Markdown is excluded from application inputs; planning conventions, agent instructions,
+ADRs, templates and executable planning inputs remain covered. Symlink targets and bytes/modes are covered.
+Missing, changed or unreadable evidence cannot qualify a hit. Concurrent builds refuse the same checkout's lock; different checkouts do
 not share gate state. Leave the lock file in place after the process releases it. The receipt records the
 producer checkout and its starting Git revision; it describes the tested files, not necessarily a clean commit.
 
@@ -112,9 +113,10 @@ A cache hit skips build preparation, including dependency installation/update an
 On a miss, configured preparation runs first and its resulting dependency contents become the gate inputs.
 A miss executes the entire existing gate and reports its reason and original exit. `--force` invalidates the
 pointer before fresh execution; failures never publish a success. Changing Pi roles or recreating runtime
-services does not invalidate an otherwise qualifying receipt. Old cache formats require one fresh gate; old
-logs and receipts stay where their original links point. An existing checkout-local `var/build.lock` is
-checked in place so an already-running old gate is not displaced. Update from an idle checkout and do not
+services does not invalidate an otherwise qualifying receipt when the app passes the PHP preflight.
+Old cache formats require one fresh gate; old logs and receipts stay where their original links point.
+An existing checkout-local `var/build.lock` is checked in place so an already-running old gate is not displaced.
+Update from an idle checkout and do not
 start old and new gate writers against the same source. After an interruption, confirm the original gate and
 its children stopped before starting a new attempt; never delete a lock or treat a partial receipt as a pass.
 Report fresh planning separately from the named original application receipt; a cache hit does not provide
