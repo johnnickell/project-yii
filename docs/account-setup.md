@@ -30,6 +30,16 @@ cookie persists across browser restarts. Login and activation rotate both cookie
 refresh cookie; a bounded conflict returns `409` with no token or cookie change. Do not replay the old request.
 A refresh `500` clears both cookies without proving that PostgreSQL revoked the session.
 
+## Planned AccessControl baseline
+
+[AccessControl TASK-00263](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
+plans `bin/console access:bootstrap:admin` backed by atomic `BootstrapSuperAdmin`. Replace Yii's staged reservation
+only after the recovery path and invitation worker gate have moved and been verified. Keep Yii's native route and DI
+providers and middleware. Version Actions and Responders by route, not the surrounding wiring or security checks.
+The unpublished AccessControl drafts `planning/starter-api-and-adapters.md` and `planning/permission-matrix.md`
+describe the target API, fixed Permission IDs and retirement of `ASSIGN_ROLES` without an alias. Do not silently
+replace installed grants or references. Use the existing commands, export and session rules until a verified cutover.
+
 ## Export the private account API contract
 
 With this checkout's Compose `app` service running and its application dependencies installed, install the
