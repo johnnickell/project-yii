@@ -20,7 +20,7 @@
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00042](tasks/00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00046](tasks/00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
-| Ready Frontier | [TASK-00043](tasks/00043-TASK.md) | Qualify and enable external worktree allocation for Yii | ready-for-agent | — |
+| Ready Frontier | [TASK-00049](tasks/00049-TASK.md) | Update Yii FPM and CLI to PHP 8.5.14 | ready-for-agent | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.
