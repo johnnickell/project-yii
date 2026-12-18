@@ -27,6 +27,11 @@ For Docker preparation/teardown, isolated worktrees, guarded source removal and 
 [local tooling](docs/engineering/LOCAL_TOOLING.md). Use normal `./bin/build` for fresh planning and qualified
 application reuse; use `--force` for deliberate fresh application execution.
 
+For local ingress changes, follow [Yii's current preview and retirement safeguards](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration)
+and reuse [TASK-00050](planning/tasks/00050-TASK.md) for v3 adoption. Registry interpretation belongs to the Fight
+supplier; Yii owns checkout identity, runtime, and teardown guards. Do not add registry readers, version
+allowlists, or origin fallbacks. Do not run enrolled fixtures until the supplier and guarded retirement qualify.
+
 Read `ARCHITECTURE.md`, `planning/README.md`, `planning/CONVENTIONS.md`, and `planning/agents/` before changing behavior.
 Use the [shared workflow binding](planning/agents/shared-workflows.md) for execution and substantive planning;
 installed shared engineering/delivery guidance is the default with its explicit Yii substitutions and stronger local guarantees.
