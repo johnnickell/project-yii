@@ -26,6 +26,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Needs Info | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00046](00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
+| Needs Info | [TASK-00050](00050-TASK.md) | Use exact Yii standalone preview and enrolled recovery with v3 ingress | needs-info | [TASK-00048](00048-TASK.md), [TASK-00046](00046-TASK.md) |
 | Ready Frontier | [TASK-00043](00043-TASK.md) | Qualify and enable external worktree allocation for Yii | ready-for-agent | — |
 <!-- /planning:next -->
 
@@ -147,6 +148,7 @@ None.
 | — | [TASK-00003](00003-TASK.md) | Prepare Fight Common 2.0 Migration | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | needs-info | — | — |
 | — | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | — | needs-info | [TASK-00040](00040-TASK.md) | — |
 | — | [TASK-00046](00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | — | needs-info | [TASK-00041](00041-TASK.md) | — |
+| — | [TASK-00050](00050-TASK.md) | Use exact Yii standalone preview and enrolled recovery with v3 ingress | — | needs-info | [TASK-00048](00048-TASK.md), [TASK-00046](00046-TASK.md) | — |
 <!-- /planning:needs-info -->
 
 ## Human Action
