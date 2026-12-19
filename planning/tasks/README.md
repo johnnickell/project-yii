@@ -56,4 +56,5 @@ work and the execution frontier. Standalone bugs/chores may omit a parent TICKET
 | — | [TASK-00044](00044-TASK.md) | Reconcile historical Yii run evidence | — | ready-for-agent | [TASK-00041](00041-TASK.md) | — |
 | — | [TASK-00046](00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | — | needs-info | [TASK-00041](00041-TASK.md) | — |
 | — | [TASK-00050](00050-TASK.md) | Use exact Yii standalone preview and enrolled recovery with v3 ingress | — | needs-info | [TASK-00048](00048-TASK.md), [TASK-00046](00046-TASK.md) | — |
+| — | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | needs-info | — | — |
 <!-- /planning:records -->

@@ -67,6 +67,7 @@ this hold applies to affected adoption work only.
 | 4 | [TASK-00020](../tasks/00020-TASK.md) | Change or Recover a Password | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md) | https://github.com/johnnickell/project-yii/pull/46 |
 | 5 | [TASK-00021](../tasks/00021-TASK.md) | View and Revoke Own Sessions | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — |
 | 6 | [TASK-00022](../tasks/00022-TASK.md) | Schedule Invitation and Reset Delivery | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | ready-for-agent | [TASK-00018](../tasks/00018-TASK.md), [TASK-00020](../tasks/00020-TASK.md) | — |
+| — | [TASK-00051](../tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | needs-info | — | — |
 <!-- /planning:children -->
 
 ## Progress
