@@ -34,6 +34,7 @@ work and the execution frontier. Standalone bugs/chores may omit a parent TICKET
 | 8 | [TASK-00024](00024-TASK.md) | Create, Rename, and Remove Custom Roles | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md) | — |
 | 9 | [TASK-00025](00025-TASK.md) | Manage Role–Permission Membership | [TICKET-00007 — Manage Roles and Permissions](../tickets/00007-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md) | — |
 | 10 | [TASK-00026](00026-TASK.md) | Browse and Inspect Users | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
+| 10 | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | needs-info | — | — |
 | 11 | [TASK-00027](00027-TASK.md) | Issue and Recover Invitations | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00026](00026-TASK.md) | — |
 | 12 | [TASK-00028](00028-TASK.md) | Disable, Enable, and Restore Users | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00026](00026-TASK.md) | — |
 | 13 | [TASK-00029](00029-TASK.md) | Assign and Remove a User’s Roles | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00023](00023-TASK.md), [TASK-00026](00026-TASK.md) | — |
@@ -56,5 +57,4 @@ work and the execution frontier. Standalone bugs/chores may omit a parent TICKET
 | — | [TASK-00044](00044-TASK.md) | Reconcile historical Yii run evidence | — | ready-for-agent | [TASK-00041](00041-TASK.md) | — |
 | — | [TASK-00046](00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | — | needs-info | [TASK-00041](00041-TASK.md) | — |
 | — | [TASK-00050](00050-TASK.md) | Use exact Yii standalone preview and enrolled recovery with v3 ingress | — | needs-info | [TASK-00048](00048-TASK.md), [TASK-00046](00046-TASK.md) | — |
-| — | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | needs-info | — | — |
 <!-- /planning:records -->

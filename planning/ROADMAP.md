@@ -17,11 +17,11 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00048](tasks/00048-TASK.md) | Adopt shared PHP tools and verified Docker retirement in Yii | needs-info | — |
+| Needs Info | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00042](tasks/00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00046](tasks/00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
 | Needs Info | [TASK-00050](tasks/00050-TASK.md) | Use exact Yii standalone preview and enrolled recovery with v3 ingress | needs-info | [TASK-00048](tasks/00048-TASK.md), [TASK-00046](tasks/00046-TASK.md) |
-| Needs Info | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
 | Ready Frontier | [TASK-00043](tasks/00043-TASK.md) | Qualify and enable external worktree allocation for Yii | ready-for-agent | — |
 <!-- /planning:execution -->
 
