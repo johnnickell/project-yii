@@ -2,7 +2,7 @@
 id: TICKET-00006
 epic: EPIC-00004
 title: Bootstrap and Secure Human Accounts
-status: ready-for-agent
+status: needs-info
 order: 1
 ---
 
@@ -19,9 +19,10 @@ can activate, sign in, recover access and manage their own sessions through the 
   runtime setup, readiness, and teardown under [WF-002](../wayfinder/tickets/WF-002-local-development-runtime-contract.md)
   and [WF-004](../wayfinder/tickets/WF-004-yii-db-persistence-and-administrator-bootstrap.md). Document setup and recovery.
 - **Apply managed policy and bootstrap the first administrator.** An admitted operator previews/applies versioned
-  policy with the package operations, then reserves a confirmed identity and issues its invitation. Preview writes
-  nothing; apply replans under the shared reference fence. Bootstrap may resume the same identity only with durable
-  evidence; an ambiguous outcome must not cause reissuance. Business writes and required audit commit together.
+  policy with the package operations. Preview writes nothing; apply replans under the shared reference fence.
+  Keep the existing confirmed-identity reservation and invitation procedure until [TASK-00051](../tasks/00051-TASK.md)
+  proves native Console, PostgreSQL and worker parity for atomic bootstrap. Recovery must preserve the same identity;
+  an ambiguous outcome must not cause reissuance. Business writes and required audit commit together.
 - **Activate and manage access.** Own the 12 [WF-008](../wayfinder/tickets/WF-008-complete-http-operation-matrix.md)
   operations for CSRF, form schemas, `/me`, activation, login, refresh, logout, password change, reset request and
   completion, and own session list and single-session revocation. Use the configured package authority and safe
@@ -65,8 +66,8 @@ this hold applies to affected adoption work only.
 | 2 | [TASK-00018](../tasks/00018-TASK.md) | Invite the First Administrator | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | done | [TASK-00017](../tasks/00017-TASK.md) | https://github.com/johnnickell/project-yii/pull/37 |
 | 3 | [TASK-00019](../tasks/00019-TASK.md) | Activate and Sign In Through the Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | done | [TASK-00018](../tasks/00018-TASK.md) | https://github.com/johnnickell/project-yii/pull/43 |
 | 4 | [TASK-00020](../tasks/00020-TASK.md) | Change or Recover a Password | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | done | [TASK-00019](../tasks/00019-TASK.md) | https://github.com/johnnickell/project-yii/pull/46 |
-| 5 | [TASK-00021](../tasks/00021-TASK.md) | View and Revoke Own Sessions | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — |
-| 6 | [TASK-00022](../tasks/00022-TASK.md) | Schedule Invitation and Reset Delivery | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | ready-for-agent | [TASK-00018](../tasks/00018-TASK.md), [TASK-00020](../tasks/00020-TASK.md) | — |
+| 5 | [TASK-00021](../tasks/00021-TASK.md) | View and Revoke Own Sessions | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | needs-info | [TASK-00019](../tasks/00019-TASK.md) | — |
+| 6 | [TASK-00022](../tasks/00022-TASK.md) | Schedule Invitation and Reset Delivery | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | needs-info | [TASK-00018](../tasks/00018-TASK.md), [TASK-00020](../tasks/00020-TASK.md) | — |
 | 10 | [TASK-00051](../tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](00006-TICKET.md) | needs-info | — | — |
 <!-- /planning:children -->
 
@@ -79,5 +80,10 @@ first-administrator issuance, recovery and bounded manual invitation delivery to
 [TASK-00019](../tasks/00019-TASK.md) completed independent Review and QA for activation, sign-in, session
 restoration and sign-out through the Yii console. [TASK-00020](../tasks/00020-TASK.md) completed independent
 Review and QA for password change, recovery, and bounded manual reset delivery. [TASK-00038](../tasks/00038-TASK.md)
-completed independent Review and QA for the shared command bus and reset validation cleanup. This TICKET stays
-open for self-service session management and scheduled delivery.
+completed independent Review and QA for the shared command bus and reset validation cleanup. Keep these existing
+account implementations in service until their replacements have Yii parity evidence.
+
+The remaining product scope is held, not cancelled. [TASK-00051](../tasks/00051-TASK.md) is the first Yii product
+cutover. After it, pair [own-session self-service](../tasks/00021-TASK.md#supplier-handoff) and
+[scheduled invitation/reset delivery](../tasks/00022-TASK.md#supplier-handoff) with their respective supplier
+use cases. Each TASK owns its evidence gap and existing dependencies.

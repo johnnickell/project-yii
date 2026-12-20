@@ -2,7 +2,7 @@
 id: TICKET-00008
 epic: EPIC-00004
 title: Administer Users and Invitations
-status: ready-for-agent
+status: needs-info
 order: 3
 ---
 
@@ -53,15 +53,19 @@ adoption hold only where relevant.
 <!-- planning:children -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 10 | [TASK-00026](../tasks/00026-TASK.md) | Browse and Inspect Users | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — |
-| 11 | [TASK-00027](../tasks/00027-TASK.md) | Issue and Recover Invitations | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | ready-for-agent | [TASK-00026](../tasks/00026-TASK.md) | — |
-| 12 | [TASK-00028](../tasks/00028-TASK.md) | Disable, Enable, and Restore Users | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | ready-for-agent | [TASK-00026](../tasks/00026-TASK.md) | — |
-| 13 | [TASK-00029](../tasks/00029-TASK.md) | Assign and Remove a User’s Roles | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | ready-for-agent | [TASK-00023](../tasks/00023-TASK.md), [TASK-00026](../tasks/00026-TASK.md) | — |
-| 14 | [TASK-00030](../tasks/00030-TASK.md) | Inspect and Revoke Another User’s Sessions | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | ready-for-agent | [TASK-00026](../tasks/00026-TASK.md) | — |
+| 10 | [TASK-00026](../tasks/00026-TASK.md) | Browse and Inspect Users | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | needs-info | [TASK-00019](../tasks/00019-TASK.md) | — |
+| 11 | [TASK-00027](../tasks/00027-TASK.md) | Issue and Recover Invitations | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | needs-info | [TASK-00026](../tasks/00026-TASK.md) | — |
+| 12 | [TASK-00028](../tasks/00028-TASK.md) | Disable, Enable, and Restore Users | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | needs-info | [TASK-00026](../tasks/00026-TASK.md) | — |
+| 13 | [TASK-00029](../tasks/00029-TASK.md) | Assign and Remove a User’s Roles | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | needs-info | [TASK-00023](../tasks/00023-TASK.md), [TASK-00026](../tasks/00026-TASK.md) | — |
+| 14 | [TASK-00030](../tasks/00030-TASK.md) | Inspect and Revoke Another User’s Sessions | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | needs-info | [TASK-00026](../tasks/00026-TASK.md) | — |
 <!-- /planning:children -->
 
 ## Progress
 
 The owner accepted TASK-00026 through TASK-00030 under [EPIC-00004](../epics/00004-EPIC.md). Uses the shared
-account foundation; only User Role assignment needs Role catalog reads. No implementation has started. Continue
-planning at [TICKET-00009](00009-TICKET.md).
+account foundation; only User Role assignment needs Role catalog reads. No implementation has started. After
+[the bootstrap cutover](../tasks/00051-TASK.md), pair [directory reads](../tasks/00026-TASK.md#supplier-handoff),
+[invitation issue and recovery](../tasks/00027-TASK.md#supplier-handoff),
+[User lifecycle](../tasks/00028-TASK.md#supplier-handoff), [Role assignment](../tasks/00029-TASK.md#supplier-handoff)
+and [other-user sessions](../tasks/00030-TASK.md#supplier-handoff) with their matching AccessControl use cases.
+Each is held for its exact supplier contract and host evidence; approval of one slice does not qualify the others.

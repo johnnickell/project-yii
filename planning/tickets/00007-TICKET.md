@@ -2,7 +2,7 @@
 id: TICKET-00007
 epic: EPIC-00004
 title: Manage Roles and Permissions
-status: ready-for-agent
+status: needs-info
 order: 2
 ---
 
@@ -48,13 +48,17 @@ Managed-policy preview/apply is CLI in TICKET-00006. Stable authority adoption r
 <!-- planning:children -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 7 | [TASK-00023](../tasks/00023-TASK.md) | Browse Roles and Permissions | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — |
-| 8 | [TASK-00024](../tasks/00024-TASK.md) | Create, Rename, and Remove Custom Roles | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | ready-for-agent | [TASK-00023](../tasks/00023-TASK.md) | — |
-| 9 | [TASK-00025](../tasks/00025-TASK.md) | Manage Role–Permission Membership | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | ready-for-agent | [TASK-00023](../tasks/00023-TASK.md) | — |
+| 7 | [TASK-00023](../tasks/00023-TASK.md) | Browse Roles and Permissions | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | needs-info | [TASK-00019](../tasks/00019-TASK.md) | — |
+| 8 | [TASK-00024](../tasks/00024-TASK.md) | Create, Rename, and Remove Custom Roles | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | needs-info | [TASK-00023](../tasks/00023-TASK.md) | — |
+| 9 | [TASK-00025](../tasks/00025-TASK.md) | Manage Role–Permission Membership | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | needs-info | [TASK-00023](../tasks/00023-TASK.md) | — |
 <!-- /planning:children -->
 
 ## Progress
 
 The owner accepted TASK-00023 through TASK-00025 under [EPIC-00004](../epics/00004-EPIC.md). The catalog reads
-support User assignment without requiring every Role mutation first. No implementation has started. Continue
-planning at [TICKET-00008](00008-TICKET.md).
+support User assignment without requiring every Role mutation first. No implementation has started. After
+[the bootstrap cutover](../tasks/00051-TASK.md), pair [catalog reads](../tasks/00023-TASK.md#supplier-handoff),
+[custom Role writes](../tasks/00024-TASK.md#supplier-handoff) and
+[Role–Permission membership](../tasks/00025-TASK.md#supplier-handoff) with their matching AccessControl
+use cases. Each is held for its exact supplier contract and host evidence; leave the Yii requirements and
+local dependencies open until the differences are resolved.

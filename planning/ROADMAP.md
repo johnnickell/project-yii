@@ -17,7 +17,20 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00048](tasks/00048-TASK.md) | Adopt shared PHP tools and verified Docker retirement in Yii | needs-info | — |
+| Needs Info | [TASK-00021](tasks/00021-TASK.md) | View and Revoke Own Sessions | needs-info | — |
+| Needs Info | [TASK-00022](tasks/00022-TASK.md) | Schedule Invitation and Reset Delivery | needs-info | — |
+| Needs Info | [TASK-00023](tasks/00023-TASK.md) | Browse Roles and Permissions | needs-info | — |
+| Needs Info | [TASK-00024](tasks/00024-TASK.md) | Create, Rename, and Remove Custom Roles | needs-info | [TASK-00023](tasks/00023-TASK.md) |
+| Needs Info | [TASK-00025](tasks/00025-TASK.md) | Manage Role–Permission Membership | needs-info | [TASK-00023](tasks/00023-TASK.md) |
+| Needs Info | [TASK-00026](tasks/00026-TASK.md) | Browse and Inspect Users | needs-info | — |
 | Needs Info | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
+| Needs Info | [TASK-00027](tasks/00027-TASK.md) | Issue and Recover Invitations | needs-info | [TASK-00026](tasks/00026-TASK.md) |
+| Needs Info | [TASK-00028](tasks/00028-TASK.md) | Disable, Enable, and Restore Users | needs-info | [TASK-00026](tasks/00026-TASK.md) |
+| Needs Info | [TASK-00029](tasks/00029-TASK.md) | Assign and Remove a User’s Roles | needs-info | [TASK-00023](tasks/00023-TASK.md), [TASK-00026](tasks/00026-TASK.md) |
+| Needs Info | [TASK-00030](tasks/00030-TASK.md) | Inspect and Revoke Another User’s Sessions | needs-info | [TASK-00026](tasks/00026-TASK.md) |
+| Needs Info | [TASK-00032](tasks/00032-TASK.md) | Refresh Roles After Committed Changes | needs-info | [TASK-00031](tasks/00031-TASK.md), [TASK-00024](tasks/00024-TASK.md) |
+| Needs Info | [TASK-00033](tasks/00033-TASK.md) | Refresh Role–Permission Membership | needs-info | [TASK-00025](tasks/00025-TASK.md), [TASK-00032](tasks/00032-TASK.md) |
+| Needs Info | [TASK-00034](tasks/00034-TASK.md) | Refresh Users and Their Role Membership | needs-info | [TASK-00027](tasks/00027-TASK.md), [TASK-00028](tasks/00028-TASK.md), [TASK-00029](tasks/00029-TASK.md), [TASK-00032](tasks/00032-TASK.md) |
 | Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00042](tasks/00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
 | Needs Info | [TASK-00046](tasks/00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
@@ -94,8 +107,23 @@ The owner accepted all four TICKETs and their 18 implementation TASKs. Planning 
 foundation now covers PostgreSQL and managed policy in [TASK-00017](tasks/00017-TASK.md), and first-administrator
 invitation, recovery and manual local delivery in [TASK-00018](tasks/00018-TASK.md). Independent Review and QA
 also verified the first browser account journey in [TASK-00019](tasks/00019-TASK.md) and password change and
-recovery in [TASK-00020](tasks/00020-TASK.md). Session self-service, scheduled delivery and the administration
-slices remain open. Use the [Board](tasks/BOARD.md) for work routing.
+recovery in [TASK-00020](tasks/00020-TASK.md). Keep the working account implementations and the first-admin
+reservation safeguard until the replacement proves parity on Yii.
+
+### Yii product cutover order
+
+1. Continue independent tooling through its existing gates and [Board](tasks/BOARD.md) order. The private Mercure
+   [transport and expiry qualification](tasks/00031-TASK.md#qualification-boundary) is also independent evidence;
+   it does not authorize real application publication.
+2. After current tooling coordination, [TASK-00051](tasks/00051-TASK.md#dependencies-and-execution) is the first Yii
+   product cutover. It stays held for independently qualified Symfony host evidence and the exact supplier candidate.
+   The separate [WF-006 released binding hold](wayfinder/tickets/WF-006-principal-and-authorization-mapping.md#released-user-resolver-support-gap)
+   still applies to stable protected User authority.
+3. Then pair the remaining [account and worker](tickets/00006-TICKET.md#progress),
+   [Role and Permission](tickets/00007-TICKET.md#progress), and [User administration](tickets/00008-TICKET.md#progress)
+   slices with their matching AccessControl tasks. Resume each only when its owning TASK identifies the exact
+   supported contract and qualifying host evidence. [Product realtime journeys](tickets/00009-TICKET.md#progress)
+   also require their existing Yii use-case and publication prerequisites; transport proof alone does not unblock them.
 
 ## Completed / Released
 
