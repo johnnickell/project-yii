@@ -122,6 +122,10 @@ None.
 | 10 | [TASK-00026](00026-TASK.md) | Browse and Inspect Users | [TICKET-00008 — Administer Users and Invitations](../tickets/00008-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | 15 | [TASK-00031](00031-TASK.md) | Qualify Private Realtime Subscriptions | [TICKET-00009 — Refresh Authorized Views in Realtime](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | — | [TASK-00044](00044-TASK.md) | Reconcile historical Yii run evidence | — | ready-for-agent | [TASK-00041](00041-TASK.md) | — |
+| — | [TASK-00052](00052-TASK.md) | Shorten Yii agent intake and verification guidance | — | ready-for-agent | — | — |
+| — | [TASK-00053](00053-TASK.md) | Remove stale Yii runtime guidance and deduplicate lifecycle instructions | — | ready-for-agent | — | — |
+| — | [TASK-00054](00054-TASK.md) | Clarify current Yii planning navigation and simplify templates | — | ready-for-agent | — | — |
+| — | [TASK-00055](00055-TASK.md) | Separate Yii architecture, account procedures, and planned adoption | — | ready-for-agent | — | — |
 <!-- /planning:ready -->
 
 ## Waiting
