@@ -3,7 +3,7 @@ id: TICKET-00002
 epic: EPIC-00002
 legacy_id: PRD-00002
 title: Fight Common Version Adoption and Yii Quality
-status: needs-info
+status: in-progress
 ---
 
 # Fight Common Version Adoption and Yii Quality
@@ -54,7 +54,7 @@ imported from the later legacy T-00007 in [PR #8](https://github.com/johnnickell
 TASK-00005 remains the historical code-only gate and hardened two-service FPM outcome; TASK-00010 retains the
 source requirements and maps all of them to TASK-00008/00009, closing only the duplicate assignment. Remaining
 policy/coverage-verifier removal, direct Unit coverage, and meaningful Yii boundaries are consolidated in TASK-00009.
-The separate 2.0 migration stays blocked on Fight Common's future authority.
+The published Common 2 migration inputs are now available for TASK-00003.
 PR #4 intentionally carried TASK-00004 together with its inseparable TASK-00002 support receipt under John's
 approved two-ticket exception (the historical execution terminology); this does not establish a general
 multi-TASK delivery convention.
@@ -72,17 +72,15 @@ to [TICKET-00004](00004-TICKET.md) / TASK-00009. The latter preserves exact Unit
 rejection while replacing bespoke verification machinery with direct attribution and standard coverage tools.
 No gate outcome is discarded or claimed complete; only the duplicate assignment closes as `wontfix`.
 
-This historical requirement returns to `needs-info` solely because its remaining Common 2.0 TASK-00003 still
-lacks upstream migration authority. The stable-adoption and consolidated gate requirements remain executable
-in dependency order under EPIC-00003; there is no overlap-related needs-info blocker or automatic parent closeout.
+[TASK-00003](../tasks/00003-TASK.md) owns the remaining Common 2 assessment. Stable protected User binding still requires its own evidence.
 
 ## TASKs
 
 <!-- planning:children -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
+| 6 | [TASK-00003](../tasks/00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00002](../tasks/00002-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | done | [TASK-00004](../tasks/00004-TASK.md) | — |
-| — | [TASK-00003](../tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | needs-info | — | — |
 | — | [TASK-00004](../tasks/00004-TASK.md) | Establish the Yii Complete Platform Profile | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | done | — | — |
 | — | [TASK-00005](../tasks/00005-TASK.md) | Establish the Lean Yii Quality Gate and Harden FPM | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | done | — | — |
 | — | [TASK-00006](../tasks/00006-TASK.md) | Re-certify Rewritten Fight Common Candidate | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | done | — | — |

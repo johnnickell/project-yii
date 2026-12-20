@@ -7,7 +7,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [EPIC-00003](epics/00003-EPIC.md) | Adopt Shared Standards and Current Stable Fight Packages | — | done | — | — |
 | — | [EPIC-00001](epics/00001-EPIC.md) | Governed Yii Starter Foundation | — | done | — | — |
-| — | [EPIC-00002](epics/00002-EPIC.md) | Maintained Yii Package Composition and Quality | — | needs-info | — | — |
+| — | [EPIC-00002](epics/00002-EPIC.md) | Maintained Yii Package Composition and Quality | — | in-progress | — | — |
 | — | [EPIC-00004](epics/00004-EPIC.md) | Production-Ready Yii AccessControl Starter — Human Accounts and Administration | — | ready-for-agent | — | — |
 <!-- /planning:epics -->
 
@@ -17,13 +17,15 @@
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00048](tasks/00048-TASK.md) | Adopt shared PHP tools and verified Docker retirement in Yii | needs-info | — |
+| Needs Info | [TASK-00046](tasks/00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
+| Needs Info | [TASK-00050](tasks/00050-TASK.md) | Use exact Yii standalone preview and enrolled recovery with v3 ingress | needs-info | [TASK-00048](tasks/00048-TASK.md), [TASK-00046](tasks/00046-TASK.md) |
+| Needs Info | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | [TASK-00003](tasks/00003-TASK.md) |
 | Needs Info | [TASK-00021](tasks/00021-TASK.md) | View and Revoke Own Sessions | needs-info | — |
 | Needs Info | [TASK-00022](tasks/00022-TASK.md) | Schedule Invitation and Reset Delivery | needs-info | — |
 | Needs Info | [TASK-00023](tasks/00023-TASK.md) | Browse Roles and Permissions | needs-info | — |
 | Needs Info | [TASK-00024](tasks/00024-TASK.md) | Create, Rename, and Remove Custom Roles | needs-info | [TASK-00023](tasks/00023-TASK.md) |
 | Needs Info | [TASK-00025](tasks/00025-TASK.md) | Manage Role–Permission Membership | needs-info | [TASK-00023](tasks/00023-TASK.md) |
 | Needs Info | [TASK-00026](tasks/00026-TASK.md) | Browse and Inspect Users | needs-info | — |
-| Needs Info | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
 | Needs Info | [TASK-00027](tasks/00027-TASK.md) | Issue and Recover Invitations | needs-info | [TASK-00026](tasks/00026-TASK.md) |
 | Needs Info | [TASK-00028](tasks/00028-TASK.md) | Disable, Enable, and Restore Users | needs-info | [TASK-00026](tasks/00026-TASK.md) |
 | Needs Info | [TASK-00029](tasks/00029-TASK.md) | Assign and Remove a User’s Roles | needs-info | [TASK-00023](tasks/00023-TASK.md), [TASK-00026](tasks/00026-TASK.md) |
@@ -31,10 +33,7 @@
 | Needs Info | [TASK-00032](tasks/00032-TASK.md) | Refresh Roles After Committed Changes | needs-info | [TASK-00031](tasks/00031-TASK.md), [TASK-00024](tasks/00024-TASK.md) |
 | Needs Info | [TASK-00033](tasks/00033-TASK.md) | Refresh Role–Permission Membership | needs-info | [TASK-00025](tasks/00025-TASK.md), [TASK-00032](tasks/00032-TASK.md) |
 | Needs Info | [TASK-00034](tasks/00034-TASK.md) | Refresh Users and Their Role Membership | needs-info | [TASK-00027](tasks/00027-TASK.md), [TASK-00028](tasks/00028-TASK.md), [TASK-00029](tasks/00029-TASK.md), [TASK-00032](tasks/00032-TASK.md) |
-| Needs Info | [TASK-00003](tasks/00003-TASK.md) | Prepare Fight Common 2.0 Migration | needs-info | — |
 | Needs Info | [TASK-00042](tasks/00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
-| Needs Info | [TASK-00046](tasks/00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
-| Needs Info | [TASK-00050](tasks/00050-TASK.md) | Use exact Yii standalone preview and enrolled recovery with v3 ingress | needs-info | [TASK-00048](tasks/00048-TASK.md), [TASK-00046](tasks/00046-TASK.md) |
 | Ready Frontier | [TASK-00043](tasks/00043-TASK.md) | Qualify and enable external worktree allocation for Yii | ready-for-agent | — |
 <!-- /planning:execution -->
 
@@ -70,7 +69,7 @@ None.
    duplicate assignment with every requirement mapped to TASK-00008/00009. No gate decision is deferred.
 6. Continue the broader [Wayfinder](wayfinder/yii-access-control-application-map.md) only through its own decision
    frontier; these maintenance TASKs do not authorize full runtime, persistence, authentication, or client work.
-7. Revisit Common 2.0 only after its contract, deprecation-removal inventory, and migration guide exist.
+7. [Qualify Common 2 with AccessControl](tasks/00003-TASK.md) before TASK-00051. Preserve WF-006 separately.
 
 ### Current planning handoff
 
