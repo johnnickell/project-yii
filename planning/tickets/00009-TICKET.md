@@ -52,10 +52,10 @@ assets; no asset generation in `./bin/build`, routine CI or the test runner.
 <!-- planning:children -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 15 | [TASK-00031](../tasks/00031-TASK.md) | Qualify Private Realtime Subscriptions | [TICKET-00009 — Refresh Authorized Views in Realtime](00009-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — |
-| 16 | [TASK-00032](../tasks/00032-TASK.md) | Refresh Roles After Committed Changes | [TICKET-00009 — Refresh Authorized Views in Realtime](00009-TICKET.md) | needs-info | [TASK-00031](../tasks/00031-TASK.md), [TASK-00024](../tasks/00024-TASK.md) | — |
-| 17 | [TASK-00033](../tasks/00033-TASK.md) | Refresh Role–Permission Membership | [TICKET-00009 — Refresh Authorized Views in Realtime](00009-TICKET.md) | needs-info | [TASK-00025](../tasks/00025-TASK.md), [TASK-00032](../tasks/00032-TASK.md) | — |
-| 18 | [TASK-00034](../tasks/00034-TASK.md) | Refresh Users and Their Role Membership | [TICKET-00009 — Refresh Authorized Views in Realtime](00009-TICKET.md) | needs-info | [TASK-00027](../tasks/00027-TASK.md), [TASK-00028](../tasks/00028-TASK.md), [TASK-00029](../tasks/00029-TASK.md), [TASK-00032](../tasks/00032-TASK.md) | — |
+| 21 | [TASK-00031](../tasks/00031-TASK.md) | Qualify Private Realtime Subscriptions | [TICKET-00009 — Refresh Authorized Views in Realtime](00009-TICKET.md) | ready-for-agent | [TASK-00019](../tasks/00019-TASK.md) | — |
+| 22 | [TASK-00032](../tasks/00032-TASK.md) | Refresh Roles After Committed Changes | [TICKET-00009 — Refresh Authorized Views in Realtime](00009-TICKET.md) | needs-info | [TASK-00031](../tasks/00031-TASK.md), [TASK-00024](../tasks/00024-TASK.md) | — |
+| 23 | [TASK-00033](../tasks/00033-TASK.md) | Refresh Role–Permission Membership | [TICKET-00009 — Refresh Authorized Views in Realtime](00009-TICKET.md) | needs-info | [TASK-00025](../tasks/00025-TASK.md), [TASK-00032](../tasks/00032-TASK.md) | — |
+| 24 | [TASK-00034](../tasks/00034-TASK.md) | Refresh Users and Their Role Membership | [TICKET-00009 — Refresh Authorized Views in Realtime](00009-TICKET.md) | needs-info | [TASK-00027](../tasks/00027-TASK.md), [TASK-00028](../tasks/00028-TASK.md), [TASK-00029](../tasks/00029-TASK.md), [TASK-00032](../tasks/00032-TASK.md) | — |
 <!-- /planning:children -->
 
 ## Progress
