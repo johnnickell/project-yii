@@ -82,7 +82,7 @@ qualification and independent QA reproduced both cutover blockers.
 <!-- planning:children -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 6 | [TASK-00003](../tasks/00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | done | — | — |
+| 6 | [TASK-00003](../tasks/00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | done | — | https://github.com/johnnickell/project-yii/pull/71 |
 | — | [TASK-00002](../tasks/00002-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | done | [TASK-00004](../tasks/00004-TASK.md) | — |
 | — | [TASK-00004](../tasks/00004-TASK.md) | Establish the Yii Complete Platform Profile | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | done | — | — |
 | — | [TASK-00005](../tasks/00005-TASK.md) | Establish the Lean Yii Quality Gate and Harden FPM | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](00002-TICKET.md) | done | — | — |
