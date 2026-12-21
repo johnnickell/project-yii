@@ -25,7 +25,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Needs Info | [TASK-00048](00048-TASK.md) | Adopt shared PHP tools and verified Docker retirement in Yii | needs-info | — |
 | Needs Info | [TASK-00046](00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
 | Needs Info | [TASK-00050](00050-TASK.md) | Use exact Yii standalone preview and enrolled recovery with v3 ingress | needs-info | [TASK-00048](00048-TASK.md), [TASK-00046](00046-TASK.md) |
-| Needs Info | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | [TASK-00003](00003-TASK.md) |
+| Needs Info | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
 | Needs Info | [TASK-00021](00021-TASK.md) | View and Revoke Own Sessions | needs-info | — |
 | Needs Info | [TASK-00022](00022-TASK.md) | Schedule Invitation and Reset Delivery | needs-info | — |
 | Needs Info | [TASK-00023](00023-TASK.md) | Browse Roles and Permissions | needs-info | — |
@@ -40,7 +40,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Needs Info | [TASK-00033](00033-TASK.md) | Refresh Role–Permission Membership | needs-info | [TASK-00025](00025-TASK.md), [TASK-00032](00032-TASK.md) |
 | Needs Info | [TASK-00034](00034-TASK.md) | Refresh Users and Their Role Membership | needs-info | [TASK-00027](00027-TASK.md), [TASK-00028](00028-TASK.md), [TASK-00029](00029-TASK.md), [TASK-00032](00032-TASK.md) |
 | Needs Info | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
-| Active Work | [TASK-00003](00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | in-progress | — |
+| Ready Frontier | [TASK-00043](00043-TASK.md) | Qualify and enable external worktree allocation for Yii | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
@@ -89,7 +89,8 @@ Hosted CI is optional and unobserved. [Current integration](00009-TASK.md#curren
 PR #16 merged into `develop` on 2026-10-25 at `26f8ebb06fd07e9aebeb7fb51a33e32ca32509c8`, already integrated
 in this checkout. No human merge handoff remains for TASK-00009; this does not authorize release or deployment.
 No additional general adoption decision or decomposition is pending for [EPIC-00003](../epics/00003-EPIC.md#progress).
-Concrete conflicts or releases outside the approved envelope need scoped owner decisions; [TASK-00003](00003-TASK.md) now owns paired qualification before TASK-00051.
+Concrete conflicts or releases outside the approved envelope still need scoped owner decisions. [TASK-00003](00003-TASK.md)
+completed paired qualification; [TASK-00051](00051-TASK.md) remains on hold for its separate adoption prerequisites.
 
 ## Wayfinder Review
 
@@ -118,9 +119,7 @@ work routing.
 ## Active Work
 
 <!-- planning:active -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 6 | [TASK-00003](00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | in-progress | — | — |
+None.
 <!-- /planning:active -->
 
 ## Ready Frontier
@@ -207,6 +206,7 @@ None.
 | 4 | [TASK-00009](00009-TASK.md) | Replace the Disposable Build with a Running-Container PHP Gate | [TICKET-00004 — Verify Yii Through a Running-Container PHP Gate](../tickets/00004-TICKET.md) | done | [TASK-00008](00008-TASK.md) | https://github.com/johnnickell/project-yii/pull/16 |
 | 4 | [TASK-00020](00020-TASK.md) | Change or Recover a Password | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00019](00019-TASK.md) | https://github.com/johnnickell/project-yii/pull/46 |
 | 4 | [TASK-00041](00041-TASK.md) | Keep Yii run evidence in its owning workspace | — | done | [TASK-00040](00040-TASK.md) | https://github.com/johnnickell/project-yii/pull/55 |
+| 6 | [TASK-00003](00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | done | — | — |
 | — | [TASK-00001](00001-TASK.md) | Establish the Governed Yii Starter Foundation | [TICKET-00001 — Yii Starter Product and Walking-Slice Acceptance](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00002](00002-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | done | [TASK-00004](00004-TASK.md) | — |
 | — | [TASK-00004](00004-TASK.md) | Establish the Yii Complete Platform Profile | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | done | — | — |

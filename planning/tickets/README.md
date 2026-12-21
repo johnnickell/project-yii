@@ -14,5 +14,5 @@ each. Former local PRDs retain their numeric identities here; see [conventions](
 | 3 | [TICKET-00008](00008-TICKET.md) | Administer Users and Invitations | [EPIC-00004 — Production-Ready Yii AccessControl Starter — Human Accounts and Administration](../epics/00004-EPIC.md) | needs-info | — | — |
 | 4 | [TICKET-00009](00009-TICKET.md) | Refresh Authorized Views in Realtime | [EPIC-00004 — Production-Ready Yii AccessControl Starter — Human Accounts and Administration](../epics/00004-EPIC.md) | ready-for-agent | — | — |
 | — | [TICKET-00001](00001-TICKET.md) | Yii Starter Product and Walking-Slice Acceptance | [EPIC-00001 — Governed Yii Starter Foundation](../epics/00001-EPIC.md) | done | — | — |
-| — | [TICKET-00002](00002-TICKET.md) | Fight Common Version Adoption and Yii Quality | [EPIC-00002 — Maintained Yii Package Composition and Quality](../epics/00002-EPIC.md) | in-progress | — | — |
+| — | [TICKET-00002](00002-TICKET.md) | Fight Common Version Adoption and Yii Quality | [EPIC-00002 — Maintained Yii Package Composition and Quality](../epics/00002-EPIC.md) | done | — | — |
 <!-- /planning:records -->
