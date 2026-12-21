@@ -40,7 +40,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Needs Info | [TASK-00033](00033-TASK.md) | Refresh Role–Permission Membership | needs-info | [TASK-00025](00025-TASK.md), [TASK-00032](00032-TASK.md) |
 | Needs Info | [TASK-00034](00034-TASK.md) | Refresh Users and Their Role Membership | needs-info | [TASK-00027](00027-TASK.md), [TASK-00028](00028-TASK.md), [TASK-00029](00029-TASK.md), [TASK-00032](00032-TASK.md) |
 | Needs Info | [TASK-00042](00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
-| Ready Frontier | [TASK-00043](00043-TASK.md) | Qualify and enable external worktree allocation for Yii | ready-for-agent | — |
+| Active Work | [TASK-00003](00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | in-progress | — |
 <!-- /planning:next -->
 
 ## Now
@@ -118,7 +118,9 @@ work routing.
 ## Active Work
 
 <!-- planning:active -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 6 | [TASK-00003](00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | in-progress | — | — |
 <!-- /planning:active -->
 
 ## Ready Frontier
@@ -127,7 +129,6 @@ None.
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2 | [TASK-00043](00043-TASK.md) | Qualify and enable external worktree allocation for Yii | — | ready-for-agent | [TASK-00040](00040-TASK.md) | — |
-| 6 | [TASK-00003](00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | ready-for-agent | — | — |
 | 21 | [TASK-00031](00031-TASK.md) | Qualify Private Realtime Subscriptions | [TICKET-00009 — Refresh Authorized Views in Realtime](../tickets/00009-TICKET.md) | ready-for-agent | [TASK-00019](00019-TASK.md) | — |
 | — | [TASK-00044](00044-TASK.md) | Reconcile historical Yii run evidence | — | ready-for-agent | [TASK-00041](00041-TASK.md) | — |
 | — | [TASK-00052](00052-TASK.md) | Shorten Yii agent intake and verification guidance | — | ready-for-agent | — | — |

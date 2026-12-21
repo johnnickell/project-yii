@@ -34,7 +34,7 @@
 | Needs Info | [TASK-00033](tasks/00033-TASK.md) | Refresh Role–Permission Membership | needs-info | [TASK-00025](tasks/00025-TASK.md), [TASK-00032](tasks/00032-TASK.md) |
 | Needs Info | [TASK-00034](tasks/00034-TASK.md) | Refresh Users and Their Role Membership | needs-info | [TASK-00027](tasks/00027-TASK.md), [TASK-00028](tasks/00028-TASK.md), [TASK-00029](tasks/00029-TASK.md), [TASK-00032](tasks/00032-TASK.md) |
 | Needs Info | [TASK-00042](tasks/00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
-| Ready Frontier | [TASK-00043](tasks/00043-TASK.md) | Qualify and enable external worktree allocation for Yii | ready-for-agent | — |
+| Active Work | [TASK-00003](tasks/00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | in-progress | — |
 <!-- /planning:execution -->
 
 This generated execution route is separate from the authored planning/decomposition handoff below.
