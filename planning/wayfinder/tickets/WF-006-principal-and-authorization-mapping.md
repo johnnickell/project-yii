@@ -63,6 +63,11 @@ with authorized Yii development using the existing wiring, but wait for the publ
 package identity, public binding and fix before treating protected Permission checks as a stable dependency. The
 planned release is not a permission to change Yii's lockfile or substitute an unpublished build.
 
+[TASK-00003](../../tasks/00003-TASK.md) inspected a newer published pre-v1 release, AccessControl v0.13.0.
+Its ancestry includes TASK-00209 and its resolver class no longer carries `@internal`. This updates the earlier
+0.11.x source comparison; it does not replace the v1.0.0 requirement or qualify stable protected User behavior.
+Yii's existing lock and provisional binding remain unchanged.
+
 ## Approved first-slice authority boundary
 
 | Boundary | Yii responsibility | Package or application responsibility |

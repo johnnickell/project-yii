@@ -7,7 +7,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [EPIC-00003](epics/00003-EPIC.md) | Adopt Shared Standards and Current Stable Fight Packages | — | done | — | — |
 | — | [EPIC-00001](epics/00001-EPIC.md) | Governed Yii Starter Foundation | — | done | — | — |
-| — | [EPIC-00002](epics/00002-EPIC.md) | Maintained Yii Package Composition and Quality | — | in-progress | — | — |
+| — | [EPIC-00002](epics/00002-EPIC.md) | Maintained Yii Package Composition and Quality | — | done | — | — |
 | — | [EPIC-00004](epics/00004-EPIC.md) | Production-Ready Yii AccessControl Starter — Human Accounts and Administration | — | ready-for-agent | — | — |
 <!-- /planning:epics -->
 
@@ -19,7 +19,7 @@
 | Needs Info | [TASK-00048](tasks/00048-TASK.md) | Adopt shared PHP tools and verified Docker retirement in Yii | needs-info | — |
 | Needs Info | [TASK-00046](tasks/00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
 | Needs Info | [TASK-00050](tasks/00050-TASK.md) | Use exact Yii standalone preview and enrolled recovery with v3 ingress | needs-info | [TASK-00048](tasks/00048-TASK.md), [TASK-00046](tasks/00046-TASK.md) |
-| Needs Info | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | [TASK-00003](tasks/00003-TASK.md) |
+| Needs Info | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
 | Needs Info | [TASK-00021](tasks/00021-TASK.md) | View and Revoke Own Sessions | needs-info | — |
 | Needs Info | [TASK-00022](tasks/00022-TASK.md) | Schedule Invitation and Reset Delivery | needs-info | — |
 | Needs Info | [TASK-00023](tasks/00023-TASK.md) | Browse Roles and Permissions | needs-info | — |
@@ -69,7 +69,8 @@ None.
    duplicate assignment with every requirement mapped to TASK-00008/00009. No gate decision is deferred.
 6. Continue the broader [Wayfinder](wayfinder/yii-access-control-application-map.md) only through its own decision
    frontier; these maintenance TASKs do not authorize full runtime, persistence, authentication, or client work.
-7. [Qualify Common 2 with AccessControl](tasks/00003-TASK.md) before TASK-00051. Preserve WF-006 separately.
+7. [TASK-00003](tasks/00003-TASK.md) qualified the installable Common 2 / AccessControl pair and confirmed two Yii
+   cutover blockers. TASK-00051 retains its adoption prerequisites; WF-006 remains separate.
 
 ### Current planning handoff
 
