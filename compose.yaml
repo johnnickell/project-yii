@@ -16,6 +16,19 @@ services:
         target: /app
         bind:
           create_host_path: false
+      # Keep var itself mounted so PHP cannot move the parent of either mask.
+      - type: bind
+        source: ./var
+        target: /app/var
+        bind:
+          create_host_path: false
+      # Hide main's supplier identity and legacy TASK outputs from the writable checkout.
+      - type: tmpfs
+        target: /app/var/preview-identity
+        read_only: true
+      - type: tmpfs
+        target: /app/var/worktrees
+        read_only: true
       - type: bind
         source: "${PROJECT_YII_GIT_COMMON:?Start with fight-project to select the Git directory}"
         target: "${PROJECT_YII_GIT_COMMON}"
@@ -23,8 +36,13 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: "${PROJECT_YII_RUNTIME_OUTPUT:?Start with fight-project to select the output directory}"
-        target: /output
+        source: "${PROJECT_YII_RUNTIME_OUTPUT:?Start with fight-project to select the output directory}/coverage"
+        target: /output/coverage
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${PROJECT_YII_RUNTIME_OUTPUT}/reports"
+        target: /output/reports
         bind:
           create_host_path: false
       - type: bind
