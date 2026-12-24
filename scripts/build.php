@@ -5,8 +5,8 @@ declare(strict_types=1);
 // This is verification only. Environment and dependency preparation belong to bin/up and bin/composer.
 chdir(dirname(__DIR__));
 
-$setup = 'Run fight-project up for this selection, then ';
-$setup .= './bin/composer install --no-interaction --prefer-dist --no-progress.';
+$startup = './bin/up TASK-NNNNN or ./bin/up --main for the selected checkout';
+$setup = "Run $startup, then ./bin/composer install --no-interaction --prefer-dist --no-progress.";
 if (!preg_match('/^8\.5\.\d+$/D', PHP_VERSION) || version_compare(PHP_VERSION, '8.5.14', '<')) {
     fwrite(STDERR, "Build requires stable application PHP 8.5.14 or a later 8.5 patch. $setup\n");
     exit(1);
@@ -42,10 +42,9 @@ $phase = static function (string $name, array $command, int $successExit = 0): v
     }
 };
 
-$runtimeCheck = 'for tool in composer php-fpm git grep; do ';
-$runtimeCheck .= 'command -v "$tool" >/dev/null || ';
+$runtimeCheck = 'for tool in composer php-fpm git grep; do command -v "$tool" >/dev/null || ';
 $runtimeCheck .= '{ echo >&2 "Missing runtime tool: $tool; rebuild/recreate with ';
-$runtimeCheck .= './bin/up TASK-NNNNN or ./bin/up --main for the selected checkout."; exit 1; }; done';
+$runtimeCheck .= $startup.'."; exit 1; }; done';
 $phase('Runtime prerequisites', ['sh', '-ec', $runtimeCheck]);
 $phase('FPM configuration', ['php-fpm', '-tt']);
 $phase('Composer validation', ['composer', 'validate', '--strict']);
