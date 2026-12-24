@@ -182,9 +182,9 @@ not generated rows. After changes run:
 
 The writer first validates records and local Markdown links, then refreshes marked views. The read-only command
 fails on stale views, invalid IDs/parents/status/priority, duplicate IDs, missing links, and dependency cycles.
-`./bin/build` invokes only the offline read-only check, first as a freshness preflight before expensive checks
-and again as its final planning phase. Validate planning mechanisms with their owning tools, never
-product tests or deliberately invalid fixtures.
+The canonical build runs one offline, read-only planning phase before any application setup or checks in CI
+and before application checks locally. Planning-only changes stop after planning and whitespace validation.
+Validate planning mechanisms with their owning tools, never product tests or deliberately invalid fixtures.
 
 ## Wayfinder
 
@@ -219,10 +219,9 @@ For new runs resolve the canonical base through Git common-directory and registe
 | Base-owned ignored path | Owner / purpose |
 | --- | --- |
 | `.runs/build/<TASK-ID>/` | Build coordinator context, ledger, active lock and unique attempts |
-| `.runs/build/gates/<checkout-key>/` | Yii application gate lock and unique `runs/<gate-id>/` logs and receipts |
 | `.runs/reviews/<TASK-ID>/review.md` | Independent Reviewer only; canonical latest verdict, preserved history |
 | `.runs/qa/<TASK-ID>/qa.md` | Independent QA only; canonical disposition, unique `runs/<run-id>/` evidence |
-| `.runs/tasks/<TASK-ID>/runs/<run-id>/` | Work, checks, Land and other delivery evidence in the selected TASK run |
+| `.runs/tasks/<TASK-ID>/runs/<run-id>/` | Work, checks, Land and other delivery evidence, including [detached build logs and exit files](../docs/engineering/LOCAL_TOOLING.md#record-a-detached-build) |
 | `.runs/handoffs/<scope>/` | Cross-task or package handoffs; no duplicate of a TASK handoff |
 | `.runs/prototypes/<scope>/` | Disposable design/prototype artifacts, never production code |
 | `.runs/worktrees/` | Explicitly selected registered isolated worktrees, managed through Git |
