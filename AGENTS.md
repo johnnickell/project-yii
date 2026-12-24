@@ -28,7 +28,7 @@ For Docker preparation/teardown, isolated worktrees, guarded source removal and 
 application reuse; use `--force` for deliberate fresh application execution.
 
 For local ingress changes, follow [Yii's current preview and retirement safeguards](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration)
-and reuse [TASK-00050](planning/tasks/00050-TASK.md) for v3 adoption. Registry interpretation belongs to the Fight
+and reuse [TASK-00050](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/00050-TASK.md) for v3 adoption. Registry interpretation belongs to the Fight
 supplier; Yii owns checkout identity, runtime, and teardown guards. Do not add registry readers, version
 allowlists, or origin fallbacks. Do not run enrolled fixtures until the supplier and guarded retirement qualify.
 

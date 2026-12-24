@@ -35,7 +35,7 @@ foreign workspace slots, conflicting state or a replaced external runtime direct
 The allocation default remains unchanged until the installed Agent OS workflow and supplier, and rollout with
 Slim, are qualified. To exercise workflows on an existing external fixture, register its exact vacant path using
 the normal approved Git or Worktrunk procedure and pass it explicitly. To qualify the **default**, QA follows
-[TASK-00043](../../planning/tasks/00043-TASK.md) in a disposable canonical project without supplying a checkout.
+[TASK-00043](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/00043-TASK.md) in a disposable canonical project without supplying a checkout.
 Explicit registration or selection does not prove default allocation. When that rollout is approved, the installed
 provider reads `.config/fight-worktree-layout` in canonical main (`sibling-v1` plus a newline) for **new**
 allocations. Removing the declaration rolls back allocation only; never move an existing checkout or locator.
