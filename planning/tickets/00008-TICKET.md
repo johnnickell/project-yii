@@ -2,7 +2,7 @@
 id: TICKET-00008
 epic: EPIC-00004
 title: Administer Users and Invitations
-status: needs-info
+status: wontfix
 order: 3
 ---
 
@@ -53,11 +53,11 @@ adoption hold only where relevant.
 <!-- planning:children -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 16 | [TASK-00026](../tasks/00026-TASK.md) | Browse and Inspect Users | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | needs-info | [TASK-00019](../tasks/00019-TASK.md) | — |
-| 17 | [TASK-00027](../tasks/00027-TASK.md) | Issue and Recover Invitations | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | needs-info | [TASK-00026](../tasks/00026-TASK.md) | — |
-| 18 | [TASK-00028](../tasks/00028-TASK.md) | Disable, Enable, and Restore Users | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | needs-info | [TASK-00026](../tasks/00026-TASK.md) | — |
-| 19 | [TASK-00029](../tasks/00029-TASK.md) | Assign and Remove a User’s Roles | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | needs-info | [TASK-00023](../tasks/00023-TASK.md), [TASK-00026](../tasks/00026-TASK.md) | — |
-| 20 | [TASK-00030](../tasks/00030-TASK.md) | Inspect and Revoke Another User’s Sessions | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | needs-info | [TASK-00026](../tasks/00026-TASK.md) | — |
+| 16 | [TASK-00026](../tasks/00026-TASK.md) | Browse and Inspect Users | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | wontfix | [TASK-00019](../tasks/00019-TASK.md) | — |
+| 17 | [TASK-00027](../tasks/00027-TASK.md) | Issue and Recover Invitations | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | wontfix | [TASK-00026](../tasks/00026-TASK.md) | — |
+| 18 | [TASK-00028](../tasks/00028-TASK.md) | Disable, Enable, and Restore Users | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | wontfix | [TASK-00026](../tasks/00026-TASK.md) | — |
+| 19 | [TASK-00029](../tasks/00029-TASK.md) | Assign and Remove a User’s Roles | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | wontfix | [TASK-00023](../tasks/00023-TASK.md), [TASK-00026](../tasks/00026-TASK.md) | — |
+| 20 | [TASK-00030](../tasks/00030-TASK.md) | Inspect and Revoke Another User’s Sessions | [TICKET-00008 — Administer Users and Invitations](00008-TICKET.md) | wontfix | [TASK-00026](../tasks/00026-TASK.md) | — |
 <!-- /planning:children -->
 
 ## Progress

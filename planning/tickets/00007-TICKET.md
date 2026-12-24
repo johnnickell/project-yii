@@ -2,7 +2,7 @@
 id: TICKET-00007
 epic: EPIC-00004
 title: Manage Roles and Permissions
-status: needs-info
+status: wontfix
 order: 2
 ---
 
@@ -48,9 +48,9 @@ Managed-policy preview/apply is CLI in TICKET-00006. Stable authority adoption r
 <!-- planning:children -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 13 | [TASK-00023](../tasks/00023-TASK.md) | Browse Roles and Permissions | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | needs-info | [TASK-00019](../tasks/00019-TASK.md) | — |
-| 14 | [TASK-00024](../tasks/00024-TASK.md) | Create, Rename, and Remove Custom Roles | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | needs-info | [TASK-00023](../tasks/00023-TASK.md) | — |
-| 15 | [TASK-00025](../tasks/00025-TASK.md) | Manage Role–Permission Membership | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | needs-info | [TASK-00023](../tasks/00023-TASK.md) | — |
+| 13 | [TASK-00023](../tasks/00023-TASK.md) | Browse Roles and Permissions | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | wontfix | [TASK-00019](../tasks/00019-TASK.md) | — |
+| 14 | [TASK-00024](../tasks/00024-TASK.md) | Create, Rename, and Remove Custom Roles | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | wontfix | [TASK-00023](../tasks/00023-TASK.md) | — |
+| 15 | [TASK-00025](../tasks/00025-TASK.md) | Manage Role–Permission Membership | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | wontfix | [TASK-00023](../tasks/00023-TASK.md) | — |
 <!-- /planning:children -->
 
 ## Progress

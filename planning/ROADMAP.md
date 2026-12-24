@@ -1,5 +1,17 @@
 # Roadmap
 
+## Current release priority
+
+Finish [TASK-00048](tasks/00048-TASK.md). Resolve the protected User binding before switching the worker and Console in [TASK-00051](tasks/00051-TASK.md).
+
+Use Common v2.0.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00051-TASK.md).
+Symfony goes first. Each host tests its native command as it ships. A separate qualification TASK or a
+cross-host evidence report is no longer required. Existing database and authorization boundaries still apply.
+
+Follow the [AccessControl feature sequence](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
+one operation at a time through v1.0.0. Next come invitations and activation. Create work only for a real gap.
+The Board reflects this reset. Earlier queues and release sequencing below are historical.
+
 ## EPIC progress
 
 <!-- planning:epics -->
@@ -16,23 +28,7 @@
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Needs Info | [TASK-00046](tasks/00046-TASK.md) | Verify interrupted retirement of an enrolled Yii preview | needs-info | — |
-| Needs Info | [TASK-00050](tasks/00050-TASK.md) | Use exact Yii standalone preview and enrolled recovery with v3 ingress | needs-info | [TASK-00048](tasks/00048-TASK.md), [TASK-00046](tasks/00046-TASK.md) |
 | Needs Info | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
-| Needs Info | [TASK-00021](tasks/00021-TASK.md) | View and Revoke Own Sessions | needs-info | — |
-| Needs Info | [TASK-00022](tasks/00022-TASK.md) | Schedule Invitation and Reset Delivery | needs-info | — |
-| Needs Info | [TASK-00023](tasks/00023-TASK.md) | Browse Roles and Permissions | needs-info | — |
-| Needs Info | [TASK-00024](tasks/00024-TASK.md) | Create, Rename, and Remove Custom Roles | needs-info | [TASK-00023](tasks/00023-TASK.md) |
-| Needs Info | [TASK-00025](tasks/00025-TASK.md) | Manage Role–Permission Membership | needs-info | [TASK-00023](tasks/00023-TASK.md) |
-| Needs Info | [TASK-00026](tasks/00026-TASK.md) | Browse and Inspect Users | needs-info | — |
-| Needs Info | [TASK-00027](tasks/00027-TASK.md) | Issue and Recover Invitations | needs-info | [TASK-00026](tasks/00026-TASK.md) |
-| Needs Info | [TASK-00028](tasks/00028-TASK.md) | Disable, Enable, and Restore Users | needs-info | [TASK-00026](tasks/00026-TASK.md) |
-| Needs Info | [TASK-00029](tasks/00029-TASK.md) | Assign and Remove a User’s Roles | needs-info | [TASK-00023](tasks/00023-TASK.md), [TASK-00026](tasks/00026-TASK.md) |
-| Needs Info | [TASK-00030](tasks/00030-TASK.md) | Inspect and Revoke Another User’s Sessions | needs-info | [TASK-00026](tasks/00026-TASK.md) |
-| Needs Info | [TASK-00032](tasks/00032-TASK.md) | Refresh Roles After Committed Changes | needs-info | [TASK-00031](tasks/00031-TASK.md), [TASK-00024](tasks/00024-TASK.md) |
-| Needs Info | [TASK-00033](tasks/00033-TASK.md) | Refresh Role–Permission Membership | needs-info | [TASK-00025](tasks/00025-TASK.md), [TASK-00032](tasks/00032-TASK.md) |
-| Needs Info | [TASK-00034](tasks/00034-TASK.md) | Refresh Users and Their Role Membership | needs-info | [TASK-00027](tasks/00027-TASK.md), [TASK-00028](tasks/00028-TASK.md), [TASK-00029](tasks/00029-TASK.md), [TASK-00032](tasks/00032-TASK.md) |
-| Needs Info | [TASK-00042](tasks/00042-TASK.md) | Retire the Yii file backlog at hosted activation | needs-info | — |
 | Ready Frontier | [TASK-00048](tasks/00048-TASK.md) | Adopt shared PHP tools and verified Docker retirement in Yii | ready-for-agent | — |
 <!-- /planning:execution -->
 
