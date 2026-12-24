@@ -272,3 +272,5 @@ Before a commit or PR:
 
 No planning completion authorizes commits to protected branches, publication, release, runtime enrollment,
 or automatic archiving. Project-owned package contracts and architecture remain authoritative.
+
+Retired TASK numbers stay reserved. Allocate above TASK-00055 and any higher number already issued.
