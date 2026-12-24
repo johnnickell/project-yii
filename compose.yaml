@@ -27,6 +27,12 @@ services:
         target: /output
         bind:
           create_host_path: false
+      - type: bind
+        source: "${PROJECT_YII_RUNTIME_OUTPUT}/preview-identity/primary"
+        target: /run/preview-identity
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: [CMD, php, -r, 'exit(@fsockopen("127.0.0.1", 9000) ? 0 : 1);']
       interval: 2s

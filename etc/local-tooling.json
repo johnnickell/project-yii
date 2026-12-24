@@ -6,5 +6,5 @@
     "PROJECT_YII_RUNTIME_OUTPUT": "{runtime_output}"
   },
   "startup": ["sh", "./etc/docker/prepare.sh"],
-  "https_preview": {"service": "web", "network": "default", "port": 80}
+  "https_preview": {"service": "web", "network": "default", "port": 80, "relay_identity": true}
 }

@@ -54,7 +54,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: johnnickell/fight-agent-os
-          ref: a3d4bd3651948b41ecb7495043f4464a127aeb8b
+          ref: 422c0f0a9455dfef87f8a4b7172deddb4bfa8edd
           path: .runs/ci-agent-os
           persist-credentials: false
       - name: Register the runner checkout

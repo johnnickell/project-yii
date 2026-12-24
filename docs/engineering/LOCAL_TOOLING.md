@@ -47,7 +47,7 @@ Inspect the matching log and exit file. Only exit `0` with the expected phases i
 
 ## Exact-revision QA fixtures
 
-Independent QA uses the reviewed commit and the coordinator's disposable `qa/task-nnnnn/FULL_OID` registration. Use the bound `fight_project` tool with the fixture path for its lifecycle, not the delivery checkout. Keep evidence outside disposable source and output. Do not import main data, start shared services, enroll a route or substitute an HTTP result for an HTTPS scenario. See [QA ownership](../../planning/agents/shared-workflows.md#qa-ownership) and the shared runbook.
+Independent QA uses the reviewed commit and the coordinator's disposable `qa/task-nnnnn/FULL_OID` registration. Use the bound `fight_project` tool with the fixture path for its lifecycle, not the delivery checkout. Keep evidence outside disposable source and output. Do not import main data, start shared services, create an enrollment or substitute an HTTP result for an HTTPS scenario. For authorized enrolled QA, use only a matching disposable binding in an existing trusted enrollment and follow the shared runbook for guarded retirement. See [QA ownership](../../planning/agents/shared-workflows.md#qa-ownership).
 
 ## Retire the selected environment
 
@@ -59,7 +59,9 @@ The Agent OS domain supplier owns enrollment, DNS, trust and binding retirement.
 
 ## Local QA and shared HTTPS
 
-Do not enroll a new fixture or move an existing enrollment as part of this cutover. The existing Yii account transport requires the verified private relay identity recorded by its historical preview adapter. A managed preview does not supply that Yii input. Do not use forwarding headers, a guessed relay, or an HTTP origin to replace it. [TASK-00046](../../planning/tasks/00046-TASK.md) owns enrolled retirement proof; [TASK-00050](../../planning/tasks/00050-TASK.md) owns further ingress adoption.
+New managed environments need the [shared relay identity contract](https://github.com/johnnickell/fight-agent-os/blob/422c0f0a9455dfef87f8a4b7172deddb4bfa8edd/docs/engineering/PROJECT_ENVIRONMENTS.md#recognize-https-behind-a-preview-relay). For enrolled verification, select that merged revision for both the launcher and ingress supplier. Do not move an existing enrollment or switch the installation of an allocated runtime.
+
+Yii mounts the selected primary record directory read-only in PHP, outside the public document root. An unbound or not-yet-ready preview has no record; ordinary HTTP stays available. For each request, Yii accepts native TLS or requires the record to match Host and the immediate TCP peer, and the exact Docker DNS name to resolve only to that peer. Missing, invalid or stale proof does not establish HTTPS. Forwarded headers are not proof. [TASK-00046](../../planning/tasks/00046-TASK.md) owns enrolled retirement proof; [TASK-00050](../../planning/tasks/00050-TASK.md) owns further ingress adoption.
 
 ## Recover an enrolled binding retirement
 
