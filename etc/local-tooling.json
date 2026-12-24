@@ -1,18 +1,10 @@
 {
   "project": "project-yii",
   "project_lifecycle": "fight-project",
-  "gate": [
-    "./bin/.build-full"
-  ],
-  "outputs": [
-    "var/coverage"
-  ],
-  "directories": [
-    "var/cache"
-  ],
-  "images": [
-    "app",
-    "web"
-  ],
+  "environment": {
+    "PROJECT_YII_GIT_COMMON": "{git_common}",
+    "PROJECT_YII_RUNTIME_OUTPUT": "{runtime_output}"
+  },
+  "startup": ["sh", "./etc/docker/prepare.sh"],
   "https_preview": {"service": "web", "network": "default", "port": 80}
 }

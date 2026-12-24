@@ -63,10 +63,10 @@ TASK-00014's former mechanism, and canonical independent reports. A TASK `pr` is
 merge proof. Human merge remains separate; preserve open-PR remote heads. Planning checks and `--write` stay
 offline; routing does not query historical PRs or dispatch delivery.
 
-Land also owns eligible local Git/Docker/storage retirement using durable creation/mount provenance, fresh exact
-identity/all-consumer checks and verified absence/preservation. Unknown/shared/durable/excluded or denied
-inspection holds without force/prune, shared shutdown or suppressed cleanup errors. Resume only missing
-authorized effects with finite recovery; no post-exit watcher or tracked update to certify later success.
+Land also owns eligible local Git/Docker/storage retirement through the bound `fight_project` tool. Verify
+its exact publication and retirement outcome; preserve main, external storage, remote heads and base-owned
+evidence. Resume only missing effects on the original installation. Do not add engine-wide checks, peer
+reader scans, post-exit watchers or tracked updates to certify later success.
 
 ## Hierarchy and identities
 

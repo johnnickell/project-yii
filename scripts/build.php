@@ -5,7 +5,12 @@ declare(strict_types=1);
 // This is verification only. Environment and dependency preparation belong to bin/up and bin/composer.
 chdir(dirname(__DIR__));
 
-$setup = 'Run ./bin/up, then ./bin/composer install --no-interaction --prefer-dist --no-progress, then ./bin/build.';
+$setup = 'Run fight-project up for this selection, then ';
+$setup .= './bin/composer install --no-interaction --prefer-dist --no-progress.';
+if (!preg_match('/^8\.5\.\d+$/D', PHP_VERSION) || version_compare(PHP_VERSION, '8.5.14', '<')) {
+    fwrite(STDERR, "Build requires stable application PHP 8.5.14 or a later 8.5 patch. $setup\n");
+    exit(1);
+}
 $requiredFiles = [
     'autoload.php', 'bin/phpcs', 'bin/phpstan', 'bin/deptrac', 'bin/rector', 'bin/phpunit', 'bin/coverage-check'
 ];
@@ -41,7 +46,6 @@ $runtimeCheck = 'for tool in composer php-fpm git grep; do ';
 $runtimeCheck .= 'command -v "$tool" >/dev/null || ';
 $runtimeCheck .= '{ echo >&2 "Missing runtime tool: $tool; rebuild/recreate with ./bin/up."; exit 1; }; done';
 $phase('Runtime prerequisites', ['sh', '-ec', $runtimeCheck]);
-$phase('Planning freshness preflight (offline, read-only)', ['./bin/planning-check']);
 $phase('FPM configuration', ['php-fpm', '-tt']);
 $phase('Composer validation', ['composer', 'validate', '--strict']);
 $phase('Installed platform requirements', ['composer', 'check-platform-reqs']);
@@ -68,11 +72,12 @@ $phase('Deptrac inward boundaries', [
 ]);
 $phase('Rector dry-run', [PHP_BINARY, 'vendor/bin/rector', 'process', '--dry-run', '--no-progress-bar']);
 
-if (!is_dir('var/coverage') && !mkdir('var/coverage', 0777, true)) {
-    fwrite(STDERR, "Cannot create var/coverage; check checkout permissions.\n");
+$coverage = '/output/coverage';
+if (!is_dir($coverage) && !mkdir($coverage, 0777, true)) {
+    fwrite(STDERR, "Cannot create $coverage; check permissions on the selected fight-project output directory.\n");
     exit(1);
 }
-$clover = 'var/coverage/unit-clover.xml';
+$clover = $coverage.'/unit-clover.xml';
 if (is_file($clover) && !unlink($clover)) {
     fwrite(STDERR, "Cannot remove stale $clover; check checkout permissions.\n");
     exit(1);
@@ -80,8 +85,7 @@ if (is_file($clover) && !unlink($clover)) {
 // Only Unit CoversClass metadata contributes. Integration and Functional declare CoversNothing.
 $phase('PHPUnit — all configured suites once, Unit-only coverage', [
     PHP_BINARY, 'vendor/bin/phpunit', '--coverage-clover', $clover, '--coverage-text',
-    '--log-junit', 'var/coverage/phpunit-junit.xml'
+    '--log-junit', $coverage.'/phpunit-junit.xml'
 ]);
 $phase('Exact coverage threshold (100%, unrounded)', [PHP_BINARY, 'vendor/bin/coverage-check', $clover, '100']);
-$phase('Final planning validation (offline, read-only)', ['./bin/planning-check']);
 fwrite(STDOUT, "\nBuild passed.\n");

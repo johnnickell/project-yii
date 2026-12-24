@@ -1,6 +1,6 @@
 # PHP standards checks
 
-For PHP changes, run the existing formatter, dependency and Unit coverage checks, then review the boundaries that tools cannot judge. Use the [Yii workflow binding](../../planning/agents/shared-workflows.md#engineering-applicability-and-exceptions) for the shared standards and local exceptions. Run from the checkout you are evaluating. On a clean isolated checkout, prepare it once with `./bin/up --worktree "$PWD"` and `./bin/composer install --no-interaction --prefer-dist --no-progress`. For the canonical checkout, use `./bin/up` without `--worktree`. Use normal `./bin/build` for the complete gate. Do not reinstall or run the suites again for qualifying evidence.
+For PHP changes, run the existing formatter, dependency and Unit coverage checks, then review the boundaries that tools cannot judge. Use the [Yii workflow binding](../../planning/agents/shared-workflows.md#engineering-applicability-and-exceptions) for the shared standards and local exceptions. Run from the checkout you are evaluating. Prepare the selected checkout once using [local tooling](LOCAL_TOOLING.md#select-the-checkout) and `./bin/composer install --no-interaction --prefer-dist --no-progress`. Use normal `./bin/build` for the complete gate. Do not reinstall or run the suites again for qualifying evidence.
 
 ## Repeatable checks
 
@@ -8,7 +8,7 @@ For PHP changes, run the existing formatter, dependency and Unit coverage checks
 | --- | --- |
 | Fight formatting | `./bin/exec php vendor/bin/phpcs` applies the locked Fight Common ruleset through [phpcs.xml.dist](../../phpcs.xml.dist). It checks maintained PHP under `config/`, `public/`, `scripts/`, `src/`, `tests/` and root `rector.php`. Exit 0 means no diagnostics; errors or warnings fail. Vendor, `var/`, `.runs/` and Composer's regenerated `config/.merge-plan.php` are outside this scope. Compare `git ls-files '*.php'` when adding a maintained PHP path and extend the scope if needed. The PHP runtime, build and planning entry points are included in the `scripts/` scan; shell wrappers are not. |
 | Inward dependencies | `./bin/exec php vendor/bin/deptrac analyse --no-progress --fail-on-uncovered` reads [deptrac.yaml](../../deptrac.yaml) and analyzes static class-like references from `src/`. Pass means no disallowed or uncovered dependencies. No baseline is used. Tests, config/entry scripts and vendor source are not analyzed as dependers. Inspect dynamic wiring, namespaced helper calls and declarations outside the three App namespaces separately. |
-| Unit-only coverage | `./bin/build` runs PHPUnit once, with PCOV limited to `/app/src` and no exclusions within `src/`. Vendor, tests, and entry/tooling files outside `src/` are not in the coverage denominator. [phpunit.xml](../../phpunit.xml) includes unexecuted `src/` files and disables ignore metadata. Unit uses `CoversClass`; Integration and Functional use `CoversNothing`. The build rejects production ignore directives and applies the installed exact 100% threshold to `var/coverage/unit-clover.xml` (including method and element metrics). A failing gate, unmatched source file or class below 100% is not a pass. |
+| Unit-only coverage | `./bin/build` runs PHPUnit once, with PCOV limited to `/app/src` and no exclusions within `src/`. Vendor, tests, and entry/tooling files outside `src/` are not in the coverage denominator. [phpunit.xml](../../phpunit.xml) includes unexecuted `src/` files and disables ignore metadata. Unit uses `CoversClass`; Integration and Functional use `CoversNothing`. The build rejects production ignore directives and applies the installed exact 100% threshold to `coverage/unit-clover.xml` in the selected runtime output (including method and element metrics). A failing gate, unmatched source file or class below 100% is not a pass. |
 
 Domain can use itself, Fight Common and AccessControl Domain. Application can additionally use its own Domain, AccessControl Application and PSR interfaces; it cannot use Adapter. Adapter can use those layers, AccessControl Adapter and needed third-party libraries.
 
@@ -70,7 +70,7 @@ Read the freshly generated or qualifying Clover report. Its `statements` fields 
 ```sh
 ./bin/exec php <<'PHP'
 <?php
-$report = simplexml_load_file('var/coverage/unit-clover.xml') ?: exit(1);
+$report = simplexml_load_file('/output/coverage/unit-clover.xml') ?: exit(1);
 foreach ($report->xpath('//class') as $class) {
     printf("%s %s/%s\n", $class['name'], $class->metrics['coveredstatements'], $class->metrics['statements']);
 }
@@ -86,7 +86,7 @@ foreach ($files as $file) {
 PHP
 ```
 
-PCOV does not report branch coverage. Inspect assertions for meaningful outcomes, not just execution. Read expanded suite counts and skips from `var/coverage/phpunit-junit.xml`. About 10 Integration cases per 100 Unit cases and 10 Functional per 100 Integration is a guide, not a quota; classify cases by what they exercise, not by folder name.
+PCOV does not report branch coverage. Inspect assertions for meaningful outcomes, not just execution. Read expanded suite counts and skips from `coverage/phpunit-junit.xml` in the selected runtime output. About 10 Integration cases per 100 Unit cases and 10 Functional per 100 Integration is a guide, not a quota; classify cases by what they exercise, not by folder name.
 
 ## Source review and migration
 

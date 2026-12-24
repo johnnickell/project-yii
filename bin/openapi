@@ -9,5 +9,7 @@ esac
 
 ./bin/exec php scripts/openapi/generate.php "$1"
 if [ "$1" = check ]; then
-    exec python3 -B scripts/openapi/compare.py "$2" var/reports/account-openapi.json
+    output=$(./bin/runtime output)
+    directory=$(printf '%s\n' "$output" | jq -er '.runtime_output | select(startswith("/"))')
+    exec sh ./bin/.host-php - scripts/openapi/compare.php "$2" "$directory/reports/account-openapi.json"
 fi

@@ -2,4 +2,4 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-./bin/runtime docker compose exec -T app php scripts/console.php "$@"
+exec ./bin/exec php scripts/console.php "$@"

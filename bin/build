@@ -1,4 +1,24 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")/.."
-exec php scripts/build_cache.php "$@"
+
+case "$#:${1:-}" in
+    1:--application) exec ./bin/exec php scripts/build.php ;;
+    3:--plan) shift ;;
+    0:) ;;
+    *) echo >&2 'Usage: ./bin/build [--plan BASE EXACT_HEAD | --application]'; exit 2 ;;
+esac
+
+selection=$(sh ./bin/.host-php verification-selection scripts/build_scope.php "$@")
+# Emit one report on stdout for hosted setup. Planning diagnostics stay visible.
+./bin/planning-check >&2
+printf '%s\n' "$selection"
+if [ "$#" -ne 0 ]; then
+    exit 0
+fi
+planning_only=$(printf '%s\n' "$selection" | jq -er '.planning_only | tostring')
+if [ "$planning_only" = true ]; then
+    echo 'Planning-only change: no application checks needed.'
+    exit 0
+fi
+exec ./bin/exec php scripts/build.php

@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+set -eu
+
+capabilities=$1
+shift
+launcher=${FIGHT_TOOLING_LAUNCHER:-"$HOME/.fight-php-tooling/fight-tooling"}
+if [ ! -x "$launcher" ]; then
+    printf >&2 'This command needs Fight PHP tooling (API 1, %s). Install the shared Agent OS kit; see docs/engineering/LOCAL_TOOLING.md.\n' "$capabilities"
+    exit 1
+fi
+pair=${FIGHT_TOOLING_PAIR:-}
+if [ -z "$pair" ]; then
+    identity=$("$launcher" discover active 1 "$capabilities")
+    pair=$(printf '%s\n' "$identity" | jq -er '.pair')
+fi
+exec "$launcher" run "$pair" 1 "$capabilities" "$@"

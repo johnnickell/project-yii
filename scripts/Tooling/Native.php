@@ -102,105 +102,6 @@ final class Native
     }
 
     /**
-     * Runs a required command and returns its captured output
-     *
-     * @phpstan-param list<string> $args
-     * @phpstan-param array<string,string>|null $env
-     */
-    public static function run(
-        array $args,
-        string $cwd,
-        ?array $env = null,
-        bool $capture = false,
-        ?string $input = null,
-        int $timeout = 1800
-    ): string {
-        [$exit, $stdout] = self::process($args, $cwd, $env, $capture, $input, $timeout);
-        self::require($exit === 0, 'Command failed (exit '.$exit.'): '.implode(' ', array_slice($args, 0, 3)));
-
-        return trim($stdout);
-    }
-
-    /**
-     * Reads the output of a required command
-     *
-     * @phpstan-param list<string> $args
-     */
-    public static function text(array $args, string $cwd): string
-    {
-        return self::run($args, $cwd, capture: true);
-    }
-
-    /**
-     * Lists ignored Git paths without trimming or decoding pathname bytes
-     *
-     * @return list<string>
-     */
-    public static function ignoredFiles(string $checkout): array
-    {
-        [$exit, $stdout] = self::process([
-            'git', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard'
-        ], $checkout, capture: true);
-        self::require($exit === 0, 'Cannot read ignored Git paths (exit '.$exit.')');
-        if ($stdout === '') {
-            return [];
-        }
-        self::require(str_ends_with($stdout, "\0"), 'Incomplete ignored Git path inventory');
-
-        return explode("\0", substr($stdout, 0, -1));
-    }
-
-    /**
-     * Decodes JSON from a required command
-     *
-     * @phpstan-param list<string> $args
-     * @phpstan-param array<string,string>|null $env
-     * @return array<mixed>
-     */
-    public static function query(array $args, string $cwd, ?array $env = null): array
-    {
-        $result = json_decode(self::run($args, $cwd, $env, capture: true), true, flags: JSON_THROW_ON_ERROR);
-        self::require(is_array($result), 'Expected structured output from '.$args[0]);
-
-        return $result;
-    }
-
-    /**
-     * Decodes a native inventory and refuses an object in place of a list
-     *
-     * @return list<mixed>
-     */
-    public static function queryList(array $args, string $cwd): array
-    {
-        $output = self::text($args, $cwd);
-        $data = json_decode($output, true, flags: JSON_THROW_ON_ERROR);
-        self::require(
-            str_starts_with($output, '[') && is_array($data) && array_is_list($data),
-            'Expected a native inventory from '.$args[0]
-        );
-
-        return $data;
-    }
-
-    /**
-     * Parses captured output without producing a row for empty output
-     *
-     * @return list<string>
-     */
-    public static function lines(string $text): array
-    {
-        return $text === '' ? [] : explode("\n", $text);
-    }
-
-    /**
-     * Encodes JSON with exceptions instead of partial output
-     */
-    public static function json(mixed $value, int $flags = 0): string
-    {
-        return json_encode($value, $flags | JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-    }
-
-    /**
      * Reads a required file without printing its contents on failure
      */
     public static function read(string $path): string
@@ -219,39 +120,6 @@ final class Native
         clearstatcache(true, $path);
 
         return file_exists($path) || is_link($path);
-    }
-
-    /**
-     * Creates a private directory and any missing parents
-     */
-    public static function mkdir(string $path): void
-    {
-        self::require(is_dir($path) || @mkdir($path, 0700, true) || is_dir($path), 'Cannot create directory '.$path);
-    }
-
-    /**
-     * Writes configuration through an exclusive private temporary file
-     */
-    public static function writePrivate(string $path, string $content): void
-    {
-        self::require(!is_link($path), 'Refusing aliased runtime configuration: '.$path);
-        self::mkdir(dirname($path));
-        // A fixed exclusive sibling refuses a concurrent or interrupted writer.
-        $tmp = $path.'.tmp';
-        $stream = @fopen($tmp, 'xb');
-        self::require(is_resource($stream), 'Cannot exclusively create runtime configuration: '.$tmp);
-        try {
-            self::require(chmod(
-                $tmp,
-                0600
-            ) && fwrite(
-                $stream,
-                $content
-            ) === strlen($content) && fflush($stream), 'Cannot write runtime configuration: '.$path);
-            self::require(!is_link($path) && rename($tmp, $path), 'Cannot install runtime configuration: '.$path);
-        } finally {
-            fclose($stream);
-        }
     }
 
     /**
@@ -294,33 +162,6 @@ final class Native
     }
 
     /**
-     * Reads Git registrations without guessing checkout or branch paths
-     *
-     * @return list<array{path: string, branch: string}>
-     */
-    public static function registrations(string $root, bool $canonical = true): array
-    {
-        $result = [];
-        foreach (explode("\0\0", self::text(['git', 'worktree', 'list', '--porcelain', '-z'], $root)) as $block) {
-            $entry = [];
-            foreach (explode("\0", $block) as $line) {
-                [$key, $value] = array_pad(explode(' ', $line, 2), 2, '');
-                $entry[$key] = $value;
-            }
-            if (isset($entry['worktree'])) {
-                $branch = $entry['branch'] ?? '';
-                $result[] = [
-                    'path'   => $canonical ? self::canonical($entry['worktree']) : $entry['worktree'],
-                    'branch' => str_starts_with($branch, 'refs/heads/') ? substr($branch, 11) : $branch
-                ];
-            }
-        }
-        self::require($result !== [], 'No registered Git worktrees');
-
-        return $result;
-    }
-
-    /**
      * Computes a relative link between two absolute paths
      */
     public static function relative(string $path, string $directory): string
@@ -335,27 +176,5 @@ final class Native
         }
 
         return $from === [] && $to === [] ? '.' : implode('/', [...array_fill(0, count($from), '..'), ...$to]);
-    }
-
-    /**
-     * Lists native resources with the exact Compose project label
-     *
-     * @phpstan-param 'containers'|'networks'|'volumes' $kind
-     * @return list<string>
-     */
-    public static function ids(string $root, string $kind, string $project): array
-    {
-        $args = match ($kind) {
-            'containers' => ['ps', '-aq'],
-            'networks' => ['network', 'ls', '-q'],
-            'volumes' => ['volume', 'ls', '-q'],
-        };
-
-        return self::lines(self::text([
-            'docker',
-            ...$args,
-            '--filter',
-            'label=com.docker.compose.project='.$project
-        ], $root));
     }
 }

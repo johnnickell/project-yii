@@ -2,4 +2,4 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-./bin/runtime docker compose exec -T app composer "$@"
+exec ./bin/exec composer "$@"

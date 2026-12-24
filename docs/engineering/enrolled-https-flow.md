@@ -1,9 +1,8 @@
 # How Yii keeps the enrolled HTTPS origin
 
-**Existing implementation:** The Yii PHP tooling port (`441a4bd19f67f0a5bedd8a05b61d1a69158b8d83`) preserves
-this local request path with Fight `090ac321a438ef77fda1ed5580a36aabafe24824`. The Yii links below follow the
-maintained PHP implementation. This is a source trace of startup and request handling, not a production proxy
-design or a report of a live HTTPS run.
+**Historical setup:** The Yii PHP tooling port (`441a4bd19f67f0a5bedd8a05b61d1a69158b8d83`) used this local
+request path with Fight `090ac321a438ef77fda1ed5580a36aabafe24824`. The managed preview does not provide the Yii
+relay record shown below. Retain existing enrollments on their original setup; see [the current qualification limit](LOCAL_TOOLING.md#local-qa-and-shared-https).
 
 Legend: solid arrows carry requests or values at runtime; the dotted arrow carries the saved origin from startup to the PHP entry point.
 
@@ -33,7 +32,7 @@ flowchart TD
 | Step | Source and responsibility |
 | --- | --- |
 | Fight preview | [Fight's preview flow](https://github.com/johnnickell/fight-agent-os/blob/090ac321a438ef77fda1ed5580a36aabafe24824/docs/engineering/ingress-preview/README.md) traces the front door, exact server name and Host checks, and owned Unix socket. |
-| Yii startup | [`Ingress::preview()` and `Ingress::qualifyOrigin()`](../../scripts/Tooling/Ingress.php) pin the supplier binding, verify the private path, and save the bound host, relay address, and alias in the app's `var/runtime/enrolled-preview.json`. The [checkout layout](LOCAL_TOOLING.md#select-the-checkout) determines the host path. |
+| Yii startup | [Historical Yii ingress adapter](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/scripts/Tooling/Ingress.php) pin the supplier binding, verify the private path, and save the bound host, relay address, and alias in the app's `var/runtime/enrolled-preview.json`. The [checkout layout](LOCAL_TOOLING.md#select-the-checkout) determines the host path. |
 | Yii request | [Nginx](../../etc/docker/nginx/default.conf) supplies FastCGI request metadata. [`RequestTransport::isSecure()`](../../src/Adapter/Http/RequestTransport.php) checks exact Host, TCP peer and unique relay-alias resolution; caller forwarding headers are not used. [`public/index.php`](../../public/index.php) builds the request URI and HTTPS server flag from that decision. |
 | Absolute URL | [`RoutingProvider::getDefinitions()`](../../src/Adapter/Container/RoutingProvider.php) wires Yii's native URL generator to the current route and request origin. |
 

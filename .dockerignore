@@ -1,2 +1,3 @@
 # Keep local runtime state, including database credentials, out of image builds.
 var/
+.runs/
