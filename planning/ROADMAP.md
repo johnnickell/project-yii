@@ -2,7 +2,7 @@
 
 ## Current release priority
 
-Finish [TASK-00048](tasks/00048-TASK.md). Resolve the protected User binding before switching the worker and Console in [TASK-00051](tasks/00051-TASK.md).
+Resolve the protected User binding before switching the worker and Console in [TASK-00051](tasks/00051-TASK.md).
 
 Use Common v2.0.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00051-TASK.md).
 Symfony goes first. Each host tests its native command as it ships. A separate qualification TASK or a
@@ -34,7 +34,8 @@ Use the [current release priority](#current-release-priority).
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
-| Ready Frontier | [TASK-00048](tasks/00048-TASK.md) | Adopt shared PHP tools and verified Docker retirement in Yii | ready-for-agent | — |
+
+No TASK is currently executable; unresolved work may remain.
 <!-- /planning:execution -->
 
 ## Planning Frontier
