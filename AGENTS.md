@@ -27,9 +27,10 @@ For managed Docker, isolated worktrees, scoped retirement and build evidence, fo
 [local tooling](docs/engineering/LOCAL_TOOLING.md). Bound workers use `fight_project` for lifecycle operations.
 `./bin/build` validates planning offline and executes selected application checks fresh.
 
-For local ingress changes, follow [Yii's current preview and retirement safeguards](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration)
-and reuse [TASK-00050](planning/tasks/00050-TASK.md) for v3 adoption. The Fight supplier owns registry interpretation, checkout selection and retirement.
-Do not add registry readers, version allowlists, or origin fallbacks. Do not run enrolled fixtures until the supplier and guarded retirement qualify.
+For local ingress changes, follow [Yii's preview and retirement safeguards](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration).
+The shared project command and supplier own checkout selection, registry interpretation and retirement. Yii
+owns its services, readiness and request transport. Do not add registry readers, version allowlists or origin
+fallbacks. Do not run enrolled fixtures until the supplier and guarded retirement qualify.
 
 Read `ARCHITECTURE.md`, `planning/README.md`, `planning/CONVENTIONS.md`, and `planning/agents/` before changing behavior.
 Use the [shared workflow binding](planning/agents/shared-workflows.md) for execution and substantive planning;

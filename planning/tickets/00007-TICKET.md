@@ -2,7 +2,7 @@
 id: TICKET-00007
 epic: EPIC-00004
 title: Manage Roles and Permissions
-status: needs-info
+status: wontfix
 order: 2
 ---
 
@@ -46,19 +46,15 @@ Managed-policy preview/apply is CLI in TICKET-00006. Stable authority adoption r
 ## TASKs
 
 <!-- planning:children -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 13 | [TASK-00023](../tasks/00023-TASK.md) | Browse Roles and Permissions | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | needs-info | [TASK-00019](../tasks/00019-TASK.md) | — |
-| 14 | [TASK-00024](../tasks/00024-TASK.md) | Create, Rename, and Remove Custom Roles | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | needs-info | [TASK-00023](../tasks/00023-TASK.md) | — |
-| 15 | [TASK-00025](../tasks/00025-TASK.md) | Manage Role–Permission Membership | [TICKET-00007 — Manage Roles and Permissions](00007-TICKET.md) | needs-info | [TASK-00023](../tasks/00023-TASK.md) | — |
+None.
 <!-- /planning:children -->
 
 ## Progress
 
 The owner accepted TASK-00023 through TASK-00025 under [EPIC-00004](../epics/00004-EPIC.md). The catalog reads
 support User assignment without requiring every Role mutation first. No implementation has started. After
-[the bootstrap cutover](../tasks/00051-TASK.md), pair [catalog reads](../tasks/00023-TASK.md#supplier-handoff),
-[custom Role writes](../tasks/00024-TASK.md#supplier-handoff) and
-[Role–Permission membership](../tasks/00025-TASK.md#supplier-handoff) with their matching AccessControl
+[the bootstrap cutover](../tasks/00051-TASK.md), pair [catalog reads](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/00023-TASK.md#supplier-handoff),
+[custom Role writes](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/00024-TASK.md#supplier-handoff) and
+[Role–Permission membership](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/00025-TASK.md#supplier-handoff) with their matching AccessControl
 use cases. Each is held for its exact supplier contract and host evidence; leave the Yii requirements and
 local dependencies open until the differences are resolved.
