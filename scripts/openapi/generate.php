@@ -80,7 +80,7 @@ try {
     checkReferences($decoded, $decoded);
 
     $mode = $argv[1];
-    $directory = $root.'/var/reports';
+    $directory = '/output/reports';
     $artifact = $directory.'/account-openapi.json';
     $stage = 'private artifact path';
     if ($mode === 'export' && !is_dir($directory) && !mkdir($directory, 0700, true)) {
@@ -110,7 +110,7 @@ try {
     }
 
     printf(
-        "OpenAPI %s: var/reports/account-openapi.json sha256=%s\n",
+        "OpenAPI %s: reports/account-openapi.json in selected output; sha256=%s\n",
         $mode === 'export' ? 'exported' : 'current',
         hash('sha256', $json)
     );

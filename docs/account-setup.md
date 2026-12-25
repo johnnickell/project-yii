@@ -52,8 +52,8 @@ locked Swagger-PHP development tool separately, then export:
 ```
 
 The command uses the configured Yii route collection and scans the installed public AccessControl schema
-carriers once. It writes `var/reports/account-openapi.json` outside the web root. Do not commit, publish or
-serve the artifact. The application install, `./bin/build`, and CI neither install the tool nor generate the
+carriers once. It writes `reports/account-openapi.json` under the directory reported by `./bin/runtime output`,
+outside the web root. Do not commit, publish or serve the artifact. The application install, `./bin/build`, and CI neither install the tool nor generate the
 export.
 
 `check` first verifies that the local artifact is current, then compares ten operations with the
@@ -65,34 +65,20 @@ snapshot omits those two logout headers; all other wire comparisons are unchange
 
 ## Prepare one checkout
 
-Run these commands from the checkout you intend to prepare. For account CLI work, start only the app service
-and check that its PostgreSQL driver is available:
-
-```sh
-./bin/runtime docker compose up --detach --wait app
-./bin/runtime docker compose ps app
-./bin/exec php --ri pdo_pgsql
-```
-
-If the app image needs to be rebuilt, add `--build` to that `up` command. Install the lockfile explicitly with
-`./bin/composer install --no-interaction --prefer-dist --no-progress` if dependencies are not already prepared.
+Start the exact checkout with [local tooling](engineering/LOCAL_TOOLING.md). The base stack provides the
+`app` service without starting the account database or Mailpit. Check `./bin/exec php --ri pdo_pgsql` and install
+the application lockfile with `./bin/composer install --no-interaction --prefer-dist --no-progress` if absent.
 Startup does not install packages, migrate, apply policy, or generate identities or credentials.
 
-For normal web startup, `./bin/up` selects main; `./bin/up --worktree "$PWD"` selects the registered worktree.
-If that command reports an HTTPS preview refusal, it does not tell you whether the account CLI is ready.
-Use the app commands above and the PostgreSQL checks below to continue CLI setup without changing ingress.
-Stop if the app or database is not ready, the driver or dependencies are missing, or migration or policy preview
-fails. A healthy app and database do not establish browser readiness.
-
-From that checkout, create the local database password once. The following command refuses to overwrite
-an existing file. Keep that file private and keep the password with the matching database volume.
+For a new private database, create its password once from the selected checkout. This command refuses to
+overwrite an existing file. Keep it private and keep it with the matching database volume.
 
 ```sh
-mkdir -p var
-(umask 077; php -r '$key = bin2hex(random_bytes(32))."\n"; $file = fopen($argv[1], "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);' var/postgresql.password)
-./bin/runtime docker compose up --detach --wait postgres
-./bin/runtime docker compose ps postgres
+./bin/exec php -r 'umask(0077); $key = bin2hex(random_bytes(32))."\n"; $file = fopen("var/postgresql.password", "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);'
 ```
+
+Set `COMPOSE_PROFILES=account` in that checkout's `.env`; repeat `up` and inspect `status` for the same explicit
+selection. PostgreSQL and Mailpit must be healthy before continuing. This does not establish browser readiness.
 
 The optional `postgres` service uses PostgreSQL `17.12-bookworm`, the checkout's own private network and
 `account_data` volume, and no published host port. Only the app checkout and PostgreSQL's scoped secret mount
@@ -183,7 +169,6 @@ Use the account sign-in screen for an activated administrator.
 ## Deliver committed invitation and reset work to local Mailpit
 
 ```sh
-./bin/runtime docker compose up --detach --wait mailpit
 ./bin/console account:deliver-invitations
 ```
 
@@ -370,11 +355,9 @@ invitation fragments, cookies, passwords or access tokens into logs or evidence.
 
 ## Restart or stop
 
-Restart only the optional database with `./bin/runtime docker compose up --detach --wait postgres`.
-This neither reruns Yii migrations nor reapplies policy. To stop it without discarding data, use
-`./bin/runtime docker compose stop postgres`. Main `./bin/down` retains its database volume. The worktree
-teardown `./bin/down --worktree "$PWD"` retires **disposable** worktree volumes: do not run it on an
-isolated database whose contents must survive. See [local tooling](engineering/LOCAL_TOOLING.md).
+Use `fight-project project-yii stop` with the same explicit selector to retain storage, or `up` to restart
+without running migrations or policy. Main `down --main` retains its database volume. An isolated TASK's
+`down` retires disposable volumes; do not use it on data that must survive. See [local tooling](engineering/LOCAL_TOOLING.md).
 
 ## Released package boundary
 

@@ -23,12 +23,13 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
-| Ready Frontier | [TASK-00048](00048-TASK.md) | Adopt shared PHP tools and verified Docker retirement in Yii | ready-for-agent | — |
+
+No TASK is currently executable; unresolved work may remain.
 <!-- /planning:next -->
 
 ## Now
 
-Finish [TASK-00048](../tasks/00048-TASK.md). Resolve the protected User binding before switching the worker and Console in [TASK-00051](../tasks/00051-TASK.md).
+Resolve the protected User binding before switching the worker and Console in [TASK-00051](../tasks/00051-TASK.md).
 See the [release plan](../ROADMAP.md#current-release-priority) and [earlier decisions](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/BOARD.md).
 
 ## Wayfinder Review
@@ -44,9 +45,7 @@ None.
 ## Ready Frontier
 
 <!-- planning:ready -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00048](00048-TASK.md) | Adopt shared PHP tools and verified Docker retirement in Yii | — | ready-for-agent | — | — |
+None.
 <!-- /planning:ready -->
 
 ## Waiting
@@ -91,6 +90,7 @@ None.
 | 1 | [TASK-00039](00039-TASK.md) | Align Yii account actions, SQL repositories, and SPA routing with Fight CQRS | — | done | — | https://github.com/johnnickell/project-yii/pull/50 |
 | 1 | [TASK-00040](00040-TASK.md) | Separate Yii worktrees and preview state from the main app mount | — | done | — | https://github.com/johnnickell/project-yii/pull/52 |
 | 1 | [TASK-00045](00045-TASK.md) | Prevent Yii containers from outliving their worktree | — | wontfix | — | — |
+| 1 | [TASK-00048](00048-TASK.md) | Adopt shared PHP tools and verified Docker retirement in Yii | — | done | — | https://github.com/johnnickell/project-yii/pull/78 |
 | 1 | [TASK-00049](00049-TASK.md) | Update Yii FPM and CLI to PHP 8.5.14 | — | done | — | https://github.com/johnnickell/project-yii/pull/62 |
 | 2 | [TASK-00012](00012-TASK.md) | Bind Shared Engineering and Agent Workflows to Yii | [TICKET-00005 — Adopt Shared Engineering and Agent Workflow Conventions](../tickets/00005-TICKET.md) | done | [TASK-00011](00011-TASK.md) | https://github.com/johnnickell/project-yii/pull/14 |
 | 2 | [TASK-00018](00018-TASK.md) | Invite the First Administrator | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00017](00017-TASK.md) | https://github.com/johnnickell/project-yii/pull/37 |

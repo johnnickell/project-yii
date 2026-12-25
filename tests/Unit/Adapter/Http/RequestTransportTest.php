@@ -17,65 +17,82 @@ final class RequestTransportTest extends TestCase
 {
     private const string HOST = 'task-00016-123456789a.local.example.com';
     private const string PEER = '192.0.2.4';
+    private const array IDENTITY = ['host' => self::HOST, 'relay_ip' => self::PEER, 'relay_dns' => 'aabbcc112233'];
 
     /**
      * Tests transport using native TLS or the exact enrolled authority and a live owned relay
      *
      * @param array<string, string> $server
+     * @param array<string, mixed>|null $identity
      *
      * @phpstan-param list<string>|null $addresses
      */
     #[DataProvider('transports')]
-    public function testItRecognizesSecureTransport(array $server, ?array $addresses, bool $expected): void
-    {
+    public function testItRecognizesSecureTransport(
+        array $server,
+        ?array $identity,
+        ?array $addresses,
+        bool $expected
+    ): void {
         $resolve = static function (string $name) use ($addresses): array|false {
-            self::assertSame('aabbcc112233', $name);
-            self::assertNotNull($addresses, 'An unrelated peer must not trigger relay resolution');
+            self::assertSame('aabbcc112233.', $name);
+            self::assertNotNull($addresses, 'Only matching relay evidence may trigger resolution');
 
             return $addresses ?: false;
         };
-        $preview = ['host' => self::HOST, 'peer' => self::PEER, 'alias' => 'aabbcc112233'];
 
-        self::assertSame($expected, RequestTransport::isSecure($server, $preview, $resolve));
+        self::assertSame($expected, RequestTransport::isSecure($server, $identity, $resolve));
     }
 
     /**
      * Supplies distinct trust and refusal cases
      *
-     * @return iterable<string, array{array<string, string>, ?list<string>, bool}>
+     * @return iterable<string, array{array<string, string>, ?array<string, mixed>, ?list<string>, bool}>
      */
     public static function transports(): iterable
     {
         $preview = ['HTTP_HOST' => self::HOST, 'REMOTE_ADDR' => self::PEER];
-        $headers = ['HTTP_FORWARDED' => 'proto=https', 'HTTP_X_FORWARDED_PROTO' => 'https'];
+        $headers = [
+            'HTTP_FORWARDED'         => 'proto=https',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_FOR'   => self::PEER
+        ];
 
-        yield 'native TLS' => [['HTTPS' => 'on'], null, true];
-        yield 'ordinary HTTP' => [['HTTPS' => 'off'], null, false];
-        yield 'enrolled' => [$preview + $headers, [self::PEER], true];
+        yield 'native TLS without identity' => [['HTTPS' => 'on'], null, null, true];
+        yield 'unbound even with matching peer and headers' => [$preview + $headers, null, null, false];
+        yield 'enrolled' => [$preview, self::IDENTITY, [self::PEER], true];
         yield 'ordinary peer with headers' => [
             array_replace($preview, ['REMOTE_ADDR' => '192.0.2.1']) + $headers,
+            self::IDENTITY,
             null,
             false
         ];
         yield 'different authority on relay' => [
-            array_replace($preview, ['HTTP_HOST' => self::HOST.':443']),
+            array_replace($preview, ['HTTP_HOST' => self::HOST.':443']), self::IDENTITY, null, false
+        ];
+        yield 'legacy record is not accepted' => [
+            $preview, ['host' => self::HOST, 'peer' => self::PEER, 'alias' => 'aabbcc112233'], null, false
+        ];
+        yield 'non-string DNS name' => [
+            $preview, array_replace(self::IDENTITY, ['relay_dns' => ['aabbcc112233']]), null, false
+        ];
+        yield 'DNS name is not a local label' => [
+            $preview, array_replace(self::IDENTITY, ['relay_dns' => 'aabbcc112233.example.com']), null, false
+        ];
+        yield 'IPv6 is not a relay address in this contract' => [
+            array_replace($preview, ['REMOTE_ADDR' => '2001:db8::4']),
+            array_replace(self::IDENTITY, ['relay_ip' => '2001:db8::4']),
             null,
             false
         ];
-        yield 'stale relay name' => [$preview, [], false];
-        yield 'ambiguous relay name' => [$preview, [self::PEER, '192.0.2.5'], false];
-        yield 'address changed' => [$preview, ['192.0.2.5'], false];
-    }
-
-    /**
-     * Tests that the native relay identity alone cannot qualify an unenrolled request
-     */
-    public function testItRequiresAnEnrolledBinding(): void
-    {
-        self::assertFalse(RequestTransport::isSecure(
-            ['HTTP_HOST' => self::HOST, 'REMOTE_ADDR' => self::PEER],
+        yield 'malformed hostname' => [
+            array_replace($preview, ['HTTP_HOST' => self::HOST.':443']),
+            array_replace(self::IDENTITY, ['host' => self::HOST.':443']),
             null,
-            static fn (): never => self::fail('Unenrolled HTTP must not resolve a relay')
-        ));
+            false
+        ];
+        yield 'stale relay name' => [$preview, self::IDENTITY, [], false];
+        yield 'ambiguous relay name' => [$preview, self::IDENTITY, [self::PEER, '192.0.2.5'], false];
+        yield 'address changed' => [$preview, self::IDENTITY, ['192.0.2.5'], false];
     }
 }

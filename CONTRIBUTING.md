@@ -15,27 +15,17 @@ canonical evidence and independent Review/QA/Land handoffs. A next recommendatio
 explicit Build delegates its bounded delivery stages, while work alone stops at a committed Review handoff.
 No harness/skill installation, Jev enrollment, model change or OS isolation is implied.
 
-For a fresh checkout, use `./bin/up`, then
-`./bin/composer install --no-interaction --prefer-dist --no-progress`, then `./bin/build`. Repeat installation after
-lock changes. Repository wrappers use host PHP CLI 8.3 or newer with POSIX support; Composer and the application
-checks run in the repository Docker services. Use
-`./bin/down` to stop the complete Compose runtime. Image preparation requires registry access and fails closed
-if required image or writable-directory preparation fails. `./bin/up` uses a one-shot root container only to
-create/chown generated `vendor/` and `var/` for the image's non-root user; source ownership is preserved even
-when the Linux checkout owner has a different UID. Composer/install, the gate and FPM remain non-root;
-see [runtime refresh and checkout isolation](README.md#container-runtime-refresh). After runtime updates, use
-`./bin/up` to recreate the services and FPM workers; `./bin/build` does not update running containers.
+For application work, start the selected checkout using [local tooling](docs/engineering/LOCAL_TOOLING.md),
+then run `./bin/composer install --no-interaction --prefer-dist --no-progress` and `./bin/build`. Repeat installation
+when the lock changes or dependencies are absent. Host planning uses the shared PHP kit. Composer, application
+checks and FPM run as the mapped non-root user in the same application service.
 
 ## Verification contract
 
-`./bin/build` checks planning on the host and verifies the running `app` service's PHP version before reusing
-an application receipt. On a cache miss it runs `scripts/build.php` in that same service. An absent or stale app,
-missing locked development tools, disabled PCOV or missing runtime tools fail the gate; it does not repair them.
-It checks planning again inside the service, then validates FPM, Composer metadata/lock, installed platform
-requirements, PHP syntax,
-Common PHPCS formatting, PHPStan, inward Deptrac boundaries and Rector dry-run before one PHPUnit invocation runs
-every configured Unit, Integration and Functional suite exactly once, followed by final offline planning
-validation. No frontend/browser suites are configured.
+`./bin/build` checks planning offline. Planning-only changes also check whitespace and need no services or
+dependencies. For other changes it runs the application phases fresh: runtime prerequisites, FPM, Composer
+metadata/lock, platform requirements, PHP syntax, PHPCS, PHPStan, Deptrac, Rector and one PHPUnit invocation
+covering all configured suites. It fails at the first failed phase. No frontend/browser suites are configured.
 `./bin/phpunit`, `./bin/exec`, `./bin/composer` and `./bin/console` use the same running service. Runtime/tool caches
 belong in `var/`; the Composer cache is `var/cache/composer`.
 

@@ -23,14 +23,14 @@ clean build works. Expand release certification only for an explicitly approved 
 For execution or substantive planning changes, load the applicable guidance below. The read-only routing
 path above takes precedence over broad orientation reads; it does not waive engineering or delivery rules.
 
-For Docker preparation/teardown, isolated worktrees, guarded source removal and build-cache evidence, follow
-[local tooling](docs/engineering/LOCAL_TOOLING.md). Use normal `./bin/build` for fresh planning and qualified
-application reuse; use `--force` for deliberate fresh application execution.
+For managed Docker, isolated worktrees, scoped retirement and build evidence, follow
+[local tooling](docs/engineering/LOCAL_TOOLING.md). Bound workers use `fight_project` for lifecycle operations.
+`./bin/build` validates planning offline and executes selected application checks fresh.
 
-For local ingress changes, follow [Yii's current preview and retirement safeguards](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration)
-and reuse [TASK-00050](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/00050-TASK.md) for v3 adoption. Registry interpretation belongs to the Fight
-supplier; Yii owns checkout identity, runtime, and teardown guards. Do not add registry readers, version
-allowlists, or origin fallbacks. Do not run enrolled fixtures until the supplier and guarded retirement qualify.
+For local ingress changes, follow [Yii's preview and retirement safeguards](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration).
+The shared project command and supplier own checkout selection, registry interpretation and retirement. Yii
+owns its services, readiness and request transport. Do not add registry readers, version allowlists or origin
+fallbacks. Do not run enrolled fixtures until the supplier and guarded retirement qualify.
 
 Read `ARCHITECTURE.md`, `planning/README.md`, `planning/CONVENTIONS.md`, and `planning/agents/` before changing behavior.
 Use the [shared workflow binding](planning/agents/shared-workflows.md) for execution and substantive planning;

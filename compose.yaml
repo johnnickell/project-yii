@@ -11,18 +11,70 @@ services:
       - path: ./var/account.env
         required: false
     volumes:
-      - .:/app
+      - type: bind
+        source: .
+        target: /app
+        bind:
+          create_host_path: false
+      # Keep var itself mounted so PHP cannot move the parent of either mask.
+      - type: bind
+        source: ./var
+        target: /app/var
+        bind:
+          create_host_path: false
+      # Hide main's supplier identity and legacy TASK outputs from the writable checkout.
+      - type: tmpfs
+        target: /app/var/preview-identity
+        read_only: true
+      - type: tmpfs
+        target: /app/var/worktrees
+        read_only: true
+      - type: bind
+        source: "${PROJECT_YII_GIT_COMMON:?Start with fight-project to select the Git directory}"
+        target: "${PROJECT_YII_GIT_COMMON}"
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${PROJECT_YII_RUNTIME_OUTPUT:?Start with fight-project to select the output directory}/coverage"
+        target: /output/coverage
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${PROJECT_YII_RUNTIME_OUTPUT}/reports"
+        target: /output/reports
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${PROJECT_YII_RUNTIME_OUTPUT}/preview-identity/primary"
+        target: /run/preview-identity
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, php, -r, 'exit(@fsockopen("127.0.0.1", 9000) ? 0 : 1);']
+      interval: 2s
+      timeout: 3s
+      retries: 15
 
   web:
     build:
       context: .
       dockerfile: etc/docker/nginx/Dockerfile
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     ports:
-      - "${PROJECT_YII_HTTP_PORT:-8088}:80"
+      - target: 80
+        published: "${PROJECT_YII_HTTP_PORT:-0}"
+        host_ip: 127.0.0.1
     volumes:
-      - ./public:/app/public:ro
+      - type: bind
+        source: ./public
+        target: /app/public
+        read_only: true
+        bind:
+          create_host_path: false
 
   postgres:
     image: postgres:17.12-bookworm

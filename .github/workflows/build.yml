@@ -12,20 +12,69 @@ on:
       - main
       - 'release/**'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check host PHP CLI prerequisite
-        run: |-
-          php -r 'exit(PHP_VERSION_ID >= 80300 && extension_loaded("posix") ? 0 : 1);'
+        with:
+          fetch-depth: 0
+      - uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@bbdded6ab15ce83e05d46fd991ff2db0378a72cc
+        with:
+          capabilities: planning,verification-selection
+          kit: ${{ vars.FIGHT_TOOLING_KIT }}
+      - name: Select verification and validate planning
+        id: scope
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          base=0000000000000000000000000000000000000000
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            read -r candidate merge_base merge_head extra <<< "$(git rev-list --parents -n 1 HEAD)"
+            if [[ "$candidate" == "$GITHUB_SHA" && "$merge_head" == "$PR_HEAD" && -z "$extra" &&
+                  "$PR_BASE" =~ ^[a-f0-9]{40}$ && "$merge_base" =~ ^[a-f0-9]{40}$ ]] &&
+               git merge-base --is-ancestor "$PR_BASE" "$merge_base"; then
+              base=$merge_base
+            fi
+          elif [[ "$PUSH_BEFORE" =~ ^[a-f0-9]{40}$ ]] && git merge-base --is-ancestor "$PUSH_BEFORE" HEAD; then
+            base=$PUSH_BEFORE
+          fi
+          selection=$(./bin/build --plan "$base" "$GITHUB_SHA")
+          printf '%s\n' "$selection"
+          application=$(jq -er '.planning_only | not | tostring' <<< "$selection")
+          printf 'application=%s\n' "$application" >> "$GITHUB_OUTPUT"
+      - name: Check out the qualified lifecycle command
+        if: steps.scope.outputs.application == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: johnnickell/fight-agent-os
+          ref: 422c0f0a9455dfef87f8a4b7172deddb4bfa8edd
+          path: .runs/ci-agent-os
+          persist-credentials: false
+      - name: Register the runner checkout
+        if: steps.scope.outputs.application == 'true'
+        run: |
+          supplier="$GITHUB_WORKSPACE/.runs/ci-agent-os"
+          mkdir -p "$supplier/var" "$RUNNER_TEMP/fight-bin"
+          jq -n --arg root "$(pwd -P)" '{"project-yii":$root}' > "$supplier/var/projects.json"
+          ln -s "$supplier/bin/project" "$RUNNER_TEMP/fight-bin/fight-project"
+          printf '%s\n' "$RUNNER_TEMP/fight-bin" >> "$GITHUB_PATH"
       - name: Prepare the running environment
-        run: ./bin/up
+        id: runtime
+        if: steps.scope.outputs.application == 'true'
+        run: ./bin/up --main
       - name: Install the locked development dependencies
+        if: steps.scope.outputs.application == 'true'
         run: ./bin/composer install --no-interaction --prefer-dist --no-progress
       - name: Verify
-        run: ./bin/build
-      - name: Stop the environment
-        if: always()
-        run: ./bin/down
+        if: steps.scope.outputs.application == 'true'
+        run: ./bin/build --application
+      - name: Retire the runner environment
+        if: always() && steps.runtime.outcome != '' && steps.runtime.outcome != 'skipped'
+        run: ./bin/down --main

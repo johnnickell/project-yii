@@ -58,9 +58,9 @@ its files, evidence and owning TASK recorded, not revival of the resolved PHP-pr
 [TASK-00008](../tasks/00008-TASK.md) owns stable packages/PHPCS compatibility;
 [TASK-00009](../tasks/00009-TASK.md) owns gate/test-tooling replacement, including obsolete machinery retirement.
 Instruction adoption repairs neither. Do not restore certification infrastructure or historical candidate lanes.
-[bin/build](../../bin/build) verifies in the running Compose `app` service through named fail-fast PHP phases.
-Prepare explicitly with `./bin/up` and `./bin/composer install --no-interaction --prefer-dist --no-progress`.
-The gate never builds images or installs dependencies. It retains planning, FPM, Composer validation, PHP syntax,
+[bin/build](../../bin/build) validates planning offline and selects application work with the shared selector.
+Prepare the bound Compose `app` service explicitly and run `./bin/composer install --no-interaction --prefer-dist --no-progress`.
+Selected application phases run fresh; the gate never builds images or installs dependencies. It retains FPM, Composer validation, PHP syntax,
 PHPCS, PHPStan, Deptrac, Rector and all configured PHPUnit suites once. Unit `CoversClass` attribution alone
 contributes to exact coverage; boundary/journey suites declare `CoversNothing`. PHPUnit includes uncovered `src/`
 files and disables coverage-ignore metadata; the gate rejects ignore directives and uses the installed standard
@@ -149,21 +149,12 @@ URL as `--pr` and its intended head branch as `--head`. Retain the binding resul
 and use the verified base throughout. If binding fails or the live default, policy, or PR target disagrees, stop
 publication and report the conflict. Do not fall back to a stale `origin/HEAD` or silently retarget the PR.
 
-Consume the provider's `docs/engineering/LANDING.md` cleanup-only intake, inventory/preservation, live-consumer,
-Git/Docker retirement and postcondition/resume contract (TASK-00534 plus qualified TASK-00537), alongside Yii's
-gates. Publication, document synchronization and eligible local retirement are separate required obligations;
-held resources mean incomplete cleanup. Verified merged cleanup-only needs no metadata correction PR or repeated
-acceptance gate. Discover orphan stacks independently of worktrees with source/path/topology/data corroboration.
-After worker exit continue from the safe checkout with original model/ledger/authority; preserve active sessions.
-Positively qualify Docker VM read-only sharing against all containers (including stopped), parent mounts, host
-cwd/writers and stable preservation manifests. Unknown readers hold; never stop the shared VM. Preserve active,
-dirty/shared resources, independent reports, credentials and durable data. Capture exact creating-container
-mounts and named/image-anonymous volume creation provenance before creator removal. Inventory task-created
-versus merely used/shared containers, networks, volumes, images and caches with size, discard authority,
-dependencies and disposition. Reobserve exact identity and all consumers, including stopped ones, before each
-normal exact effect; unknown/shared/durable/excluded or denied inspection holds without force/prune, shared
-shutdown or suppressed cleanup errors. Resume only missing authorized effects and verify actual absence/
-preservation with finite recovery actions.
+Use the provider's `PROJECT_ENVIRONMENTS.md` retirement procedure for managed Yii runs. Publication, document
+synchronization and eligible local retirement are separate obligations. Record exact publication before the
+bound `down`; inspect and retain its outcome. Repeat only missing effects on the saved installation from
+outside the selected checkout. Do not add another inventory, peer or reader check, dependency purge or
+Worktrunk teardown hook. Existing legacy operations and private Human QA remain on their original procedure.
+Verified merged cleanup-only needs no metadata correction PR or repeated acceptance gate.
 
 ## Skill entry points and boundaries
 

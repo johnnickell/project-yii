@@ -12,12 +12,10 @@ use Nyholm\Psr7\Uri;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
-$root = dirname(__DIR__);
-$application = (new ConfiguredApplicationFactory($root))->createApplication();
-$previewFile = $root.'/var/runtime/enrolled-preview.json';
-$preview = is_file($previewFile) ? json_decode(file_get_contents($previewFile) ?: 'null', true) : null;
+$application = (new ConfiguredApplicationFactory(dirname(__DIR__)))->createApplication();
+$identity = json_decode(@file_get_contents('/run/preview-identity/relay.json') ?: 'null', true);
 $server = $_SERVER;
-$secure = RequestTransport::isSecure($server, is_array($preview) ? $preview : null, gethostbynamel(...));
+$secure = RequestTransport::isSecure($server, is_array($identity) ? $identity : null, gethostbynamel(...));
 if ($secure) {
     $server['HTTPS'] = 'on';
 }

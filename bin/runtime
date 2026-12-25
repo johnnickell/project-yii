@@ -1,4 +1,38 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")/.."
-exec php scripts/runtime.php "$@"
+
+if ! command -v fight-project >/dev/null 2>&1; then
+    echo >&2 'Install the registered fight-project command. See docs/engineering/LOCAL_TOOLING.md.'
+    exit 1
+fi
+action=${1:?Select a fight-project action}
+shift
+case "$action" in
+    up|down|stop|status|logs|worktree)
+        exec fight-project project-yii "$action" "$@"
+        ;;
+    exec|output) ;;
+    *) echo >&2 'Usage: ./bin/runtime {up|down|stop|status|logs|worktree} TASK-NNNNN|--main; or {exec|output} in the selected checkout.'; exit 2 ;;
+esac
+
+# Bind repository wrappers to their own registered checkout, including QA refs.
+checkout=$(pwd -P)
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+case "$common" in
+    */.git) root=${common%/.git} ;;
+    *) echo >&2 'Cannot identify the canonical repository from the Git common directory.'; exit 1 ;;
+esac
+branch=$(git symbolic-ref --quiet --short HEAD || true)
+selector=--main
+if [ "$checkout" != "$root" ]; then
+    case "$branch" in
+        feature/task-*) task=${branch#feature/} ;;
+        qa/task-*) task=${branch#qa/} ;;
+        *) echo >&2 'This linked checkout has no TASK branch; refusing to use main.'; exit 1 ;;
+    esac
+    task=${task#task-}
+    selector=TASK-${task%%[-/]*}
+fi
+FIGHT_PROJECT_ROOT=$root FIGHT_PROJECT_CHECKOUT=$checkout FIGHT_PROJECT_BRANCH=$branch \
+    exec fight-project project-yii "$action" "$selector" "$@"

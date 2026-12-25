@@ -63,10 +63,10 @@ TASK-00014's former mechanism, and canonical independent reports. A TASK `pr` is
 merge proof. Human merge remains separate; preserve open-PR remote heads. Planning checks and `--write` stay
 offline; routing does not query historical PRs or dispatch delivery.
 
-Land also owns eligible local Git/Docker/storage retirement using durable creation/mount provenance, fresh exact
-identity/all-consumer checks and verified absence/preservation. Unknown/shared/durable/excluded or denied
-inspection holds without force/prune, shared shutdown or suppressed cleanup errors. Resume only missing
-authorized effects with finite recovery; no post-exit watcher or tracked update to certify later success.
+Land also owns eligible local Git/Docker/storage retirement through the bound `fight_project` tool. Verify
+its exact publication and retirement outcome; preserve main, external storage, remote heads and base-owned
+evidence. Resume only missing effects on the original installation. Do not add engine-wide checks, peer
+reader scans, post-exit watchers or tracked updates to certify later success.
 
 ## Hierarchy and identities
 
@@ -182,9 +182,9 @@ not generated rows. After changes run:
 
 The writer first validates records and local Markdown links, then refreshes marked views. The read-only command
 fails on stale views, invalid IDs/parents/status/priority, duplicate IDs, missing links, and dependency cycles.
-`./bin/build` invokes only the offline read-only check, first as a freshness preflight before expensive checks
-and again as its final planning phase. Validate planning mechanisms with their owning tools, never
-product tests or deliberately invalid fixtures.
+The canonical build runs one offline, read-only planning phase before any application setup or checks in CI
+and before application checks locally. Planning-only changes stop after planning and whitespace validation.
+Validate planning mechanisms with their owning tools, never product tests or deliberately invalid fixtures.
 
 ## Wayfinder
 
@@ -219,10 +219,9 @@ For new runs resolve the canonical base through Git common-directory and registe
 | Base-owned ignored path | Owner / purpose |
 | --- | --- |
 | `.runs/build/<TASK-ID>/` | Build coordinator context, ledger, active lock and unique attempts |
-| `.runs/build/gates/<checkout-key>/` | Yii application gate lock and unique `runs/<gate-id>/` logs and receipts |
 | `.runs/reviews/<TASK-ID>/review.md` | Independent Reviewer only; canonical latest verdict, preserved history |
 | `.runs/qa/<TASK-ID>/qa.md` | Independent QA only; canonical disposition, unique `runs/<run-id>/` evidence |
-| `.runs/tasks/<TASK-ID>/runs/<run-id>/` | Work, checks, Land and other delivery evidence in the selected TASK run |
+| `.runs/tasks/<TASK-ID>/runs/<run-id>/` | Work, checks, Land and other delivery evidence, including [detached build logs and exit files](../docs/engineering/LOCAL_TOOLING.md#record-a-detached-build) |
 | `.runs/handoffs/<scope>/` | Cross-task or package handoffs; no duplicate of a TASK handoff |
 | `.runs/prototypes/<scope>/` | Disposable design/prototype artifacts, never production code |
 | `.runs/worktrees/` | Explicitly selected registered isolated worktrees, managed through Git |
