@@ -23,6 +23,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
+| Waiting | [TASK-00056](00056-TASK.md) | Use Fight Common to export Yii account form validation | ready-for-agent | [TASK-00051](00051-TASK.md) |
 
 No TASK is currently executable; unresolved work may remain.
 <!-- /planning:next -->
@@ -51,7 +52,9 @@ None.
 ## Waiting
 
 <!-- planning:waiting -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 11 | [TASK-00056](00056-TASK.md) | Use Fight Common to export Yii account form validation | — | ready-for-agent | [TASK-00051](00051-TASK.md) | — |
 <!-- /planning:waiting -->
 
 ## Needs Info
