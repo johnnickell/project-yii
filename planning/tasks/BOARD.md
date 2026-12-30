@@ -22,20 +22,17 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 <!-- planning:next -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Needs Info | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
-| Waiting | [TASK-00056](00056-TASK.md) | Use Fight Common for Yii account input and form validation | ready-for-agent | [TASK-00051](00051-TASK.md) |
-
-No TASK is currently executable; unresolved work may remain.
+| Ready Frontier | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
 
-Resolve the protected User binding before switching the worker and Console in [TASK-00051](../tasks/00051-TASK.md).
+Implement [TASK-00051](00051-TASK.md) with Common v2.2.0 and AccessControl v0.13.0.
 See the [release plan](../ROADMAP.md#current-release-priority) and [earlier decisions](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/BOARD.md).
 
 ## Wayfinder Review
 
-The [prior decisions](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/BOARD.md#wayfinder-review) record the original sequence. Resolve the protected User binding in [TASK-00051](00051-TASK.md) for AccessControl v0.13.0.
+The [prior decisions](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/BOARD.md#wayfinder-review) record the original sequence. [WF-006](../wayfinder/tickets/WF-006-principal-and-authorization-mapping.md) approves the User binding.
 
 ## Active Work
 
@@ -46,7 +43,9 @@ None.
 ## Ready Frontier
 
 <!-- planning:ready -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10 | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00003](00003-TASK.md) | — |
 <!-- /planning:ready -->
 
 ## Waiting
@@ -60,9 +59,7 @@ None.
 ## Needs Info
 
 <!-- planning:needs-info -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 10 | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | needs-info | [TASK-00003](00003-TASK.md) | — |
+None.
 <!-- /planning:needs-info -->
 
 ## Human Action

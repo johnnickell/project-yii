@@ -2,11 +2,9 @@
 
 ## Current release priority
 
-Resolve the protected User binding before switching the worker and Console in [TASK-00051](tasks/00051-TASK.md).
-
-Use Common v2.1.0 and AccessControl v0.13.0 together in the [BootstrapSuperAdmin implementation](tasks/00051-TASK.md).
-Symfony goes first. Each host tests its native command as it ships. A separate qualification TASK or a
-cross-host evidence report is no longer required. Existing database and authorization boundaries still apply.
+Implement [BootstrapSuperAdmin](tasks/00051-TASK.md) with Common v2.2.0 and AccessControl v0.13.0.
+Use the approved [User binding](wayfinder/tickets/WF-006-principal-and-authorization-mapping.md).
+Check Yii's native command and integration during implementation. No separate qualification TASK is needed.
 
 After bootstrap, [use the shared validation exporter](tasks/00056-TASK.md) for existing account forms.
 
@@ -35,10 +33,7 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Needs Info | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | needs-info | — |
-| Waiting | [TASK-00056](tasks/00056-TASK.md) | Use Fight Common for Yii account input and form validation | ready-for-agent | [TASK-00051](tasks/00051-TASK.md) |
-
-No TASK is currently executable; unresolved work may remain.
+| Ready Frontier | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## Planning Frontier

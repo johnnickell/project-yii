@@ -45,9 +45,8 @@ production-readiness assessment and any later release/deployment authorization s
 - The owner approved EPIC-00004, its four linked TICKETs, and all 18 TASKs. Planning is complete. Use the
   [TASK Board](../../tasks/BOARD.md) to route implementation; each TASK retains its own prerequisites and evidence.
   Do not add layer-only work or assign every operation a TASK merely to mirror the matrix.
-- [WF-006](WF-006-principal-and-authorization-mapping.md) still requires published and verified AccessControl
-  v1.0.0 for stable authority adoption. Record that hold on affected work only; it does not block this handoff
-  or other approved development. Do not substitute unpublished dependencies or add a Symfony dependency.
+- [WF-006](WF-006-principal-and-authorization-mapping.md) approves the User binding for AccessControl v0.13.0.
+  Do not substitute unpublished dependencies or add a Symfony dependency.
 - The linked TICKETs and TASKs trace their scope and verification to the relevant closed decisions. The map is
   closed for planning, not accepted as implemented.
 

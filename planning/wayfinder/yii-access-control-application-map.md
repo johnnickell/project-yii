@@ -64,7 +64,7 @@ requirement TICKETs, vertical implementation TASKs, acceptance journeys, documen
 3. **[Yii ADR and Shared OpenAPI Contract](tickets/WF-003-yii-adr-and-shared-openapi-contract.md) is closed.** The map owner accepted Yii's native HTTP design and private export, supported by the two-operation proof.
 4. **[Yii DB Persistence and Administrator Bootstrap](tickets/WF-004-yii-db-persistence-and-administrator-bootstrap.md) is closed.** The map owner accepted the PostgreSQL persistence, reconciliation, and invitation-led CLI bootstrap boundaries and carried forward implementation checks.
 5. **[Authentication and Account Security](tickets/WF-005-authentication-and-account-security.md) is closed.** The owner accepted the first-slice authentication design, published client refresh behavior and Yii admission order. Runtime verification carries forward.
-6. **[Principal and Authorization Mapping](tickets/WF-006-principal-and-authorization-mapping.md) is closed.** The existing User binding and first-slice authorization design are approved for development. Stable adoption still waits for published and verified AccessControl v1.0.0.
+6. **[Principal and Authorization Mapping](tickets/WF-006-principal-and-authorization-mapping.md) is closed.** The User binding is approved for AccessControl v0.13.0.
 7. **[Messenger, Scheduling, and Mercure Contract](tickets/WF-007-messenger-scheduling-and-mercure-contract.md) is closed.** Full event payloads, private subscription, and credential recovery are agreed. Yii sets general Messenger details during implementation and qualifies its own runtime.
 8. **[Complete HTTP Operation Matrix](tickets/WF-008-complete-http-operation-matrix.md) is closed.** The owner accepted the 36-operation first-slice account API and the explicit non-HTTP dispositions.
 9. **[Published React Foundation Adoption and Full API Console](tickets/WF-009-symfony-client-adoption-and-full-api-console.md) is closed.** The owner accepted the published package, Yii-owned host and session, screen coverage, and build-only assets.
@@ -79,7 +79,7 @@ requirement TICKETs, vertical implementation TASKs, acceptance journeys, documen
 | [WF-003 — Yii ADR and Shared OpenAPI Contract](tickets/WF-003-yii-adr-and-shared-openapi-contract.md) | Prototype | HITL | **Closed** | WF-001, WF-002 | First-slice proofs accepted |
 | [WF-004 — Yii DB Persistence and Administrator Bootstrap](tickets/WF-004-yii-db-persistence-and-administrator-bootstrap.md) | Prototype | HITL | **Closed** | WF-001, WF-002, WF-003 | Persistence boundaries and scratch proofs accepted |
 | [WF-005 — Authentication and Account Security](tickets/WF-005-authentication-and-account-security.md) | Grilling | HITL | **Closed** | WF-003, WF-004 | First-slice design accepted |
-| [WF-006 — Principal and Authorization Mapping](tickets/WF-006-principal-and-authorization-mapping.md) | Grilling | HITL | **Closed** | WF-001, WF-003, WF-004, WF-005 | Planning accepted; stable adoption held for AccessControl v1.0.0 |
+| [WF-006 — Principal and Authorization Mapping](tickets/WF-006-principal-and-authorization-mapping.md) | Grilling | HITL | **Closed** | WF-001, WF-003, WF-004, WF-005 | User binding approved for AccessControl v0.13.0 |
 | [WF-007 — Messenger, Scheduling, and Mercure Contract](tickets/WF-007-messenger-scheduling-and-mercure-contract.md) | Prototype | HITL | **Closed** | WF-002 through WF-006 | Planning accepted; Yii runtime verification carries forward |
 | [WF-008 — Complete HTTP Operation Matrix](tickets/WF-008-complete-http-operation-matrix.md) | Grilling | HITL | **Closed** | WF-001, WF-003, WF-005 through WF-007 | 36 operations and non-HTTP scope accepted |
 | [WF-009 — Published React Foundation Adoption and Full API Console](tickets/WF-009-symfony-client-adoption-and-full-api-console.md) | Grilling | HITL | **Closed** | WF-003, WF-005, WF-007, WF-008 | Host, coverage and build-only assets accepted |
@@ -121,8 +121,7 @@ its four linked requirement TICKETs, and all 18 implementation TASKs. Planning i
   boundaries. Restricted development-UI access follows the owning HTTP/security decisions. A live-reload service is
   a future opt-in extension, not initial scope.
 - WF-001's [audit](research/wf-001-released-package-contract-audit.md) settles installed stable surface accounting,
-  not real persistence/crypto/provider qualification. WF-006's provisional User wiring is approved, but its
-  explicitly public release binding and protected Permission fix still need published v1.0.0 verification.
+  not real persistence/crypto/provider qualification. WF-006 covers the released User binding.
 - Yii API, configured-edge, realtime, and browser acceptance are implementation evidence under WF-010. Local
   contract and journey checks alone do not prove a production deployment or authorize production mail.
 
