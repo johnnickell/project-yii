@@ -45,7 +45,8 @@ account boundary keeps its own bearer challenge, `Allow`, and `Cache-Control: no
 
 ```mermaid
 flowchart TD
-    CLI["Yii Console: confirm mailbox and retain User ID"] --> Bus["Synchronous command bus"]
+    CLI["Yii Console: mailbox and --confirm; retain User ID"] --> Bus["Synchronous command bus"]
+    Config["Yii configuration: typed System attribution"] --> CLI
     Bus --> Handler["AccessControl BootstrapSuperAdmin"]
     Handler --> Guard["PostgreSQL writer fence: check installation, User and catalog"]
     Guard --> Commit["Commit both Roles, pending User, marked invitation and permanent receipt"]
@@ -58,8 +59,8 @@ flowchart TD
 
 | Responsibility | Source |
 | --- | --- |
-| Local admission and output | [`BootstrapSuperAdminCommand`](../../src/Adapter/Console/BootstrapSuperAdminCommand.php) confirms the mailbox, reads configured System attribution and prints the original User ID before dispatch. A failed or interrupted result is not evidence of rollback. |
-| One writer and permanent closure | [`AccountConsoleProvider`](../../src/Adapter/Container/AccountConsoleProvider.php) supplies the public package handler and account repositories on one writer. [`PolicyTransaction`](../../src/Adapter/Persistence/Account/PolicyTransaction.php) acquires the writer fence inside the outermost transaction. [`SqlBootstrapEvidenceRepository`](../../src/Adapter/Persistence/Account/Repository/SqlBootstrapEvidenceRepository.php) refuses prior evidence, pending attempts and occupied Super Admin authority. |
+| Local admission and output | [`BootstrapSuperAdminCommand`](../../src/Adapter/Console/BootstrapSuperAdminCommand.php) takes the mailbox and `--confirm`. [`AccountConsoleProvider`](../../src/Adapter/Container/AccountConsoleProvider.php) supplies the package's typed System attribution. The command prints the original User ID before dispatch. A failed or interrupted result is not evidence of rollback. |
+| One writer and permanent closure | `AccountConsoleProvider` supplies the public package handler and account repositories on one writer. The User write verifies the full expected Roles through the same registered Role repository as the handler. [`PolicyTransaction`](../../src/Adapter/Persistence/Account/PolicyTransaction.php) acquires the writer fence inside the outermost transaction. [`SqlBootstrapEvidenceRepository`](../../src/Adapter/Persistence/Account/Repository/SqlBootstrapEvidenceRepository.php) refuses prior evidence, pending attempts and occupied Super Admin authority. |
 | Delivery and history | [`SqlActivationGrantRepository`](../../src/Adapter/Persistence/Account/Repository/SqlActivationGrantRepository.php) stores the marker, compares complete grant state, and checks fresh PostgreSQL time under the writer fence for a marked replacement. Its bounded scan joins permanent evidence to the original User and original delivery ID; [`DeliverInvitationsCommand`](../../src/Adapter/Console/DeliverInvitationsCommand.php) rechecks that identity and revision before dispatch. There is no Yii resend/retry entry that could silently retarget the worker to a newer invitation. |
 
 ## Cutover and rollback

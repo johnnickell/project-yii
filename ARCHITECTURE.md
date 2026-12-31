@@ -45,11 +45,13 @@ owns page selection, including Not Found, and same-document navigation. Its sess
 owner remains scoped to the workspace. Browser verification still requires a qualified HTTPS origin.
 See [client preparation](docs/account-setup.md#prepare-the-console-assets).
 
-Yii admits the trusted Console operator and supplies the released bootstrap handler with the shared PostgreSQL
-writer. AccessControl owns the eligibility decision and staged writes; Yii owns the fence, storage and permanent
-evidence read. Private Mailpit transport stays separate from the invitation repository. Each account API operation has a single handler method and a responder. Reset issuance dispatches the published
-command on the web container's synchronous bus; the other mutation actions use typed AccessControl lifecycles
-where no equivalent message exists. The console shares one command bus and one policy preview query bus.
+Yii admits the trusted Console operator through a mailbox and `--confirm`. Its provider supplies System attribution
+and composes the released bootstrap handler on the shared PostgreSQL writer. AccessControl owns eligibility and
+staged writes; Yii owns the fence, storage and permanent evidence read. Private Mailpit transport stays separate
+from the invitation repository. Each account API operation has a single handler method and a responder. Reset
+issuance dispatches the published command on the web container's synchronous bus; the other mutation actions
+use typed AccessControl lifecycles where no equivalent message exists. The console shares one command bus and
+one policy preview query bus.
 See [native route decisions and bootstrap responsibilities](docs/engineering/account-routing-and-bootstrap.md)
 for the source-pinned views.
 

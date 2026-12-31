@@ -73,6 +73,13 @@ overwrite an existing file. Keep it private and keep it with the matching databa
 ./bin/exec php -r 'umask(0077); $key = bin2hex(random_bytes(32))."\n"; $file = fopen("var/postgresql.password", "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);'
 ```
 
+For a new installation, prepare the invitation encryption key once. Keep it with the same database and separate
+from its password. This command will not overwrite an existing key. Do not replace the key to fix a failed bootstrap.
+
+```sh
+./bin/exec php -r 'umask(0077); $key = bin2hex(random_bytes(32))."\n"; $file = fopen("var/invitation.key", "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);'
+```
+
 Set `COMPOSE_PROFILES=account` in that checkout's `.env`; repeat `up` and inspect `status` for the same explicit
 selection. PostgreSQL and Mailpit must be healthy before continuing. This does not establish browser readiness.
 
@@ -136,19 +143,16 @@ membership constraint rejects protected Permission assignments outside the reser
 
 ## Invite the first administrator
 
-Use only a trusted local checkout and its private database. Prepare the invitation encryption key once; keep
-it with the database and separate from the PostgreSQL password. Do not replace it to fix a failed attempt.
-Set `var/bootstrap-system.id` to `00000000-0000-0000-0000-000000000000` on its own line. AccessControl only
-accepts this System identity for attribution. It is not an operator credential and cannot grant authority.
+Run this only from a trusted local checkout with a prepared private database. Supply the intended mailbox and
+`--confirm`. Yii supplies the package's System identity for attribution, not as an operator credential or permission.
 
 ```sh
-./bin/exec php -r 'umask(0077); $key = bin2hex(random_bytes(32))."\n"; $file = fopen("var/invitation.key", "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);'
-./bin/console access:bootstrap:admin admin@example.test --confirm-email=admin@example.test
+./bin/console access:bootstrap:admin admin@example.com --confirm
 ```
 
-Use a synthetic mailbox in local verification. The two inputs must match exactly. The command refuses if setup
-has already committed, an administrator already holds the reserved Role, evidence is incomplete, or the catalog
-conflicts. It commits the required catalog entries, one pending User with both managed Roles, one seven-day
+Use a synthetic mailbox in local verification. Without `--confirm`, nothing is written. The command also refuses
+if setup has already committed, an administrator already holds the reserved Role, evidence is incomplete, or the
+catalog conflicts. It commits the required catalog entries, one pending User with both managed Roles, one seven-day
 marked invitation and the permanent receipt together. It prints the original User ID and pending status, not
 the address, credentials, delivery or sign-in.
 

@@ -54,6 +54,16 @@ use Yiisoft\Di\ContainerConfig;
 final class AccountConsoleTest extends AccountDatabaseTestCase
 {
     private const string EMPTY_POLICY = '{"permissions":[],"roles":[],"referenced_permission_ids":[]}';
+    private const string BOOTSTRAP_POLICY = <<<'JSON'
+        {
+            "permissions": [],
+            "roles": [
+                {"id": "83df57ea-2dac-43b2-b79f-0986ca59a198", "name": "ROLE_USER", "permission_ids": []},
+                {"id": "92c09e4b-59a7-40e2-aa6c-89837ab30d76", "name": "ROLE_SUPER_ADMIN", "permission_ids": []}
+            ],
+            "referenced_permission_ids": []
+        }
+        JSON;
 
     /**
      * Refuses writes before looking up the schema or dispatching the command
@@ -156,9 +166,7 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
     {
         $provider = new AccountConsoleProvider(static fn (string $path): string => match ($path) {
             'var/postgresql.password' => str_repeat('a', 64),
-            'config/account-policy.json' => (string) file_get_contents(
-                dirname(__DIR__, 4).'/config/account-policy.json'
-            ),
+            'config/account-policy.json' => self::BOOTSTRAP_POLICY,
             default => 'fixture migration',
         }, 'https://yii.example.test');
         $container = new Container(ContainerConfig::create()->withProviders([$provider]));

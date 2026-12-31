@@ -6,6 +6,8 @@ namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\PendingAccountUser;
+use App\Adapter\Persistence\Account\Repository\SqlPermissionRepository;
+use App\Adapter\Persistence\Account\Repository\SqlRoleRepository;
 use App\Adapter\Persistence\Account\Repository\SqlUserRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
@@ -83,7 +85,11 @@ final class SqlUserRepositoryTest extends AccountDatabaseTestCase
         $sql->method('queryAll')->willReturnOnConsecutiveCalls([$current], []);
         $sql->expects($result ? self::exactly(2) : self::never())->method('insert')->willReturnSelf();
 
-        self::assertSame($result, new SqlUserRepository(new AccountSql($db))->addWithRoleAssignments($user, [$role]));
+        $writer = new AccountSql($db);
+        $catalog = $case === 'no catalog' ? null : new SqlRoleRepository($writer, new SqlPermissionRepository($writer));
+        $users = new SqlUserRepository($writer, $catalog);
+
+        self::assertSame($result, $users->addWithRoleAssignments($user, [$role]));
     }
 
     /** @return iterable<string, array{string, bool}> */
@@ -92,6 +98,7 @@ final class SqlUserRepositoryTest extends AccountDatabaseTestCase
         yield 'valid assignment' => ['valid', true];
         yield 'stale Role' => ['stale', false];
         yield 'wrong assignments' => ['wrong assignment set', false];
+        yield 'no writer catalog' => ['no catalog', false];
     }
 
     /**

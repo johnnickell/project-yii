@@ -35,6 +35,7 @@ use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\Pre
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\Service\ManagedPolicyPlanner;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\ExpirePasswordResetDeliveryHandler;
+use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
@@ -56,7 +57,7 @@ use Yiisoft\Di\ServiceProviderInterface;
 /**
  * Class AccountConsoleProvider
  *
- * Registers only local account policy, first-administrator and credential delivery console commands.
+ * Registers only local account policy, Super Admin bootstrap and credential delivery console commands.
  */
 final readonly class AccountConsoleProvider implements ServiceProviderInterface
 {
@@ -87,11 +88,9 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                     fn (string $name): string|false => ($this->readFile)('config/account-migrations/'.$name)
                 )),
             AccountPolicyCommand::class        => $this->policyCommand(...),
-            BootstrapSuperAdminCommand::class  => fn (SynchronousCommandBus $commands): BootstrapSuperAdminCommand =>
-                new BootstrapSuperAdminCommand(
-                    $commands,
-                    fn (): string|false => ($this->readFile)('var/bootstrap-system.id')
-                ),
+            BootstrapSuperAdminCommand::class  => static fn (
+                SynchronousCommandBus $commands
+            ): BootstrapSuperAdminCommand => new BootstrapSuperAdminCommand($commands, SystemId::generate()),
             EventDispatcher::class             => ServiceAwareEventDispatcher::class,
             DeliverInvitationsCommand::class   => $this->deliveryCommand(...),
             ...$this->commandHandlerDefinitions(),
@@ -145,7 +144,10 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
             ]),
             UtcClock::class                           => UtcClock::class,
             SqlActivationGrantRepository::class       => SqlActivationGrantRepository::class,
-            SqlUserRepository::class                  => SqlUserRepository::class,
+            SqlUserRepository::class                  => static fn (
+                AccountSql $sql,
+                SqlRoleRepository $catalog
+            ): SqlUserRepository => new SqlUserRepository($sql, $catalog),
             SqlPermissionRepository::class            => SqlPermissionRepository::class,
             SqlRoleRepository::class                  => SqlRoleRepository::class,
             SqlManagedPolicyUserRepository::class     => SqlManagedPolicyUserRepository::class,

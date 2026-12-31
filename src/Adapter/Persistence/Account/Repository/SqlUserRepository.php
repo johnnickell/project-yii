@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Account\Repository;
 
+use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\PendingAccountUser;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -26,6 +27,16 @@ use LogicException;
  */
 final readonly class SqlUserRepository extends SqlManagedPolicyUserRepository
 {
+    /**
+     * Constructs SqlUserRepository
+     *
+     * Initial Role assignments require the same-writer catalog.
+     */
+    public function __construct(AccountSql $sql, private ?SqlRoleRepository $catalog = null)
+    {
+        parent::__construct($sql);
+    }
+
     /** @inheritDoc */
     public function getByEmail(EmailAddress $email): ?User
     {
@@ -63,9 +74,8 @@ final readonly class SqlUserRepository extends SqlManagedPolicyUserRepository
             return false;
         }
 
-        $catalog = new SqlRoleRepository($this->sql, new SqlPermissionRepository($this->sql));
         foreach ($expectedRoles as $role) {
-            if (!$catalog->validateCurrent($role)) {
+            if ($this->catalog?->validateCurrent($role) !== true) {
                 return false;
             }
         }

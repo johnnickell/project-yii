@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Adapter\Console;
 
-use Closure;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\Bootstrap\Command\BootstrapSuperAdmin;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -31,12 +30,10 @@ final class BootstrapSuperAdminCommand extends Command
 
     /**
      * Constructs BootstrapSuperAdminCommand
-     *
-     * @phpstan-param Closure(): (string|false) $readSystemId
      */
     public function __construct(
         private readonly SynchronousCommandBus $commands,
-        private readonly Closure $readSystemId
+        private readonly SystemId $systemId
     ) {
         parent::__construct(self::NAME);
     }
@@ -61,16 +58,16 @@ final class BootstrapSuperAdminCommand extends Command
     {
         $this->setDescription('Prepare one pending Super Admin; does not send mail.')
             ->addArgument('email', InputArgument::REQUIRED, 'Administrator mailbox')
-            ->addOption('confirm-email', null, InputOption::VALUE_REQUIRED, 'Repeat the intended mailbox');
+            ->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm bootstrap for the specified mailbox');
     }
 
     /** @inheritDoc */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $address = $input->getArgument('email');
-        if ($output->isSilent() || !is_string($address) || $input->getOption('confirm-email') !== $address) {
+        if ($output->isSilent() || !is_string($address) || $input->getOption('confirm') !== true) {
             $output->writeln(
-                'Repeat the exact mailbox with --confirm-email to authorize bootstrap.',
+                'Use --confirm to authorize bootstrap for the specified mailbox.',
                 OutputInterface::VERBOSITY_QUIET
             );
 
@@ -86,17 +83,9 @@ final class BootstrapSuperAdminCommand extends Command
         }
 
         try {
-            $systemId = SystemId::fromString(trim((string) ($this->readSystemId)()));
             $userId = UserId::generate();
-        } catch (Throwable) {
-            $output->writeln('Check var/bootstrap-system.id before bootstrap.', OutputInterface::VERBOSITY_QUIET);
-
-            return self::FAILURE;
-        }
-
-        $output->writeln('Bootstrap User ID: '.$userId->toString(), OutputInterface::VERBOSITY_QUIET);
-        try {
-            $this->commands->execute(new BootstrapSuperAdmin($systemId, $userId, $email));
+            $output->writeln('Bootstrap User ID: '.$userId->toString(), OutputInterface::VERBOSITY_QUIET);
+            $this->commands->execute(new BootstrapSuperAdmin($this->systemId, $userId, $email));
         } catch (StateConflict) {
             $output->writeln(
                 'Super Admin bootstrap refused. Check installation eligibility and policy.',
@@ -106,7 +95,7 @@ final class BootstrapSuperAdminCommand extends Command
             return self::FAILURE;
         } catch (Throwable) {
             $output->writeln(
-                'Bootstrap unconfirmed. Inspect this User ID before retrying. Check storage and invitation key.',
+                'Bootstrap unconfirmed. Check storage and the invitation key. Inspect any User ID before retrying.',
                 OutputInterface::VERBOSITY_QUIET
             );
 
