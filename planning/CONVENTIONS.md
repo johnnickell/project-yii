@@ -38,13 +38,11 @@ phase, pending decision/owner. Keep Wayfinder inventory/frontier pointers curren
 not another backlog or proof of delivery. Preserve generated sections and all historical decisions.
 
 Routing sources: [TASK Board](tasks/BOARD.md), [Wayfinder inventory](wayfinder/README.md), [Roadmap](ROADMAP.md).
-Provider `next` and `build` are explicit-only skills (`disable-model-invocation: true`), even if absent from the
-automatic skill list. Confirm them through supplied metadata or the operator-supplied provider
-`.pi/skills/<name>/SKILL.md`; never guess a private installation, copy/install a skill or execute a recommendation.
+Use the supplied shared skills. A recommendation grants no permission to execute.
 For unimplemented/ongoing work or confirmed repairs recommend `/skill:build TASK-NNNNN`; an explicit
 implementation-only request uses `work`. Completed implementation awaiting acceptance routes to independent
 `review`; accepted work to applicable `qa`, then authorized `land`. Unknown/stale report identity needs its evidence
-owner's reconciliation, not a guessed verdict. Preserve the current checkout, ledger and consumed repair allowance.
+owner's reconciliation, not a guessed verdict. Preserve the current checkout, matching evidence and operator limits.
 
 Project Yii owns its planning. Individual records own scope, status, dependencies, and priority; generated
 indexes, child tables, the TASK Board, and Roadmap tables are projections, not additional status authorities.
@@ -63,7 +61,7 @@ TASK-00014's former mechanism, and canonical independent reports. A TASK `pr` is
 merge proof. Human merge remains separate; preserve open-PR remote heads. Planning checks and `--write` stay
 offline; routing does not query historical PRs or dispatch delivery.
 
-Land also owns eligible local Git/Docker/storage retirement through the bound `fight_project` tool. Verify
+Land also owns eligible local Git/Docker/storage retirement through `fight-project project-yii down TASK-NNNNN`. Verify
 its exact publication and retirement outcome; preserve main, external storage, remote heads and base-owned
 evidence. Resume only missing effects on the original installation. Do not add engine-wide checks, peer
 reader scans, post-exit watchers or tracked updates to certify later success.
@@ -218,7 +216,7 @@ For new runs resolve the canonical base through Git common-directory and registe
 
 | Base-owned ignored path | Owner / purpose |
 | --- | --- |
-| `.runs/build/<TASK-ID>/` | Build coordinator context, ledger, active lock and unique attempts |
+| `.runs/build/<TASK-ID>/` | Historical Build evidence when available |
 | `.runs/reviews/<TASK-ID>/review.md` | Independent Reviewer only; canonical latest verdict, preserved history |
 | `.runs/qa/<TASK-ID>/qa.md` | Independent QA only; canonical disposition, unique `runs/<run-id>/` evidence |
 | `.runs/tasks/<TASK-ID>/runs/<run-id>/` | Work, checks, Land and other delivery evidence, including [detached build logs and exit files](../docs/engineering/LOCAL_TOOLING.md#record-a-detached-build) |

@@ -21,8 +21,7 @@ These are source locators relative to the resolved provider root, not paths insi
 | Engineering defaults and focused quality checks | `docs/engineering/STANDARDS.md`, `docs/engineering/QUALITY.md` |
 | Implementation and readable next-step handoffs | `docs/engineering/EXECUTION.md`, `docs/engineering/HANDOFFS.md` |
 | Independent acceptance, behavioral QA and publication | `docs/engineering/REVIEW.md`, `docs/engineering/QA.md`, `docs/engineering/LANDING.md` |
-| Coordination, roles and evidence layout | `.pi/skills/build/SKILL.md`, `docs/engineering/TEAM.md`, `docs/engineering/SCRATCH.md` |
-| Native workflow selection and authority | `harness/pi/WORKFLOW_RULE.md` |
+| Coordination, roles and evidence layout | `skills/build/SKILL.md`, `docs/engineering/TEAM.md`, `docs/engineering/SCRATCH.md` |
 
 Follow the owning skill's references on demand, not a mandatory preload of every checklist. A missing optional
 profile/CONTEXT alone is not a blocker. For a missing required skill, template or source, name the exact logical
@@ -150,19 +149,16 @@ and use the verified base throughout. If binding fails or the live default, poli
 publication and report the conflict. Do not fall back to a stale `origin/HEAD` or silently retarget the PR.
 
 Use the provider's `PROJECT_ENVIRONMENTS.md` retirement procedure for managed Yii runs. Publication, document
-synchronization and eligible local retirement are separate obligations. Record exact publication before the
-bound `down`; inspect and retain its outcome. Repeat only missing effects on the saved installation from
+synchronization and eligible local retirement are separate obligations. Record exact publication before
+`fight-project project-yii down TASK-NNNNN`; inspect and retain its outcome. Repeat only missing effects on the saved installation from
 outside the selected checkout. Do not add another inventory, peer or reader check, dependency purge or
 Worktrunk teardown hook. Existing legacy operations and private Human QA remain on their original procedure.
 Verified merged cleanup-only needs no metadata correction PR or repeated acceptance gate.
 
 ## Skill entry points and boundaries
 
-Use supplied skill/package metadata to locate `.pi/skills/<name>/SKILL.md` at the provider. Skills are guidance,
-not permissions. Load the full skill when invoked; recommendations only need its available synopsis/binding.
-`next` and `build` have `disable-model-invocation: true`: explicit operator commands are supported even when
-omitted from the automatic skill list. If not discoverable, ask for the owning skill's supplied location or
-operator-authorized one-process `--skill` loading; do not copy/install it or silently invoke it.
+Resolve shared skills and their references from the supplied Fight Agent OS skill directory.
+Use this repository's instructions, TASK, checkout, base, commands and publication limits.
 
 | Category | Target-bound handoff / stop boundary |
 | --- | --- |
@@ -183,19 +179,12 @@ Resolve the canonical base through Git common-directory and registered-worktree 
 or guessed directory. The [local evidence layout](../CONVENTIONS.md#execution-evidence) supersedes the old dated
 coordinate-build rule **for new runs only**. Never relocate, delete or rewrite historical/in-flight evidence to
 conform. Work, Build, Sync and Land reuse exact selections and follow the [local layout and rollout rules](../../docs/engineering/LOCAL_TOOLING.md#select-the-checkout).
-Keep generated runtime at its pinned path and reports in canonical `.runs/`. Work and Land append to the exact
-TASK run named by the Build/Sync ledger. A fresh session starts from the canonical base and that ledger, not
-from a retired checkout, a direct TASK folder or a separate Land tree. If the ledger or handoff is missing,
-unreadable or names a different subject, stop and ask its owner; keep older evidence readable in place.
-Preserve another owner's reports and unrelated checkout changes.
+Keep generated runtime at its selected path and matching handoffs and reports under canonical `.runs/`.
+Resume pending runtime operations with the original installation. Preserve historical records in place.
 
-To adopt the compatible provider, follow `harness/pi/README.md#install` in the reviewed Agent OS provider.
-For the standard personal install, use its `./bin/install-harness` and `./bin/install-harness --check`; for a
-user-managed local package, use the provider's documented Pi install path. Confirm that the fresh process
-loads one intended Fight engine and resolves the owning skills from the reviewed provider. Let existing
-sessions finish or resume on their original installation and run. Verify the installed Work/Build/Sync/Land
-paths on a disposable project before rollout; upstream source acceptance alone is not live qualification.
-Do not copy provider skills into Yii, reinstall a live worker or update the allocation default as part of a TASK.
+Check the registered checkout, exact revision, active writers and matching evidence before resuming.
+Use fresh agents or direct handoffs for independent Standards and Spec reviews, then independent QA.
+A failed launch supplies no verdict. Start the missing assessment directly without a dispatcher or session receipt.
 
 New TASK branches start at `develop` as `feature/task-NNNNN-<slug>` after explicit main-checkout versus isolated
 worktree choice; preserve an existing authorized branch. Follow [local completion](../CONVENTIONS.md#automatic-parent-completion)
@@ -217,14 +206,8 @@ never dispatches a stage.
   and affected QA. An explicit Land invocation authorizes its bounded publication, not approval, merge, force
   push, archive, release or deployment. Work/Review/QA alone never imply publication authority.
 - **Build coordination:** explicit invocation delegates those stages, owned commits, non-force push/PR and suitable
-  sanitized capture uploads for one TASK, not implementation by the coordinator or self-acceptance. Use the provider's
-  `fight_build_stage` for each fresh role, including repairs and cleanup-only Land. If unavailable, hold that stage.
-  Preserve the private base-owned `.runs/build/<TASK-ID>/` ledger/active lock.
-  Record authority, checkout, exact pinned per-role models/thinking, sessions, reports, effects and continuation.
-  Default allowance is five shared repair cycles (explicit positive allowance at most ten). Initial implementation
-  is not a repair. Record consumption before repair; QA failure, fresh directories or resume never reset it.
-  Reuse the original ledger/pins; reconcile uncertain child liveness before continuation. Exhaustion needs human
-  authority; evidence recovery does not consume a repair but unchanged failures are a prerequisite hold.
+  sanitized capture uploads for one TASK. Preserve operator limits and hand off the exact revision,
+  authority and matching evidence. The implementer cannot grant independent acceptance.
 
 Run focused owning checks, refresh authorized planning with `./bin/planning-check --write`, validate read-only,
 run `git diff --check` and the full current `./bin/build` before each commit/PR. Use AGENTS' screen/log/exit-file
@@ -250,18 +233,3 @@ PASS or N/A. Record the unverified behavior, impact, missing prerequisite, owner
 independent checks that remain authorized. Ask the responsible owner for a prerequisite or decision, not for a
 test result. Resume verification in QA after resolution. This rule grants no access and does not replace required
 HTTPS, supplier proof, product or rollout decisions, independent Review, or human merge.
-
-## Pi and optional harness capabilities
-
-Harness installation and skill discovery are separate. The provider harness manifest may supply extensions but
-not skills; no project-local `.pi/` copy is required. Resolve actual available skills from supplied metadata,
-configured resources or explicit operator paths. Consult the installed Pi documentation for the active version
-(`skills.md`, `packages.md`, `configuration.md`, `cli.md`, `security.md`; lifecycle: `extensions.md`, `json.md`).
-Pi discovers context from its agent/working/parent directories, not arbitrary nested directories merely because
-an agent reads their files. Follow explicit local references such as `planning/agents/`; do not assume auto-load.
-
-Check `fight_workflow_status` or `/fight-workflow` for the selected skill, effect, TASK, mode and bound checkout.
-Build requires the same TASK in default mode. When the checkout is unbound, pass the chosen registered checkout.
-Inspect the skill and effect because Build and Sync both report phase `qa`. Preserve the operator’s tool policy
-and OS permissions. A fresh role gets its own context. A workflow status or observer pane alone cannot establish
-a child’s execution, actual model identity or independent Review/QA verdict.

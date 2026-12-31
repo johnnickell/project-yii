@@ -24,7 +24,7 @@ For execution or substantive planning changes, load the applicable guidance belo
 path above takes precedence over broad orientation reads; it does not waive engineering or delivery rules.
 
 For managed Docker, isolated worktrees, scoped retirement and build evidence, follow
-[local tooling](docs/engineering/LOCAL_TOOLING.md). Bound workers use `fight_project` for lifecycle operations.
+[local tooling](docs/engineering/LOCAL_TOOLING.md). Use `fight-project project-yii <action> TASK-NNNNN` for lifecycle operations.
 `./bin/build` validates planning offline and executes selected application checks fresh.
 
 For local ingress changes, follow [Yii's preview and retirement safeguards](docs/engineering/LOCAL_TOOLING.md#automatic-local-domain-registration).
@@ -48,7 +48,7 @@ Yii owns its configuration-provider composition, DI bindings, HTTP and console e
 ## Run and Worktree Isolation
 
 For new runs, use the [canonical base-owned evidence layout](planning/CONVENTIONS.md#execution-evidence):
-`.runs/build/<TASK-ID>/`, `.runs/reviews/<TASK-ID>/`, `.runs/qa/<TASK-ID>/` and `.runs/tasks/<TASK-ID>/runs/`.
+`.runs/reviews/<TASK-ID>/`, `.runs/qa/<TASK-ID>/` and `.runs/tasks/<TASK-ID>/runs/`.
 Preserve historical and already-started evidence in place. `.runs/` is gitignored and must never be staged.
 Select or reuse an exact registered checkout under the [local layout rules](docs/engineering/LOCAL_TOOLING.md#select-the-checkout).
 Keep generated runtime with that layout; never infer a move from the current allocation default.
