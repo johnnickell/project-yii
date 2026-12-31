@@ -19,7 +19,7 @@ To use <http://localhost:8088/> for the local React document shell, set `PROJECT
 ## Commands
 
 - `./bin/console list` runs the Yii-native console. See [account setup](docs/account-setup.md) for explicit
-  PostgreSQL migrations, managed policy, first-administrator recovery, and manual invitation and password-reset
+  PostgreSQL migrations, managed policy, local Super Admin setup, and separate invitation and password-reset
   delivery to local Mailpit.
 - `./bin/phpunit` runs all configured PHPUnit suites in the running application container; pass `--testsuite Unit`
   for a focused run.

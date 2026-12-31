@@ -2,11 +2,9 @@
 
 ## Current release priority
 
-Implement [BootstrapSuperAdmin](tasks/00051-TASK.md) with Common v2.2.0 and AccessControl v0.13.0.
-Use the approved [User binding](wayfinder/tickets/WF-006-principal-and-authorization-mapping.md).
-Check Yii's native command and integration during implementation. No separate qualification TASK is needed.
-
-After bootstrap, [use the shared validation exporter](tasks/00056-TASK.md) for existing account forms.
+[Use the shared validation exporter](tasks/00056-TASK.md) for existing account forms.
+[TASK-00051](tasks/00051-TASK.md) verified the atomic Yii Console bootstrap with Common v2.2.0,
+AccessControl v0.13.0 and the approved [User binding](wayfinder/tickets/WF-006-principal-and-authorization-mapping.md).
 
 Follow the [AccessControl feature sequence](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
 one operation at a time through v1.0.0. Next come invitations and activation. Create work only for a real gap.
@@ -25,7 +23,7 @@ Use the [current release priority](#current-release-priority).
 | 1 | [EPIC-00003](epics/00003-EPIC.md) | Adopt Shared Standards and Current Stable Fight Packages | — | done | — | — |
 | — | [EPIC-00001](epics/00001-EPIC.md) | Governed Yii Starter Foundation | — | done | — | — |
 | — | [EPIC-00002](epics/00002-EPIC.md) | Maintained Yii Package Composition and Quality | — | done | — | — |
-| — | [EPIC-00004](epics/00004-EPIC.md) | Production-Ready Yii AccessControl Starter — Human Accounts and Administration | — | ready-for-agent | — | — |
+| — | [EPIC-00004](epics/00004-EPIC.md) | Production-Ready Yii AccessControl Starter — Human Accounts and Administration | — | done | — | — |
 <!-- /planning:epics -->
 
 ## Current execution
@@ -33,7 +31,7 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Active Work | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | in-progress | — |
+| Ready Frontier | [TASK-00056](tasks/00056-TASK.md) | Use Fight Common for Yii account input and form validation | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## Planning Frontier

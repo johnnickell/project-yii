@@ -22,13 +22,13 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 <!-- planning:next -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Active Work | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | in-progress | — |
+| Ready Frontier | [TASK-00056](00056-TASK.md) | Use Fight Common for Yii account input and form validation | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
 
-Implement [TASK-00051](00051-TASK.md) with Common v2.2.0 and AccessControl v0.13.0.
-See the [release plan](../ROADMAP.md#current-release-priority) and [earlier decisions](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/BOARD.md).
+Follow the [current release priority](../ROADMAP.md#current-release-priority).
+See [earlier decisions](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/tasks/BOARD.md).
 
 ## Wayfinder Review
 
@@ -37,23 +37,21 @@ The [prior decisions](https://github.com/johnnickell/project-yii/blob/b3294a2a2c
 ## Active Work
 
 <!-- planning:active -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 10 | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | in-progress | [TASK-00003](00003-TASK.md) | — |
+None.
 <!-- /planning:active -->
 
 ## Ready Frontier
 
 <!-- planning:ready -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 11 | [TASK-00056](00056-TASK.md) | Use Fight Common for Yii account input and form validation | — | ready-for-agent | [TASK-00051](00051-TASK.md) | — |
 <!-- /planning:ready -->
 
 ## Waiting
 
 <!-- planning:waiting -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 11 | [TASK-00056](00056-TASK.md) | Use Fight Common for Yii account input and form validation | — | ready-for-agent | [TASK-00051](00051-TASK.md) | — |
+None.
 <!-- /planning:waiting -->
 
 ## Needs Info
@@ -101,6 +99,7 @@ None.
 | 4 | [TASK-00020](00020-TASK.md) | Change or Recover a Password | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00019](00019-TASK.md) | https://github.com/johnnickell/project-yii/pull/46 |
 | 4 | [TASK-00041](00041-TASK.md) | Keep Yii run evidence in its owning workspace | — | done | [TASK-00040](00040-TASK.md) | https://github.com/johnnickell/project-yii/pull/55 |
 | 6 | [TASK-00003](00003-TASK.md) | Qualify Common 2 and AccessControl together in Yii | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | done | — | https://github.com/johnnickell/project-yii/pull/71 |
+| 10 | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | done | [TASK-00003](00003-TASK.md) | https://github.com/johnnickell/project-yii/pull/84 |
 | — | [TASK-00001](00001-TASK.md) | Establish the Governed Yii Starter Foundation | [TICKET-00001 — Yii Starter Product and Walking-Slice Acceptance](../tickets/00001-TICKET.md) | done | — | — |
 | — | [TASK-00002](00002-TASK.md) | Adopt Fight Common 1.2 | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | done | [TASK-00004](00004-TASK.md) | — |
 | — | [TASK-00004](00004-TASK.md) | Establish the Yii Complete Platform Profile | [TICKET-00002 — Fight Common Version Adoption and Yii Quality](../tickets/00002-TICKET.md) | done | — | — |
