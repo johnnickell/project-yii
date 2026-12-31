@@ -8,6 +8,8 @@ sequence](account-console-flow.md) for sign-in and recovery at its own revision.
 
 Arrows show request flow or the selected outcome. The browser selects a page only after it receives the shell or follows an in-shell link.
 
+**Existing implementation:** [`cd7b95f12601d5edcb28edb9774b91a36785c11c`][implementation-source].
+
 ```mermaid
 flowchart TD
     Request["HTTP request"] --> Edge["Nginx: serve existing static files"]
@@ -28,6 +30,10 @@ flowchart TD
     Shell -->|GET shell 200| Pages["React Router: matched page or Not Found"]
     Link["Same-origin in-shell navigation"] --> Pages
 ```
+
+The routing and validation views describe the same source revision; this documentation update does not change
+that code. Relative links follow the version of this page you're reading. To inspect the pinned source, open the
+revision link or run `git show REVISION:PATH` with that revision and a repository-relative file path.
 
 | Decision | Source |
 | --- | --- |
@@ -50,6 +56,8 @@ Commit the generated files in `resources/validations/` and ship them outside the
 checks the export without rewriting it. [Directory configuration](../../config/validations.php) is shared by
 [the script](../../scripts/validations.php) and the web application.
 
+**Existing implementation:** [`cd7b95f12601d5edcb28edb9774b91a36785c11c`][implementation-source].
+
 ```mermaid
 flowchart LR
     Routes["Yii registered Actions, any HTTP method"] --> Export["Fight Common exporter: named Validation only"]
@@ -63,6 +71,8 @@ Common keeps unnamed declarations and server-only rules out of the export.
 for an admitted read, or `404` for an invalid or unknown form name. It does not compute rules or consult account
 services. Account Actions keep their own declarations and separate credential policy. Submission admission and
 server-side validation still apply.
+
+[implementation-source]: https://github.com/johnnickell/project-yii/tree/cd7b95f12601d5edcb28edb9774b91a36785c11c
 
 ## Atomic Super Admin bootstrap
 
