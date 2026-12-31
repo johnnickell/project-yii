@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Adapter\Http\Account\AccountOperation;
 use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\ApiOperation;
 use Yiisoft\Router\RouteCollection;
 
 /**
@@ -129,7 +129,7 @@ function accountDocument(RouteCollection $routes): array
             throw new RuntimeException('An account route does not target one action handle.');
         }
 
-        $metadata = new ReflectionMethod($action[0], 'handle')->getAttributes(AccountOperation::class);
+        $metadata = new ReflectionMethod($action[0], 'handle')->getAttributes(ApiOperation::class);
         $operation = ($metadata[0] ?? throw new RuntimeException('Missing account OpenAPI operation.'))->newInstance();
         $seen[$id] = true;
         $result = $operation->result;

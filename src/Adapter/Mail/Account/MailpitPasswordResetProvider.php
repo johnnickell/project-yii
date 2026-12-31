@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Mail\Account;
 
-use App\Adapter\Account\AccountOrigin;
+use App\Adapter\HttpsOrigin;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\PasswordResetDeliveryClaim;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
@@ -42,7 +42,7 @@ final readonly class MailpitPasswordResetProvider implements CredentialDeliveryP
         string|false $origin,
         private PasswordResetDeliveryClaim $deliveryClaim
     ) {
-        if (!AccountOrigin::isValid($origin)) {
+        if (!HttpsOrigin::isValid($origin)) {
             throw new LogicException('Set the verified local HTTPS origin before reset delivery.');
         }
 

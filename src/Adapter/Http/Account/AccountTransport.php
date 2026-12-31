@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Account;
 
-use App\Adapter\Account\AccountOrigin;
+use App\Adapter\Http\BrowserAdmission;
 use Fight\Common\Application\Error\Exception\InvalidInput;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use LogicException;
@@ -14,7 +14,7 @@ use SensitiveParameter;
 /**
  * Class AccountTransport
  *
- * Checks the direct browser origin and issues a short-lived, nonce-bound CSRF proof.
+ * Checks account mutation transport and issues a short-lived, nonce-bound CSRF proof.
  */
 final readonly class AccountTransport
 {
@@ -38,50 +38,6 @@ final readonly class AccountTransport
     public static function newNonceCookie(#[SensitiveParameter] string $nonce): string
     {
         return self::NONCE_COOKIE.'='.$nonce.self::COOKIE_SCOPE;
-    }
-
-    /**
-     * Rejects unverified transport before dispatch and never uses forwarding headers as authority
-     */
-    public function assertOrigin(ServerRequestInterface $request): void
-    {
-        $uri = $request->getUri();
-        if (
-            !AccountOrigin::isValid($this->origin)
-            || $uri->getScheme() !== 'https'
-            || 'https://'.$uri->getAuthority() !== $this->origin
-            || $request->getHeader('Host') !== [$uri->getAuthority()]
-            || ($request->hasHeader('Origin') && $request->getHeader('Origin') !== [$this->origin])
-            || $request->hasHeader('Access-Control-Request-Method')
-        ) {
-            throw new PermissionDenied();
-        }
-
-        foreach (array_keys($request->getHeaders()) as $name) {
-            $untrusted = '/\A(?:forwarded|x-forwarded-.*|x-original-.*|x-http-method.*|x-method-override)\z/i';
-            if (preg_match($untrusted, $name) === 1) {
-                throw new PermissionDenied();
-            }
-        }
-    }
-
-    /**
-     * Checks a bodyless account read after shared admission
-     */
-    public function assertRead(ServerRequestInterface $request): void
-    {
-        $this->assertFetchMetadata($request);
-        if ($request->getMethod() !== 'GET') {
-            throw new PermissionDenied();
-        }
-
-        if (
-            str_contains($request->getRequestTarget(), '?')
-            || $request->hasHeader('Content-Type')
-            || $request->getBody()->read(1) !== ''
-        ) {
-            throw new InvalidInput();
-        }
     }
 
     /**
@@ -118,7 +74,7 @@ final readonly class AccountTransport
      */
     public function assertJsonMutation(#[SensitiveParameter] ServerRequestInterface $request): void
     {
-        $this->assertFetchMetadata($request);
+        BrowserAdmission::assertFetchMetadata($request);
         $types = $request->getHeader('Content-Type');
         if (
             $request->getMethod() !== 'POST' || $request->getHeader('Origin') !== [$this->origin]
@@ -169,27 +125,5 @@ final readonly class AccountTransport
         $mac = hash_hmac('sha256', 'yii-csrf-v1|'.$this->origin.'|'.$nonce.'|'.$expires, $this->key);
 
         return ['proof' => $expires.'.'.$mac, 'expires_at' => $expires];
-    }
-
-    /**
-     * Checks optional browser provenance without treating missing metadata as proof
-     */
-    private function assertFetchMetadata(ServerRequestInterface $request): void
-    {
-        $allowed = [
-            'Sec-Fetch-Site' => ['same-origin'],
-            'Sec-Fetch-Mode' => ['cors', 'same-origin'],
-            'Sec-Fetch-Dest' => ['empty']
-        ];
-        foreach ($allowed as $name => $values) {
-            $header = $request->getHeader($name);
-            if ($header !== [] && (count($header) !== 1 || !in_array($header[0], $values, true))) {
-                throw new PermissionDenied();
-            }
-        }
-
-        if ($request->hasHeader('Sec-Fetch-User')) {
-            throw new PermissionDenied();
-        }
     }
 }

@@ -58,7 +58,7 @@ final class AccountMutationInputTest extends TestCase
         $proof = self::transport()->proof($nonce, time())['proof'];
         $request = $this->request($body, ['X-CSRF-Proof' => $proof]);
         $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
-            'app.account_origin'   => self::ORIGIN,
+            'app.browser_origin'   => self::ORIGIN,
             'app.account_csrf_key' => str_repeat('ab', 32)
         ]);
 
@@ -109,7 +109,7 @@ final class AccountMutationInputTest extends TestCase
     {
         foreach (['password-reset', 'password-reset/complete'] as $operation) {
             $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
-                'app.account_origin'   => self::ORIGIN,
+                'app.browser_origin'   => self::ORIGIN,
                 'app.account_csrf_key' => str_repeat('ab', 32)
             ]);
             $request = $this->request('{', ['X-CSRF-Proof' => 'missing']);

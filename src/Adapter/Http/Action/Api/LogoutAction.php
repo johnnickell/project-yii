@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api;
 
-use App\Adapter\Http\Account\AccountOperation;
+use App\Adapter\Http\ApiOperation;
 use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
@@ -39,7 +39,7 @@ final readonly class LogoutAction
     /**
      * Ends the presented session without disclosing whether it existed
      */
-    #[AccountOperation('Sign out', null, [400, 403, 409, 429], [200, 409, 500])]
+    #[ApiOperation('Sign out', null, [400, 403, 409, 429], [200, 409, 500])]
     #[Validation]
     public function handle(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {

@@ -22,7 +22,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 <!-- planning:next -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00056](00056-TASK.md) | Use Fight Common for Yii account input and form validation | ready-for-agent | — |
+| Ready Frontier | [TASK-00056](00056-TASK.md) | Use Fight Common for Yii form validation | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
@@ -45,7 +45,7 @@ None.
 <!-- planning:ready -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 11 | [TASK-00056](00056-TASK.md) | Use Fight Common for Yii account input and form validation | — | ready-for-agent | [TASK-00051](00051-TASK.md) | — |
+| 11 | [TASK-00056](00056-TASK.md) | Use Fight Common for Yii form validation | — | ready-for-agent | [TASK-00051](00051-TASK.md) | — |
 <!-- /planning:ready -->
 
 ## Waiting

@@ -2,14 +2,15 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Middleware\Account;
+namespace App\Adapter\Http\Middleware;
 
-use App\Adapter\Http\Account\AccountTransport;
-use App\Adapter\Http\Responder\Api\AccountResponse;
+use App\Adapter\Http\Responder\Api\ApiResponseData;
+use App\Adapter\HttpsOrigin;
 use Fight\Common\Adapter\Http\Error\SafeHttpErrorPolicy;
 use Fight\Common\Adapter\Http\Error\SafeHttpMetadata;
 use Fight\Common\Adapter\Http\Error\SafeHttpPresentation;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -18,30 +19,45 @@ use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
- * Class AccountApiBoundary
+ * Class ApiBoundary
  *
  * Applies shared API transport admission without changing the legacy HTML stack.
  */
-final readonly class AccountApiBoundary implements MiddlewareInterface
+final readonly class ApiBoundary implements MiddlewareInterface
 {
     /**
-     * Constructs AccountApiBoundary
-     *
-     * Constructs the configured API boundary.
+     * Constructs ApiBoundary
      */
     public function __construct(
-        private AccountTransport $transport,
+        private string|false $origin,
         private JSendResponseFactory $responses,
         private LoggerInterface $logger
     ) {
     }
 
     /**
-     * Checks origin only after Yii has selected an account operation and before invoking it
+     * Checks the direct HTTPS origin before invoking a matched operation
      */
     public function admit(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $this->transport->assertOrigin($request);
+        $uri = $request->getUri();
+        if (
+            !HttpsOrigin::isValid($this->origin)
+            || $uri->getScheme() !== 'https'
+            || 'https://'.$uri->getAuthority() !== $this->origin
+            || $request->getHeader('Host') !== [$uri->getAuthority()]
+            || ($request->hasHeader('Origin') && $request->getHeader('Origin') !== [$this->origin])
+            || $request->hasHeader('Access-Control-Request-Method')
+        ) {
+            throw new PermissionDenied();
+        }
+
+        foreach (array_keys($request->getHeaders()) as $name) {
+            $untrusted = '/\A(?:forwarded|x-forwarded-.*|x-original-.*|x-http-method.*|x-method-override)\z/i';
+            if (preg_match($untrusted, $name) === 1) {
+                throw new PermissionDenied();
+            }
+        }
 
         return $handler->handle($request);
     }
@@ -59,7 +75,7 @@ final readonly class AccountApiBoundary implements MiddlewareInterface
             $response = $handler->handle($request);
             if ($response->getStatusCode() === 405) {
                 $response = $this->responses->fromEnvelope(
-                    AccountResponse::failure('Method not allowed.'),
+                    ApiResponseData::failure('Method not allowed.'),
                     405,
                     ['Allow' => $response->getHeader('Allow')]
                 );
@@ -79,7 +95,7 @@ final readonly class AccountApiBoundary implements MiddlewareInterface
 
         if ($response->getStatusCode() >= 500) {
             try {
-                $this->logger->error('Account API request failed.');
+                $this->logger->error('API request failed.');
             } catch (Throwable) {
                 // A failed diagnostic must not replace the safe response or discard its cookies.
             }

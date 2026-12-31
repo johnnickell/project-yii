@@ -14,9 +14,9 @@ use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
 use App\Adapter\Http\Action\Api\Password\CompletePasswordResetAction;
 use App\Adapter\Http\Action\Api\Password\RequestPasswordResetAction;
 use App\Adapter\Http\Action\Api\RefreshSessionAction;
-use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use App\Adapter\Http\Middleware\Account\PasswordChangeAdmission;
+use App\Adapter\Http\Middleware\ApiBoundary;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -61,7 +61,7 @@ final readonly class RoutingProvider implements ServiceProviderInterface
                     ->action($configuredAction)
             );
         }
-        $admit = [AccountApiBoundary::class, 'admit'];
+        $admit = [ApiBoundary::class, 'admit'];
         $collector->addRoute(Route::get('/api/v1/auth/csrf')->name('account_csrf')
             ->middleware($admit)->action([CsrfProofAction::class, 'handle']));
         $collector->addRoute(Route::get('/api/v1/validations/{formName}')->name('account_form_schema')

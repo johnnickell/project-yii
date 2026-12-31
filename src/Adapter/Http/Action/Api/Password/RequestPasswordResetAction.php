@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Action\Api\Password;
 
 use App\Adapter\Http\Account\AccountFormRules;
-use App\Adapter\Http\Account\AccountOperation;
+use App\Adapter\Http\ApiOperation;
 use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
@@ -38,7 +38,7 @@ final readonly class RequestPasswordResetAction
     /**
      * Returns an acknowledgement without exposing whether recovery work was created
      */
-    #[AccountOperation('Acknowledge a reset request', 'ResetAccepted', [400, 403, 429])]
+    #[ApiOperation('Acknowledge a reset request', 'ResetAccepted', [400, 403, 429])]
     #[Validation('password_reset_request', rules: [AccountFormRules::EMAIL])]
     public function handle(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {

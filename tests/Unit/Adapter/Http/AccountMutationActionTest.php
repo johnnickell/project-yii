@@ -12,9 +12,9 @@ use App\Adapter\Http\Action\Api\ActivateInvitationAction;
 use App\Adapter\Http\Action\Api\LoginAction;
 use App\Adapter\Http\Action\Api\LogoutAction;
 use App\Adapter\Http\Action\Api\RefreshSessionAction;
-use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
+use App\Adapter\Http\Middleware\ApiBoundary;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
 use App\Adapter\Persistence\Account\UtcClock;
@@ -66,7 +66,7 @@ use Throwable;
 /**
  * Class AccountMutationActionTest
  */
-#[CoversClass(AccountApiBoundary::class)]
+#[CoversClass(ApiBoundary::class)]
 #[CoversClass(ActivateInvitationAction::class)]
 #[CoversClass(LoginAction::class)]
 #[CoversClass(LogoutAction::class)]
@@ -253,8 +253,8 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
             }
         );
         $psr = new Psr17Factory();
-        $boundary = new AccountApiBoundary(
-            new AccountTransport(self::ORIGIN, self::KEY),
+        $boundary = new ApiBoundary(
+            self::ORIGIN,
             new JSendResponseFactory($psr, $psr),
             $logger
         );
@@ -270,7 +270,7 @@ final class AccountMutationActionTest extends AccountDatabaseTestCase
             '__Secure-yii_account_refresh'.$clearing,
             '__Secure-yii_account_csrf'.$clearing
         ], $response->getHeader('Set-Cookie'));
-        self::assertSame([['Account API request failed.', []]], $logged);
+        self::assertSame([['API request failed.', []]], $logged);
     }
 
     /**

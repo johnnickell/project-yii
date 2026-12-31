@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api;
 
-use App\Adapter\Http\Account\AccountOperation;
+use App\Adapter\Http\ApiOperation;
 use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
@@ -38,7 +38,7 @@ final readonly class RefreshSessionAction
     /**
      * Attempts rotation once; a classified concurrent loser never changes cookies
      */
-    #[AccountOperation('Rotate refresh credential', 'Access', [400, 401, 403, 409, 429], [200, 401, 500])]
+    #[ApiOperation('Rotate refresh credential', 'Access', [400, 401, 403, 409, 429], [200, 401, 500])]
     #[Validation]
     public function handle(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {

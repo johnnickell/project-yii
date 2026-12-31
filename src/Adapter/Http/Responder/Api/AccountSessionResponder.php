@@ -63,7 +63,7 @@ final readonly class AccountSessionResponder
             $cookies[] = AccountTransport::newNonceCookie(bin2hex(random_bytes(32)));
         }
 
-        return $this->responses->fromEnvelope(JSendEnvelope::success(new AccountResponse([
+        return $this->responses->fromEnvelope(JSendEnvelope::success(new ApiResponseData([
             'access_token' => $tokens->getAccessToken()->toString(),
             'issued_at'    => $expiry - 900,
             'expires_at'   => $expiry
@@ -79,8 +79,8 @@ final readonly class AccountSessionResponder
     {
         $envelope = match ($status) {
             200 => JSendEnvelope::success(),
-            401 => AccountResponse::failure('Authentication required.'),
-            409 => AccountResponse::failure('State conflict.'),
+            401 => ApiResponseData::failure('Authentication required.'),
+            409 => ApiResponseData::failure('State conflict.'),
             500 => JSendEnvelope::error('Internal server error.'),
         };
         $headers = ['Set-Cookie' => $this->expiredCookies()];
@@ -99,7 +99,7 @@ final readonly class AccountSessionResponder
     public function acknowledged(string $field, bool $clear = false): ResponseInterface
     {
         return $this->responses->fromEnvelope(
-            JSendEnvelope::success(new AccountResponse([$field => true])),
+            JSendEnvelope::success(new ApiResponseData([$field => true])),
             200,
             $clear ? ['Set-Cookie' => $this->expiredCookies()] : []
         );
@@ -110,7 +110,7 @@ final readonly class AccountSessionResponder
      */
     public function conflict(): ResponseInterface
     {
-        return $this->responses->fromEnvelope(AccountResponse::failure('State conflict.'), 409);
+        return $this->responses->fromEnvelope(ApiResponseData::failure('State conflict.'), 409);
     }
 
     /**
@@ -118,7 +118,7 @@ final readonly class AccountSessionResponder
      */
     public function passwordRefused(): ResponseInterface
     {
-        return $this->responses->fromEnvelope(JSendEnvelope::fail(new AccountResponse([
+        return $this->responses->fromEnvelope(JSendEnvelope::fail(new ApiResponseData([
             'fields' => ['body.password' => [AccountPasswordPolicy::GUIDANCE]]
         ])), 422);
     }

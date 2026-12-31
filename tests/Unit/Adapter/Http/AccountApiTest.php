@@ -9,9 +9,11 @@ use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Action\Api\CsrfProofAction;
 use App\Adapter\Http\Action\Api\FormSchemaAction;
-use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
+use App\Adapter\Http\BrowserAdmission;
+use App\Adapter\Http\Middleware\ApiBoundary;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
-use App\Adapter\Http\Responder\Api\AccountResponse;
+use App\Adapter\Http\Responder\Api\ApiResponseData;
+use App\Adapter\HttpsOrigin;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -23,8 +25,10 @@ use RuntimeException;
 /**
  * Class AccountApiTest
  */
-#[CoversClass(AccountApiBoundary::class)]
-#[CoversClass(AccountResponse::class)]
+#[CoversClass(ApiBoundary::class)]
+#[CoversClass(ApiResponseData::class)]
+#[CoversClass(BrowserAdmission::class)]
+#[CoversClass(HttpsOrigin::class)]
 #[CoversClass(AccountTransport::class)]
 #[CoversClass(CsrfProofAction::class)]
 #[CoversClass(FormSchemaAction::class)]
@@ -45,7 +49,11 @@ final class AccountApiTest extends TestCase
     {
         $response = $this->send(new ServerRequest('GET', self::ORIGIN.self::FORM.$name));
         self::assertSame(200, $response->getStatusCode());
-        $schema = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        self::assertFalse($response->hasHeader('Set-Cookie'));
+        $envelope = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('success', $envelope['status']);
+        $schema = $envelope['data'];
         self::assertSame($name, $schema['form_name']);
         self::assertSame($expectedFields, implode(',', array_keys($schema['fields'])));
         self::assertMatchesRegularExpression('/\A[a-f0-9]{64}\z/', $schema['revision']);
@@ -95,7 +103,7 @@ final class AccountApiTest extends TestCase
     }
 
     /**
-     * Lists each allowlisted form and its expected public fields
+     * Lists the existing account forms and their expected public fields
      *
      * @return iterable<string, array{string, string}>
      */
@@ -167,17 +175,18 @@ final class AccountApiTest extends TestCase
      */
     public static function denials(): iterable
     {
-        yield 'not HTTPS' => [new ServerRequest('GET', 'http://'.self::HOST.self::CSRF), 403];
+        $form = self::FORM.'login';
+        yield 'schema without HTTPS' => [new ServerRequest('GET', 'http://'.self::HOST.$form), 403];
         yield 'forwarding context' => [new ServerRequest('GET', self::ORIGIN.self::CSRF, [
             'X-Forwarded-Proto' => 'https'
         ]), 403];
-        yield 'fetch metadata' => [new ServerRequest('GET', self::ORIGIN.self::CSRF, [
+        yield 'schema fetch metadata' => [new ServerRequest('GET', self::ORIGIN.$form, [
             'Sec-Fetch-Site' => 'cross-site'
         ]), 403];
         yield 'document navigation' => [new ServerRequest('GET', self::ORIGIN.self::CSRF, [
             'Sec-Fetch-User' => '?1'
         ]), 403];
-        yield 'request body' => [new ServerRequest('GET', self::ORIGIN.self::CSRF, [], 'private-fixture'), 400];
+        yield 'schema request body' => [new ServerRequest('GET', self::ORIGIN.$form, [], 'private-fixture'), 400];
         $cookie = AccountTransport::NONCE_COOKIE.'='.str_repeat('12', 32);
         yield 'duplicate nonce' => [new ServerRequest('GET', self::ORIGIN.self::CSRF, ['Cookie' => "$cookie; $cookie"]),
             400];
@@ -189,7 +198,7 @@ final class AccountApiTest extends TestCase
         yield 'missing path preferred as JSON' => [new ServerRequest('GET', self::ORIGIN.'/api/private-fixture', [
             'Accept' => 'application/json'
         ]), 404];
-        yield 'wrong method' => [new ServerRequest('POST', self::ORIGIN.self::CSRF), 405];
+        yield 'schema wrong method' => [new ServerRequest('POST', self::ORIGIN.$form), 405];
     }
 
     /**
@@ -197,9 +206,8 @@ final class AccountApiTest extends TestCase
      */
     public function testReadAdmissionRequiresGet(): void
     {
-        $transport = new AccountTransport(self::ORIGIN, false);
         $this->expectException(\Fight\Common\Application\Error\Exception\PermissionDenied::class);
-        $transport->assertRead(new ServerRequest('HEAD', self::ORIGIN.self::CSRF));
+        BrowserAdmission::assertRead(new ServerRequest('HEAD', self::ORIGIN.self::FORM.'login'));
     }
 
     /**
@@ -219,12 +227,12 @@ final class AccountApiTest extends TestCase
     public function testInvalidErrorPresentationStillReturnsARedactedFailureWhenLoggingFails(): void
     {
         $target = new ConfiguredApplicationFactory(dirname(__DIR__, 4));
-        $container = $target->createContainer(['app.account_origin' => self::ORIGIN]);
+        $container = $target->createContainer(['app.browser_origin' => self::ORIGIN]);
         $logger = $this->createMock(\Psr\Log\LoggerInterface::class);
-        $logger->expects(self::once())->method('error')->with('Account API request failed.')
+        $logger->expects(self::once())->method('error')->with('API request failed.')
             ->willThrowException(new RuntimeException('private-fixture'));
-        $middleware = new AccountApiBoundary(
-            $container->get(AccountTransport::class),
+        $middleware = new ApiBoundary(
+            self::ORIGIN,
             $container->get(\Fight\Common\Adapter\Http\Psr17\JSendResponseFactory::class),
             $logger
         );
@@ -246,7 +254,7 @@ final class AccountApiTest extends TestCase
     private function send(ServerRequest $request, array $overrides = []): ResponseInterface
     {
         $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
-            'app.account_origin'   => self::ORIGIN,
+            'app.browser_origin'   => self::ORIGIN,
             'app.account_csrf_key' => str_repeat('ab', 32),
             ...$overrides
         ]);

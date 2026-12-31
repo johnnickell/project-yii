@@ -3,13 +3,12 @@
 declare(strict_types=1);
 
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
-use App\Adapter\Http\Responder\Api\AccountReadResponder;
 use Fight\Common\Adapter\Validation\ValidationExporter;
 use Yiisoft\Router\RouteCollection;
 
 $mode = $argv[1] ?? '';
 if (!in_array($mode, ['export', 'check'], true)) {
-    fwrite(STDERR, "Usage: ./bin/exec php scripts/account_validations.php export|check\n");
+    fwrite(STDERR, "Usage: ./bin/exec php scripts/validations.php export|check\n");
     exit(64);
 }
 
@@ -20,12 +19,13 @@ $actions = [];
 foreach ($routes->getRoutes() as $route) {
     $middlewares = $route->getData('enabledMiddlewares');
     $action = $middlewares[array_key_last($middlewares)] ?? null;
-    if (is_array($action) && is_string($action[0] ?? null) && ($action[1] ?? null) === 'handle') {
-        $actions[$action[0]] = $action[0];
+    $class = is_array($action) ? ($action[0] ?? null) : $action;
+    if (is_string($class) && class_exists($class)) {
+        $actions[$class] = $class;
     }
 }
 
-$directory = $root.'/'.AccountReadResponder::FORM_DIRECTORY;
+$directory = require $root.'/config/validations.php';
 try {
     if ($mode === 'export') {
         ValidationExporter::export($actions, $directory);
@@ -34,6 +34,6 @@ try {
     }
 } catch (RuntimeException $error) {
     fwrite(STDERR, $error->getMessage()."\n");
-    fwrite(STDERR, "Run ./bin/exec php scripts/account_validations.php export after updating the rules.\n");
+    fwrite(STDERR, "Run ./bin/exec php scripts/validations.php export after updating the rules.\n");
     exit(1);
 }

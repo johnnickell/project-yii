@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Action\Api\Password;
 
 use App\Adapter\Http\Account\AccountFormRules;
-use App\Adapter\Http\Account\AccountOperation;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
+use App\Adapter\Http\ApiOperation;
 use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
 use App\Adapter\Http\Middleware\Account\PasswordChangeAdmission;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
@@ -40,7 +40,7 @@ final readonly class ChangePasswordAction
     /**
      * Exchanges the current password for the admitted replacement
      */
-    #[AccountOperation('Change a password', 'PasswordChanged', [400, 401, 403, 409, 422, 429], [200])]
+    #[ApiOperation('Change a password', 'PasswordChanged', [400, 401, 403, 409, 422, 429], [200])]
     #[Validation('password_change', rules: [
         [
             'field'  => 'current_password',

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Adapter\Container;
 
-use App\Adapter\Account\AccountOrigin;
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
 use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\DeliverInvitationsCommand;
+use App\Adapter\HttpsOrigin;
 use App\Adapter\Mail\Account\MailpitInvitationProvider;
 use App\Adapter\Mail\Account\MailpitPasswordResetProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
@@ -318,7 +318,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
         SynchronousCommandBus $commandBus,
         SqlPasswordResetGrantRepository $passwordResetGrantRepository
     ): DeliverInvitationsCommand {
-        if (!AccountOrigin::isValid($this->accountOrigin)) {
+        if (!HttpsOrigin::isValid($this->accountOrigin)) {
             throw new LogicException('Set YII_ACCOUNT_ORIGIN to the verified HTTPS origin before invitation delivery.');
         }
 

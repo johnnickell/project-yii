@@ -16,13 +16,17 @@ User authentication state and refresh rotation or revocation on the shared write
 store keeps an ordered one-way digest history, not the original credentials. Agent operations and realtime are
 not established yet.
 
-Yii selects account API operations with its native router. Matched-route middleware checks the exact HTTPS
-origin before the action; an outer boundary presents redacted JSON errors. Public reads then check browser
-request metadata: CSRF bootstrap issues a nonce-bound proof, and form metadata exposes only the supported fields. Neither operation loads account state. `GET /api/v1/me` reads the live User, session,
-and current Role and Permission names through the released AccessControl provider. Each request constructs a new
-provider with trusted bearer context and the authoritative resolver. No route in this slice requires a named Permission. Wrong methods keep Yii's `405` and `Allow` response. Account API requests do not use the legacy eager JSON
-parser. For cookie mutations the matched action's `Validation` form selects the strict input mapper;
-nonce-bound CSRF is checked before that mapper reads or validates the body. They apply the operation and native-peer
+Yii selects API operations with its native router. Matched-route middleware checks the exact HTTPS origin before
+invoking the Action. The API boundary presents redacted JSON errors, preserving native `405` and `Allow` responses.
+The [application's form validation](docs/engineering/account-routing-and-bootstrap.md#shared-form-validation)
+exports named declarations from registered Actions regardless of HTTP method. The schema endpoint checks browser
+request metadata and serves only the packaged public fields. It does not load account state or grant permission.
+
+CSRF bootstrap checks browser request metadata and issues a nonce-bound proof. `GET /api/v1/me` reads the live User,
+session, and current Role and Permission names through the released AccessControl provider. Each request constructs
+a new provider with trusted bearer context and the authoritative resolver. No route in this slice requires a named
+Permission. Account API requests do not use the legacy eager JSON parser. Cookie mutations check the nonce-bound
+CSRF proof before Common decodes the body and checks the receiving Action's `Validation` rules once. They apply the operation and native-peer
 limits, then call the released authentication or session lifecycle on one fenced PostgreSQL writer with restricted
 audit. The login email limit commits on a separate connection, so a rejected password still counts. Successful
 activation and login replace both cookies; refresh replaces only the refresh cookie. The bounded refresh conflict

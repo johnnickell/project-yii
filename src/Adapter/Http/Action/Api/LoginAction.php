@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Action\Api;
 
 use App\Adapter\Http\Account\AccountFormRules;
-use App\Adapter\Http\Account\AccountOperation;
+use App\Adapter\Http\ApiOperation;
 use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
@@ -35,7 +35,7 @@ final readonly class LoginAction
     /**
      * Creates one authenticated session with the selected persistence policy
      */
-    #[AccountOperation('Sign in', 'Access', [400, 401, 403, 429], [200])]
+    #[ApiOperation('Sign in', 'Access', [400, 401, 403, 429], [200])]
     #[Validation('login', rules: [
         AccountFormRules::EMAIL,
         [

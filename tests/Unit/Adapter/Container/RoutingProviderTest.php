@@ -7,7 +7,7 @@ namespace App\Tests\Unit\Adapter\Container;
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\ProviderContext;
 use App\Adapter\Container\RoutingProvider;
-use App\Adapter\Http\Account\AccountOperation;
+use App\Adapter\Http\ApiOperation;
 use Fight\Common\Application\Routing\UrlGenerator;
 use Nyholm\Psr7\Uri;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -21,7 +21,7 @@ use Yiisoft\Router\UrlGeneratorInterface;
  * Class RoutingProviderTest
  */
 #[CoversClass(RoutingProvider::class)]
-#[CoversClass(AccountOperation::class)]
+#[CoversClass(ApiOperation::class)]
 final class RoutingProviderTest extends TestCase
 {
     /**
@@ -57,7 +57,7 @@ final class RoutingProviderTest extends TestCase
             $action = array_last($middlewares);
             self::assertIsArray($action);
             self::assertSame('handle', $action[1]);
-            $metadata = new ReflectionMethod($action[0], $action[1])->getAttributes(AccountOperation::class);
+            $metadata = new ReflectionMethod($action[0], $action[1])->getAttributes(ApiOperation::class);
             self::assertCount(1, $metadata);
             self::assertContains(403, $metadata[0]->newInstance()->failures);
             $actions[] = $action[0];

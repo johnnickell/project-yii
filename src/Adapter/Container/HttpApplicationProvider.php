@@ -20,9 +20,9 @@ use App\Adapter\Http\Action\Api\Password\CompletePasswordResetAction;
 use App\Adapter\Http\Action\Api\Password\RequestPasswordResetAction;
 use App\Adapter\Http\Action\Api\RefreshSessionAction;
 use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
-use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use App\Adapter\Http\Middleware\Account\PasswordChangeAdmission;
+use App\Adapter\Http\Middleware\ApiBoundary;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Http\Responder\Web\AccountShellResponder;
@@ -158,17 +158,22 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 }
             ),
             AccountTransport::class         => fn (): AccountTransport => new AccountTransport(
-                $this->context->parameters['app.account_origin'],
+                $this->context->parameters['app.browser_origin'],
                 $this->context->parameters['app.account_csrf_key']
             ),
             AccountReadResponder::class     => AccountReadResponder::class,
             CsrfProofAction::class          => CsrfProofAction::class,
-            FormSchemaAction::class         => FormSchemaAction::class,
+            FormSchemaAction::class         => fn (
+                JSendResponseFactory $responses,
+                CurrentRoute $route
+            ): FormSchemaAction => new FormSchemaAction(
+                $responses,
+                $route,
+                require $this->context->root.'/config/validations.php'
+            ),
             AccountIdentityAction::class    => fn (
-                AccountTransport $transport,
                 AccountReadResponder $responder
             ): AccountIdentityAction => new AccountIdentityAction(
-                $transport,
                 $responder,
                 new UtcClock(),
                 $this->accountTokenDecoder(),
@@ -176,9 +181,9 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
             ),
             ...$this->accountMutationDefinitions(),
             ...$this->passwordDefinitions(),
-            AccountApiBoundary::class       => static fn (ContainerInterface $container): AccountApiBoundary =>
-                new AccountApiBoundary(
-                    $container->get(AccountTransport::class),
+            ApiBoundary::class              => fn (ContainerInterface $container): ApiBoundary =>
+                new ApiBoundary(
+                    $this->context->parameters['app.browser_origin'],
                     $container->get(JSendResponseFactory::class),
                     $container->has(LoggerInterface::class) ? $container->get(LoggerInterface::class) : new NullLogger()
                 ),
@@ -188,7 +193,7 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
             MiddlewareDispatcher::class     => fn (ContainerInterface $container): MiddlewareDispatcher =>
                 new MiddlewareDispatcher(new MiddlewareFactory($container))->withMiddlewares([
                     SafeJSendErrorMiddleware::class,
-                    AccountApiBoundary::class,
+                    ApiBoundary::class,
                     Router::class
                 ]),
             Application::class              => fn (ContainerInterface $container): Application =>

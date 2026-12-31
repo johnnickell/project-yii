@@ -31,7 +31,7 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00056](tasks/00056-TASK.md) | Use Fight Common for Yii account input and form validation | ready-for-agent | — |
+| Ready Frontier | [TASK-00056](tasks/00056-TASK.md) | Use Fight Common for Yii form validation | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## Planning Frontier

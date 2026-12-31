@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Mail\Account;
 
-use App\Adapter\Account\AccountOrigin;
+use App\Adapter\HttpsOrigin;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
@@ -34,7 +34,7 @@ final readonly class MailpitInvitationProvider implements CredentialDeliveryProv
         private ActivationGrantRepository $activationGrantRepository,
         string|false $origin
     ) {
-        if (!AccountOrigin::isValid($origin)) {
+        if (!HttpsOrigin::isValid($origin)) {
             throw new LogicException('Set YII_ACCOUNT_ORIGIN to the verified HTTPS origin before invitation delivery.');
         }
 

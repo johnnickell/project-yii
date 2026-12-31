@@ -10,7 +10,6 @@ use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalPermission;
 use Fight\AccessControl\Domain\AccessControl\Authorization\PrincipalRole;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
-use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
 use Psr\Http\Message\ResponseInterface;
 
@@ -19,8 +18,6 @@ use Psr\Http\Message\ResponseInterface;
  */
 final readonly class AccountReadResponder
 {
-    public const string FORM_DIRECTORY = 'resources/validations';
-
     /**
      * Constructs AccountReadResponder
      */
@@ -31,10 +28,10 @@ final readonly class AccountReadResponder
     /**
      * Returns a safe read outcome
      *
-     * @param AccountResponse $view
+     * @param ApiResponseData $view
      * @param array<string, string> $headers
      */
-    public function respond(AccountResponse $view, array $headers = []): ResponseInterface
+    public function respond(ApiResponseData $view, array $headers = []): ResponseInterface
     {
         return $this->responses->fromEnvelope(JSendEnvelope::success($view), 200, $headers);
     }
@@ -48,13 +45,13 @@ final readonly class AccountReadResponder
     {
         $headers = $newNonce === null ? [] : ['Set-Cookie' => AccountTransport::newNonceCookie($newNonce)];
 
-        return $this->respond(new AccountResponse($proof), $headers);
+        return $this->respond(new ApiResponseData($proof), $headers);
     }
 
     /**
      * Projects the current package principal without disclosing account internals
      */
-    public function identity(User $user, AuthenticatedUserPrincipal $principal): AccountResponse
+    public function identity(User $user, AuthenticatedUserPrincipal $principal): ApiResponseData
     {
         $roles = array_map(
             static fn (PrincipalRole $role): string => $role->getName()->toString(),
@@ -67,31 +64,11 @@ final readonly class AccountReadResponder
         sort($roles, SORT_STRING);
         sort($permissions, SORT_STRING);
 
-        return new AccountResponse([
+        return new ApiResponseData([
             'user_id'     => $user->getId()->toString(),
             'email'       => $user->getEmail()->toString(),
             'roles'       => $roles,
             'permissions' => $permissions
         ]);
-    }
-
-    /**
-     * Returns only a known public form schema
-     */
-    public function form(?string $name): ResponseInterface
-    {
-        if ($name === null || !preg_match('/\A[a-z][a-z0-9_]{0,63}\z/', $name)) {
-            throw new ResourceNotFound();
-        }
-        $file = dirname(__DIR__, 5).'/'.self::FORM_DIRECTORY.'/'.$name.'.validations.json';
-        if (!is_file($file)) {
-            throw new ResourceNotFound();
-        }
-
-        return $this->respond(new AccountResponse(json_decode(
-            @file_get_contents($file) ?: '',
-            true,
-            flags: JSON_THROW_ON_ERROR
-        )));
     }
 }

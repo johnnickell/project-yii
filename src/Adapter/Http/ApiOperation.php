@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Http\Account;
+namespace App\Adapter\Http;
 
 use Attribute;
 
 /**
- * Class AccountOperation
+ * Class ApiOperation
  *
- * Private OpenAPI metadata for one matched account operation.
+ * Private OpenAPI metadata for one matched operation.
  */
 #[Attribute(Attribute::TARGET_METHOD)]
-final readonly class AccountOperation
+final readonly class ApiOperation
 {
     /**
-     * Constructs AccountOperation
+     * Constructs ApiOperation
      *
      * Describes the response and admission contracts; Yii supplies the method, path and operation ID.
      *

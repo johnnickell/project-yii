@@ -9,12 +9,11 @@ use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\HttpApplicationProvider;
 use App\Adapter\Container\ProviderContext;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
-use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Account\BearerAccountContext;
 use App\Adapter\Http\Action\Api\AccountIdentityAction;
 use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
 use App\Adapter\Http\Action\Web\ConsoleDocumentAction;
-use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
+use App\Adapter\Http\Middleware\ApiBoundary;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
 use App\Adapter\Http\Responder\Web\AccountShellResponder;
 use App\Adapter\Persistence\Account\AccountSql;
@@ -49,7 +48,7 @@ use Yiisoft\Yii\Http\Application;
  * Class HttpApplicationProviderTest
  */
 #[CoversClass(HttpApplicationProvider::class)]
-#[CoversClass(AccountApiBoundary::class)]
+#[CoversClass(ApiBoundary::class)]
 #[CoversClass(AccountIdentityAction::class)]
 #[CoversClass(ChangePasswordAction::class)]
 #[CoversClass(BearerAccountContext::class)]
@@ -65,7 +64,7 @@ final class HttpApplicationProviderTest extends TestCase
     {
         $origin = 'https://yii.example.test';
         $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
-            'app.account_origin'  => $origin,
+            'app.browser_origin'  => $origin,
             'app.account_jwt_key' => false
         ]);
         $response = $application->handle(new ServerRequest('GET', $origin.'/api/v1/me'));
@@ -104,7 +103,7 @@ final class HttpApplicationProviderTest extends TestCase
     {
         $origin = 'https://yii.example.test';
         $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
-            'app.account_origin'  => $origin,
+            'app.browser_origin'  => $origin,
             'app.account_jwt_key' => false
         ]);
         $response = $application->handle(new ServerRequest('POST', $origin.'/api/v1/auth/password/change', [], '{'));
@@ -141,10 +140,7 @@ final class HttpApplicationProviderTest extends TestCase
         $definition = $provider->getDefinitions()[AccountIdentityAction::class];
         self::assertIsCallable($definition);
         $factory = new Psr17Factory();
-        $action = $definition(
-            new AccountTransport($origin, $csrf),
-            new AccountReadResponder(new JSendResponseFactory($factory, $factory))
-        );
+        $action = $definition(new AccountReadResponder(new JSendResponseFactory($factory, $factory)));
         self::assertInstanceOf(AccountIdentityAction::class, $action);
         $now = new DateTimeImmutable();
         $token = new JwtEncoder(str_repeat('66', 32))->encode([
