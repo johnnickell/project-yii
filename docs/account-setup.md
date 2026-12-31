@@ -262,17 +262,23 @@ Operator -> Yii account:deliver-invitations (reset scan, separate from bootstrap
 | Reset browser admission and dispatch | [AccountMutationInput](../src/Adapter/Http/Middleware/Account/AccountMutationInput.php), [RequestPasswordResetAction](../src/Adapter/Http/Action/Api/Password/RequestPasswordResetAction.php), [CompletePasswordResetAction](../src/Adapter/Http/Action/Api/Password/CompletePasswordResetAction.php) |
 | Bounded reset scan, claim handoff and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [SqlPasswordResetGrantRepository](../src/Adapter/Persistence/Account/Repository/SqlPasswordResetGrantRepository.php), [MailpitPasswordResetProvider](../src/Adapter/Mail/Account/MailpitPasswordResetProvider.php) |
 
-`#[Validation('password_change')]` on `ChangePasswordAction::handle()` selects `AccountMutationInput::changePassword()`
-through `prepare()`, after bearer, JSON transport and budget admission. The mapper owns the rules for `current_password`,
-`password` and `password_confirmation`, including the shared confirmation check. The separate `AccountPasswordPolicy`
-checks composition and common passwords after decoding, before `PasswordManagement` can write. Reset request uses the
-configured synchronous command bus; password change and completion use `PasswordManagement` directly for their
-transaction-dependent results. Refused writes do not change account authority or sessions; charged attempts still count.
+The `password_change` declaration (`#[Validation]`) on
+[`ChangePasswordAction::handle()`](../src/Adapter/Http/Action/Api/Password/ChangePasswordAction.php) defines the rules
+for `current_password`, `password` and `password_confirmation`. The replacement password and confirmation must match.
+[`PasswordChangeAdmission`](../src/Adapter/Http/Middleware/Account/PasswordChangeAdmission.php) checks the live
+bearer principal and JSON transport and charges the attempt budget before calling
+[`AccountMutationInput::prepare()`](../src/Adapter/Http/Middleware/Account/AccountMutationInput.php).
+`prepare()` decodes the bounded JSON body, applies the declared rules with Fight Common, and maps the checked
+current and replacement passwords to the Action's typed request input. The Action then uses the separate
+`AccountPasswordPolicy` to check password composition and reject common passwords before `PasswordManagement` can
+write. Reset request uses the configured synchronous command bus; password change and completion use
+`PasswordManagement` directly for their transaction-dependent results. Refused writes do not change account authority
+or sessions; charged attempts still count.
 
 For reset requests, `RequestPasswordResetAction::handle()` declares the email field rules in `#[Validation]`.
 After origin and CSRF admission, Yii checks the JSON shape, applies those rules with Fight Common's `ValidationService`,
-and maps the canonical `EmailAddress`. `GET /api/v1/validations/password_reset_request` projects the browser-safe
-rules from the same attribute into the existing versioned form JSON. The byte limit, canonical spelling, attempt
+and maps the canonical `EmailAddress`. `GET /api/v1/validations/password_reset_request` serves packaged versioned
+form JSON generated from the browser-safe rules in the same declaration. The byte limit, canonical spelling, attempt
 limits and reset eligibility remain authoritative on the server. Other form definitions are unchanged.
 
 Each Yii entry point registers its released handlers by service ID and uses one container-managed synchronous
@@ -334,6 +340,10 @@ server or an alternate origin for account verification. After preparing assets, 
 first invitation, open the captured link at that exact origin. Opening the link alone does not activate the account.
 Submit a confirmed replacement password, verify the account page, then sign out and sign in again. Do not copy
 invitation fragments, cookies, passwords or access tokens into logs or evidence.
+
+The console loads public form metadata from `GET /api/v1/validations/{formName}`. After changing a receiving
+Action's named `#[Validation]` rules, regenerate and ship the [shared validation files](engineering/account-routing-and-bootstrap.md#shared-form-validation).
+Private rules and credentials are not exposed. The server still validates every submission.
 
 ## Restart or stop
 

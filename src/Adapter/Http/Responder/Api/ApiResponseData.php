@@ -8,14 +8,14 @@ use Fight\Common\Application\Http\JSend\JSendEnvelope;
 use Fight\Common\Domain\Type\Arrayable;
 
 /**
- * Class AccountResponse
+ * Class ApiResponseData
  *
  * Holds allowlisted output for the shared JSend response factory.
  */
-final readonly class AccountResponse implements Arrayable
+final readonly class ApiResponseData implements Arrayable
 {
     /**
-     * Constructs AccountResponse
+     * Constructs ApiResponseData
      *
      * @param array<string, mixed> $data
      */

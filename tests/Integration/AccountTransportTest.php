@@ -111,7 +111,7 @@ final class AccountTransportTest extends TestCase
     private function request(string $method, string $path, array $headers = [], ?string $body = null): ResponseInterface
     {
         $application = new ConfiguredApplicationFactory(dirname(__DIR__, 2))->createApplication([
-            'app.account_origin'   => self::ORIGIN,
+            'app.browser_origin'   => self::ORIGIN,
             'app.account_csrf_key' => str_repeat('ab', 32)
         ]);
 

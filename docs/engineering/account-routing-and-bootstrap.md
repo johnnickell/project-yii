@@ -8,16 +8,20 @@ sequence](account-console-flow.md) for sign-in and recovery at its own revision.
 
 Arrows show request flow or the selected outcome. The browser selects a page only after it receives the shell or follows an in-shell link.
 
+**Existing implementation:** [`cd7b95f12601d5edcb28edb9774b91a36785c11c`][implementation-source].
+
 ```mermaid
 flowchart TD
     Request["HTTP request"] --> Edge["Nginx: serve existing static files"]
     Edge -->|Application request via PHP entry point| Router["Yii Router"]
-    Router -->|Matched account API| Admit["AccountApiBoundary: check origin"]
-    Admit -->|Public or bearer read| Read["CsrfProofAction, FormSchemaAction or AccountIdentityAction"]
-    Admit -->|Cookie mutation| Map["AccountMutationInput: check CSRF and validate body"]
-    Admit -->|Bearer password change| Change["PasswordChangeAdmission: check target, charge budget, validate"]
-    Map -->|Checked input| Mutate["Dedicated mutation handle"]
-    Change -->|Checked input under writer lock| Mutate
+    Router -->|Matched API route with admission| Admit["ApiBoundary: check origin"]
+    Admit -->|Account read| Read["CsrfProofAction or AccountIdentityAction"]
+    Admit -->|Schema read| Schema["FormSchemaAction: check bodyless GET, read packaged file"]
+    Admit -->|Cookie mutation| Map["AccountMutationInput: check CSRF"]
+    Admit -->|Bearer password change| Change["PasswordChangeAdmission: check principal and JSON transport, charge budget"]
+    Map --> Validate["Common: decode JSON and check the Action's declared rules"]
+    Change -->|Under writer lock| Validate
+    Validate -->|Checked input| Mutate["Dedicated mutation handle"]
     Router -->|Method mismatch on a real route| Method["Native 405 or OPTIONS 204, with Allow"]
     Router -->|True miss, including former SPA paths| Miss["ConsoleDocumentAction.handle: reserve paths, rank Accept"]
     Miss -->|Non-reserved and concrete JSON wins| Json["Redacted JSend 404"]
@@ -27,19 +31,48 @@ flowchart TD
     Link["Same-origin in-shell navigation"] --> Pages
 ```
 
+The routing and validation views describe the same source revision; this documentation update does not change
+that code. Relative links follow the version of this page you're reading. To inspect the pinned source, open the
+revision link or run `git show REVISION:PATH` with that revision and a repository-relative file path.
+
 | Decision | Source |
 | --- | --- |
 | Web entry and static files | [Nginx](../../etc/docker/nginx/default.conf) serves existing static files. Directories such as `/` do not bypass [the PHP entry point](../../public/index.php); Yii receives the original request path and method. |
 | Native matching and terminal fallback | [`RoutingProvider::getDefinitions()`](../../src/Adapter/Container/RoutingProvider.php) declares the routes and matched middleware. [`HttpApplicationProvider::getDefinitions()`](../../src/Adapter/Container/HttpApplicationProvider.php) places the native router before the terminal `ConsoleDocumentAction` handler. |
-| Mutations stop before dispatch on refusal | [`AccountApiBoundary::admit()`](../../src/Adapter/Http/Middleware/Account/AccountApiBoundary.php) checks origin. [`AccountMutationInput::prepare()`](../../src/Adapter/Http/Middleware/Account/AccountMutationInput.php) selects the declared form. Cookie mutations verify CSRF before reading the body; [`PasswordChangeAdmission`](../../src/Adapter/Http/Middleware/Account/PasswordChangeAdmission.php) checks live bearer authority and charges the budget before decoding under the writer lock. |
+| Mutations stop before dispatch on refusal | [`ApiBoundary::admit()`](../../src/Adapter/Http/Middleware/ApiBoundary.php) checks origin. Cookie mutations verify CSRF before reading the body. [`PasswordChangeAdmission`](../../src/Adapter/Http/Middleware/Account/PasswordChangeAdmission.php) checks live bearer authority, admits JSON transport and charges the budget under the writer lock. [`AccountMutationInput::prepare()`](../../src/Adapter/Http/Middleware/Account/AccountMutationInput.php) then uses Common to decode once and check the Action's declared rules before mapping the checked input. |
 | Shell versus server 404 | [`ConsoleDocumentAction::handle()`](../../src/Adapter/Http/Action/Web/ConsoleDocumentAction.php) selects one fallback response for root, former SPA paths and unknown paths. Eligible documents default to HTML, even with missing or wildcard-only `Accept`. JSend takes precedence only when concrete `application/json` wins by positive quality and then header order. An HTML range with UTF-8 matches the shell; one with a different charset does not. HEAD is bodyless for both responses. [`AccountShellResponder::respond()`](../../src/Adapter/Http/Responder/Web/AccountShellResponder.php) uses the published template contract. If the configured view root has no `account.twig`, `HttpApplicationProvider` gives only the shell the built-in Twig view; configured routes keep their own views. |
 | Page selection | [`client/app.tsx`](../../client/app.tsx) defines the React Router catch-all and the single workspace session owner. An HTML miss can show Not Found without changing the original document's `200` status. |
 
-None of the ten account API operations requires a named Permission. The protected `/api/v1/me` and password-change
+Neither the schema read nor the current account operations require a named Permission. The protected `/api/v1/me` and password-change
 routes use a fresh `CurrentPrincipalProvider` with the trusted bearer context and the released resolver. They do not
 calculate Role authority in Yii or carry a snapshot to another request. Other writes retain their existing origin,
 CSRF and operation-specific admission. The safe JSend outer middleware does not print exception details; the inner
-account boundary keeps its own bearer challenge, `Allow`, and `Cache-Control: no-store` behavior.
+API boundary keeps its bearer challenge, `Allow`, and `Cache-Control: no-store` behavior.
+
+## Shared form validation
+
+Run `./bin/exec php scripts/validations.php export` after changing a named `#[Validation]` declaration.
+Commit the generated files in `resources/validations/` and ship them outside the document root. `./bin/build`
+checks the export without rewriting it. [Directory configuration](../../config/validations.php) is shared by
+[the script](../../scripts/validations.php) and the web application.
+
+**Existing implementation:** [`cd7b95f12601d5edcb28edb9774b91a36785c11c`][implementation-source].
+
+```mermaid
+flowchart LR
+    Routes["Yii registered Actions, any HTTP method"] --> Export["Fight Common exporter: named Validation only"]
+    Export --> Files["Private packaged schemas"]
+    Files --> Read["GET /api/v1/validations/{formName}"]
+    Read --> Formik["Formik: public fields, rules and messages"]
+```
+
+Common keeps unnamed declarations and server-only rules out of the export.
+[`FormSchemaAction`](../../src/Adapter/Http/Action/Api/FormSchemaAction.php) returns the file in JSend `data`
+for an admitted read, or `404` for an invalid or unknown form name. It does not compute rules or consult account
+services. Account Actions keep their own declarations and separate credential policy. Submission admission and
+server-side validation still apply.
+
+[implementation-source]: https://github.com/johnnickell/project-yii/tree/cd7b95f12601d5edcb28edb9774b91a36785c11c
 
 ## Atomic Super Admin bootstrap
 

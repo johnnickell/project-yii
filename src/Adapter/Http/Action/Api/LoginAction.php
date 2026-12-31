@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api;
 
-use App\Adapter\Http\Account\AccountOperation;
+use App\Adapter\Http\Account\AccountFormRules;
+use App\Adapter\Http\ApiOperation;
 use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
@@ -34,8 +35,22 @@ final readonly class LoginAction
     /**
      * Creates one authenticated session with the selected persistence policy
      */
-    #[AccountOperation('Sign in', 'Access', [400, 401, 403, 429], [200])]
-    #[Validation('login')]
+    #[ApiOperation('Sign in', 'Access', [400, 401, 403, 429], [200])]
+    #[Validation('login', rules: [
+        AccountFormRules::EMAIL,
+        [
+            'field'  => 'password',
+            'label'  => 'password',
+            'rules'  => 'required|type[string]|min_length[1]|max_length[128]',
+            'errors' => [
+                'required'   => 'Enter your password.',
+                'type'       => 'Enter text.',
+                'min_length' => 'Enter your password.',
+                'max_length' => 'Enter no more than 128 characters.'
+            ]
+        ],
+        ['field' => 'remember', 'label' => 'Remember', 'rules' => 'required|type[bool]', 'serverOnly' => true]
+    ])]
     public function handle(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{email: string, password: string, remember: bool} $input */

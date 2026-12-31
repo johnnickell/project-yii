@@ -13,10 +13,10 @@ use App\Adapter\Http\Account\BearerAccountContext;
 use App\Adapter\Http\Action\Api\AccountIdentityAction;
 use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
 use App\Adapter\Http\Action\Api\Password\CompletePasswordResetAction;
-use App\Adapter\Http\Middleware\Account\AccountApiBoundary;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
 use App\Adapter\Http\Middleware\Account\PasswordChangeAdmission;
+use App\Adapter\Http\Middleware\ApiBoundary;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
@@ -292,7 +292,7 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
         $request = new ServerRequest('POST', self::ORIGIN.$path, $headers, $body, '1.1', [
             'REMOTE_ADDR' => '127.0.0.1'
         ]);
-        $boundary = new AccountApiBoundary($transport, $responses, new NullLogger());
+        $boundary = new ApiBoundary(self::ORIGIN, $responses, new NullLogger());
         $matched = $this->createStub(RequestHandlerInterface::class);
         $matched->method('handle')->willReturnCallback(static fn (ServerRequest $request) =>
             $boundary->admit($request, $handler));
@@ -477,7 +477,6 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
         $clock->method('now')->willReturn(self::time());
 
         return new AccountIdentityAction(
-            new AccountTransport(self::ORIGIN, false),
             new AccountReadResponder(new JSendResponseFactory($factory, $factory)),
             $clock,
             new JwtDecoder(str_repeat($rotated ? '2b' : '1a', 32)),

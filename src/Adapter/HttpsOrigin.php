@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\Account;
+namespace App\Adapter;
 
 /**
- * Class AccountOrigin
+ * Class HttpsOrigin
  *
- * The configured direct HTTPS origin shared by web admission and invitation links.
+ * The configured direct HTTPS origin shared by web admission and generated links.
  */
-final class AccountOrigin
+final class HttpsOrigin
 {
     /**
      * Checks for an explicit origin, with no path, credentials or carried URL parameters

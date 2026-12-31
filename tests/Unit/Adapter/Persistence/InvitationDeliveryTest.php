@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Adapter\Persistence;
 
-use App\Adapter\Account\AccountOrigin;
 use App\Adapter\Console\DeliverInvitationsCommand;
+use App\Adapter\HttpsOrigin;
 use App\Adapter\Mail\Account\MailpitInvitationProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
@@ -41,7 +41,7 @@ use Symfony\Component\Mime\Email;
 #[CoversClass(SqlActivationGrantRepository::class)]
 #[CoversClass(LocalInvitationCredentials::class)]
 #[CoversClass(MailpitInvitationProvider::class)]
-#[CoversClass(AccountOrigin::class)]
+#[CoversClass(HttpsOrigin::class)]
 final class InvitationDeliveryTest extends AccountDatabaseTestCase
 {
     /**

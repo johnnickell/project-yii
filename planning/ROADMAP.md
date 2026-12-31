@@ -2,7 +2,7 @@
 
 ## Current release priority
 
-[Use the shared validation exporter](tasks/00056-TASK.md) for existing account forms.
+[TASK-00056](tasks/00056-TASK.md) verified the shared validation exporter for the five existing account forms.
 [TASK-00051](tasks/00051-TASK.md) verified the atomic Yii Console bootstrap with Common v2.2.0,
 AccessControl v0.13.0 and the approved [User binding](wayfinder/tickets/WF-006-principal-and-authorization-mapping.md).
 
@@ -31,7 +31,8 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00056](tasks/00056-TASK.md) | Use Fight Common for Yii account input and form validation | ready-for-agent | — |
+
+No TASK is currently executable; unresolved work may remain.
 <!-- /planning:execution -->
 
 ## Planning Frontier

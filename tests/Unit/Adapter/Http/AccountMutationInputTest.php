@@ -7,7 +7,10 @@ namespace App\Tests\Unit\Adapter\Http;
 use App\Adapter\Bootstrap\ConfiguredApplicationFactory;
 use App\Adapter\Container\RoutingProvider;
 use App\Adapter\Http\Account\AccountTransport;
+use App\Adapter\Http\Action\Api\ActivateInvitationAction;
 use App\Adapter\Http\Action\Api\CsrfProofAction;
+use App\Adapter\Http\Action\Api\LoginAction;
+use App\Adapter\Http\Action\Api\LogoutAction;
 use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
 use App\Adapter\Http\Action\Api\Password\CompletePasswordResetAction;
 use App\Adapter\Http\Action\Api\Password\RequestPasswordResetAction;
@@ -48,19 +51,33 @@ final class AccountMutationInputTest extends TestCase
     /**
      * Sends a validly admitted but invalid cookie-only request through the registered middleware.
      */
-    public function testMatchedMiddlewareRefusesUnexpectedFieldsBeforeTheAction(): void
+    #[DataProvider('rejectedSubmissions')]
+    public function testMatchedMiddlewareRefusesInvalidFieldsBeforeTheAction(string $path, string $body): void
     {
         $nonce = str_repeat('12', 32);
         $proof = self::transport()->proof($nonce, time())['proof'];
-        $request = $this->request('{"unexpected":true}', ['X-CSRF-Proof' => $proof]);
+        $request = $this->request($body, ['X-CSRF-Proof' => $proof]);
         $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
-            'app.account_origin'   => self::ORIGIN,
+            'app.browser_origin'   => self::ORIGIN,
             'app.account_csrf_key' => str_repeat('ab', 32)
         ]);
 
-        $response = $application->handle($request->withUri($request->getUri()->withPath('/api/v1/auth/logout')));
+        $response = $application->handle($request->withUri($request->getUri()->withPath('/api/v1/auth/'.$path)));
         self::assertSame(400, $response->getStatusCode());
+        self::assertSame('{"status":"fail","data":{"message":"Invalid input."}}', (string) $response->getBody());
         self::assertFalse($response->hasHeader('Set-Cookie'));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function rejectedSubmissions(): iterable
+    {
+        yield 'unexpected logout field' => ['logout', '{"unexpected":true}'];
+        yield 'unconfirmed reset password' => ['password-reset/complete', json_encode([
+            'user_id'               => self::USER,
+            'credential'            => 'fixture',
+            'password'              => 'RecoveryFixture9!',
+            'password_confirmation' => 'RecoveryFixture8!'
+        ], JSON_THROW_ON_ERROR)];
     }
 
     /**
@@ -70,18 +87,19 @@ final class AccountMutationInputTest extends TestCase
     {
         $input = $this->input();
         $request = $this->request('{"email":"member@example.test","password":" fixture ","remember":true}');
-        $login = $input->login($request);
+        $login = $input->prepare($request, LoginAction::class)->getAttribute(Validation::class);
         self::assertSame(['email' => 'member@example.test', 'password' => ' fixture ', 'remember' => true], $login);
-        $activation = $input->activation($this->request(json_encode([
+        $activation = $input->prepare($this->request(json_encode([
             'user_id'               => self::USER,
             'credential'            => 'fixture',
             'password'              => ' Fixture!99 ',
             'password_confirmation' => ' Fixture!99 '
-        ], JSON_THROW_ON_ERROR)));
+        ], JSON_THROW_ON_ERROR)), ActivateInvitationAction::class)->getAttribute(Validation::class);
         self::assertSame(self::USER, $activation['user']->toString());
         self::assertSame('fixture', $activation['credential']);
         self::assertSame(' Fixture!99 ', $activation['password']);
-        $input->emptyMutation($this->request('{}'));
+        $logout = $input->prepare($this->request('{}'), LogoutAction::class);
+        self::assertSame([], $logout->getAttribute(Validation::class));
     }
 
     /**
@@ -91,7 +109,7 @@ final class AccountMutationInputTest extends TestCase
     {
         foreach (['password-reset', 'password-reset/complete'] as $operation) {
             $application = new ConfiguredApplicationFactory(dirname(__DIR__, 4))->createApplication([
-                'app.account_origin'   => self::ORIGIN,
+                'app.browser_origin'   => self::ORIGIN,
                 'app.account_csrf_key' => str_repeat('ab', 32)
             ]);
             $request = $this->request('{', ['X-CSRF-Proof' => 'missing']);
@@ -155,7 +173,7 @@ final class AccountMutationInputTest extends TestCase
         yield 'body-supplied target' => ['change', '{"user_id":"fixture"}'];
         $oversized = json_encode([
             'user_id'               => self::USER,
-            'credential'            => str_repeat('x', 4097),
+            'credential'            => str_repeat('é', 2049),
             'password'              => 'SyntheticFixture99!',
             'password_confirmation' => 'SyntheticFixture99!'
         ], JSON_THROW_ON_ERROR);
@@ -174,7 +192,7 @@ final class AccountMutationInputTest extends TestCase
         $body->expects(self::never())->method('read');
         $body->expects(self::never())->method('eof');
         $this->expectException(PermissionDenied::class);
-        $this->input()->emptyMutation($this->request('', $headers)->withBody($body));
+        $this->input()->prepare($this->request('', $headers)->withBody($body), LogoutAction::class);
     }
 
     /** @return iterable<string, array{array<string, string>}> */
@@ -202,39 +220,45 @@ final class AccountMutationInputTest extends TestCase
         $body->method('eof')->willReturn(false);
         $body->expects(self::once())->method('read')->willReturn('');
         $this->expectException(InvalidInput::class);
-        $this->input()->emptyMutation($this->request('')->withBody($body));
+        $this->input()->prepare($this->request('')->withBody($body), LogoutAction::class);
     }
 
     /**
      * Rejects malformed or out-of-contract JSON only after successful admission
+     *
+     * @phpstan-param class-string $action
      */
     #[DataProvider('invalidBodies')]
-    public function testAdmittedBodyStillRequiresExactFields(string $method, string $body): void
+    public function testAdmittedBodyStillRequiresExactFields(string $action, string $body): void
     {
         $this->expectException(InvalidInput::class);
-        $this->input()->$method($this->request($body));
+        $this->input()->prepare($this->request($body), $action);
     }
 
-    /** @return iterable<string, array{string, string}> */
+    /** @return iterable<string, array{class-string, string}> */
     public static function invalidBodies(): iterable
     {
-        yield 'invalid JSON' => ['emptyMutation', '{'];
-        yield 'wrong JSON shape' => ['emptyMutation', '[]'];
-        yield 'nonempty cookie mutation' => ['emptyMutation', '{"unexpected":true}'];
-        yield 'oversize body' => ['emptyMutation', '{}'.str_repeat(' ', 2047)];
+        yield 'invalid JSON' => [LogoutAction::class, '{'];
+        yield 'wrong JSON shape' => [LogoutAction::class, '[]'];
+        yield 'nonempty cookie mutation' => [LogoutAction::class, '{"unexpected":true}'];
+        yield 'oversize body' => [LogoutAction::class, '{}'.str_repeat(' ', 2047)];
         yield 'duplicate key' => [
-            'login', '{"email":"member@example.test","password":"p","remember":true,"remember":false}'
+            LoginAction::class, '{"email":"member@example.test","password":"p","remember":true,"remember":false}'
         ];
-        yield 'noncanonical email' => ['login', '{"email":"Member@EXAMPLE.TEST","password":"p","remember":false}'];
-        yield 'invalid email' => ['login', '{"email":"not-email","password":"p","remember":false}'];
-        yield 'nonboolean remember' => ['login', '{"email":"member@example.test","password":"p","remember":0}'];
-        yield 'not UUID' => ['activation', json_encode([
+        yield 'noncanonical email' => [
+            LoginAction::class, '{"email":"Member@EXAMPLE.TEST","password":"p","remember":false}'
+        ];
+        yield 'invalid email' => [LoginAction::class, '{"email":"not-email","password":"p","remember":false}'];
+        yield 'nonboolean remember' => [
+            LoginAction::class, '{"email":"member@example.test","password":"p","remember":0}'
+        ];
+        yield 'not UUID' => [ActivateInvitationAction::class, json_encode([
             'user_id'               => str_repeat('x', 36),
             'credential'            => 'fixture',
             'password'              => 'a1234567',
             'password_confirmation' => 'a1234567'
         ], JSON_THROW_ON_ERROR)];
-        yield 'bad confirmation' => ['activation', json_encode([
+        yield 'bad confirmation' => [ActivateInvitationAction::class, json_encode([
             'user_id'               => self::USER,
             'credential'            => 'fixture',
             'password'              => 'a1234567',

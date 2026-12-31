@@ -270,7 +270,7 @@ final class PasswordRecoveryActionTest extends AccountDatabaseTestCase
         $root = dirname(__DIR__, 4);
         $context = new ProviderContext($root, [
             ...require $root.'/config/project-runtime.php',
-            'app.account_origin'   => 'https://yii.example.test',
+            'app.browser_origin'   => 'https://yii.example.test',
             'app.account_csrf_key' => str_repeat('ab', 32)
         ]);
         $provider = new HttpApplicationProvider($context);
