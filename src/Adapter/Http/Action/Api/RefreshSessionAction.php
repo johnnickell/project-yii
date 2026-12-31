@@ -39,7 +39,7 @@ final readonly class RefreshSessionAction
      * Attempts rotation once; a classified concurrent loser never changes cookies
      */
     #[AccountOperation('Rotate refresh credential', 'Access', [400, 401, 403, 409, 429], [200, 401, 500])]
-    #[Validation('empty_account_mutation')]
+    #[Validation]
     public function handle(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
         CheckedAccountInput::from($request);

@@ -52,7 +52,28 @@ final class AccountApiTest extends TestCase
     }
 
     /**
-     * Preserves the reset form's public contract when projecting the server's rules
+     * Serves one generated generation, including the confirmation dependency used by Formik
+     */
+    public function testFormMetadataSharesTheExportRevision(): void
+    {
+        $login = $this->send(new ServerRequest('GET', self::ORIGIN.self::FORM.'login'));
+        $reset = $this->send(new ServerRequest('GET', self::ORIGIN.self::FORM.'password_reset_completion'));
+        $baseline = json_decode((string) $login->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
+        $schema = json_decode((string) $reset->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
+
+        self::assertSame($baseline['revision'], $schema['revision']);
+        $confirmation = $schema['fields']['password_confirmation'];
+        self::assertSame('passwordConfirmation', $confirmation['client_field']);
+        self::assertContains([
+            'type'       => 'Same',
+            'args'       => ['password'],
+            'message'    => 'The passwords must match.',
+            'depends_on' => ['password']
+        ], $confirmation['rules']);
+    }
+
+    /**
+     * Preserves the reset form's public contract in its packaged schema
      */
     public function testResetRequestExportsClientSafeValidation(): void
     {
@@ -163,7 +184,8 @@ final class AccountApiTest extends TestCase
         yield 'oversize cookie' => [
             new ServerRequest('GET', self::ORIGIN.self::CSRF, ['Cookie' => str_repeat('a', 4097)]), 400
         ];
-        yield 'unknown form' => [new ServerRequest('GET', self::ORIGIN.self::FORM.'private-fixture'), 404];
+        yield 'unknown form' => [new ServerRequest('GET', self::ORIGIN.self::FORM.'unknown_form'), 404];
+        yield 'invalid form name' => [new ServerRequest('GET', self::ORIGIN.self::FORM.'private-fixture'), 404];
         yield 'missing path preferred as JSON' => [new ServerRequest('GET', self::ORIGIN.'/api/private-fixture', [
             'Accept' => 'application/json'
         ]), 404];

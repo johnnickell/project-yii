@@ -40,7 +40,7 @@ final readonly class LogoutAction
      * Ends the presented session without disclosing whether it existed
      */
     #[AccountOperation('Sign out', null, [400, 403, 409, 429], [200, 409, 500])]
-    #[Validation('empty_account_mutation')]
+    #[Validation]
     public function handle(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
         CheckedAccountInput::from($request);

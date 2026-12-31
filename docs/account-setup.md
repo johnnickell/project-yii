@@ -335,6 +335,12 @@ first invitation, open the captured link at that exact origin. Opening the link 
 Submit a confirmed replacement password, verify the account page, then sign out and sign in again. Do not copy
 invitation fragments, cookies, passwords or access tokens into logs or evidence.
 
+The console loads public form metadata from `GET /api/v1/validations/{formName}`. After changing a receiving
+Action's `Validation` rules, run `./bin/exec php scripts/account_validations.php export` and include the updated
+files from `resources/validations/` with the application. `./bin/build` checks those files against the configured
+Actions without rewriting them. Keep the directory outside the document root. Private rules and credentials are
+not in the generated schemas; the server still validates every submission.
+
 ## Restart or stop
 
 Use `fight-project project-yii stop` with the same explicit selector to retain storage, or `up` to restart

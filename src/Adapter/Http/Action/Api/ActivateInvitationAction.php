@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api;
 
+use App\Adapter\Http\Account\AccountFormRules;
 use App\Adapter\Http\Account\AccountOperation;
 use App\Adapter\Http\Account\AccountPasswordPolicy;
 use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
@@ -41,7 +42,21 @@ final readonly class ActivateInvitationAction
      * Exchanges a pending invitation for an ordinary authenticated session
      */
     #[AccountOperation('Activate an invitation', 'Access', [400, 403, 409, 422, 429], [200])]
-    #[Validation('invitation_activation')]
+    #[Validation('invitation_activation', rules: [
+        ...AccountFormRules::REPLACEMENT,
+        [
+            'field'      => 'user_id',
+            'label'      => 'User',
+            'rules'      => 'required|type[string]|exact_length[36]',
+            'serverOnly' => true
+        ],
+        [
+            'field'      => 'credential',
+            'label'      => 'Credential',
+            'rules'      => 'required|type[string]|min_length[1]|max_length[512]',
+            'serverOnly' => true
+        ]
+    ])]
     public function handle(#[SensitiveParameter] ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{user: UserId, credential: string, password: string} $input */

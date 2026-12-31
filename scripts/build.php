@@ -49,6 +49,7 @@ $phase('Runtime prerequisites', ['sh', '-ec', $runtimeCheck]);
 $phase('FPM configuration', ['php-fpm', '-tt']);
 $phase('Composer validation', ['composer', 'validate', '--strict']);
 $phase('Installed platform requirements', ['composer', 'check-platform-reqs']);
+$phase('Packaged account form schemas', [PHP_BINARY, 'scripts/account_validations.php', 'check']);
 
 $phpFiles = ['rector.php'];
 foreach (['config', 'public', 'scripts', 'src', 'tests'] as $directory) {

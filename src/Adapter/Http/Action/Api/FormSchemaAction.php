@@ -14,7 +14,7 @@ use Yiisoft\Router\CurrentRoute;
 /**
  * Class FormSchemaAction
  *
- * Public metadata lookup. The responder allows only supported form names; there is no submitted body.
+ * Public metadata lookup. Only packaged forms are available; there is no submitted body.
  */
 final readonly class FormSchemaAction
 {
