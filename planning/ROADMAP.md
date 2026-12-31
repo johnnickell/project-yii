@@ -33,7 +33,7 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | ready-for-agent | — |
+| Active Work | [TASK-00051](tasks/00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | in-progress | — |
 <!-- /planning:execution -->
 
 ## Planning Frontier

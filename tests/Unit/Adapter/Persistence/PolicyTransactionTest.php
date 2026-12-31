@@ -53,7 +53,7 @@ final class PolicyTransactionTest extends AccountDatabaseTestCase
         $uow->method('isClosed')->willReturn(false);
         $transaction = new PolicyTransaction($uow, new AccountSql($db));
 
-        self::assertSame('plan ran', $transaction->commitTransactional(static fn (): string => 'plan ran'));
+        self::assertSame('plan ran', $transaction->commitManagedPolicy(static fn (): string => 'plan ran'));
         self::assertFalse($transaction->isClosed());
     }
 

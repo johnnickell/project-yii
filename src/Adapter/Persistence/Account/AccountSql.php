@@ -18,7 +18,7 @@ use Yiisoft\Db\Pgsql\Driver;
  */
 final readonly class AccountSql
 {
-    private const string FENCE_KEY = '1868472403, 18';
+    public const string FENCE_KEY = '1868472403, 18';
 
     /**
      * Constructs AccountSql
@@ -69,7 +69,8 @@ final readonly class AccountSql
         $this->db->createCommand(
             <<<'SQL'
             LOCK TABLE account_permission, account_role, account_role_permission, account_user_role,
-                account_agent_permission, account_feature_permission IN SHARE ROW EXCLUSIVE MODE
+                account_agent_permission, account_feature_permission, account_activation_grant
+                IN SHARE ROW EXCLUSIVE MODE
             SQL
         )->execute();
     }
@@ -106,9 +107,9 @@ final readonly class AccountSql
      *
      * @phpstan-param array<string, scalar|null> $values
      */
-    public function insert(string $table, array $values): void
+    public function insert(string $table, array $values): int
     {
-        $this->db->createCommand()->insert($table, $values)->execute();
+        return $this->db->createCommand()->insert($table, $values)->execute();
     }
 
     /**
@@ -119,25 +120,6 @@ final readonly class AccountSql
     public function update(string $table, string $id, array $values, string $key = 'id'): void
     {
         $this->db->createCommand()->update($table, $values, [$key => $id])->execute();
-    }
-
-    /**
-     * Acquires the writer fence across independent package commits, without nesting transactions
-     *
-     * @param callable():void $operation
-     */
-    public function firstAdministratorLock(callable $operation): void
-    {
-        $locked = $this->db->createCommand('SELECT pg_try_advisory_lock('.self::FENCE_KEY.')')->queryScalar();
-        if ($locked !== true) {
-            throw new LogicException('Another account write is in progress.');
-        }
-
-        try {
-            $operation();
-        } finally {
-            $this->db->createCommand('SELECT pg_advisory_unlock('.self::FENCE_KEY.')')->queryScalar();
-        }
     }
 
     /**

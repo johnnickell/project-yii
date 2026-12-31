@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\Service\PasswordResetRevocationService;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
+use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
@@ -45,11 +46,36 @@ final readonly class SqlUserRepository extends SqlManagedPolicyUserRepository
             throw new LogicException('Expected a new pending account.');
         }
 
-        if ($this->getByEmail($user->getEmail()) !== null) {
-            throw new DuplicateEmailException('The invitation mailbox is already claimed.');
+        $this->insertPending($user);
+    }
+
+    /** @inheritDoc */
+    public function addWithRoleAssignments(User $user, array $expectedRoles): bool
+    {
+        $this->sql->fence();
+        $roles = $this->roles($user);
+        $expected = array_map(static fn (Role $role): string => $role->getId()->toString(), $expectedRoles);
+        sort($expected, SORT_STRING);
+        if (
+            !$this->pending($user) || $roles === [] || $roles !== $expected
+            || $user->getAuthorizationAssignmentRevision() !== count($roles)
+        ) {
+            return false;
         }
 
-        $this->sql->insert('account_user', $this->record($user));
+        $catalog = new SqlRoleRepository($this->sql, new SqlPermissionRepository($this->sql));
+        foreach ($expectedRoles as $role) {
+            if (!$catalog->validateCurrent($role)) {
+                return false;
+            }
+        }
+
+        $this->insertPending($user);
+        foreach ($roles as $roleId) {
+            $this->sql->insert('account_user_role', ['role_id' => $roleId, 'user_id' => $user->getId()->toString()]);
+        }
+
+        return true;
     }
 
     /** @inheritDoc */
@@ -174,6 +200,18 @@ final readonly class SqlUserRepository extends SqlManagedPolicyUserRepository
         new SqlRefreshSessionRepository($this->sql)->add($refreshSession);
 
         return true;
+    }
+
+    /**
+     * Applies the same canonical email uniqueness check to either pending User write
+     */
+    private function insertPending(User $user): void
+    {
+        if ($this->getByEmail($user->getEmail()) !== null) {
+            throw new DuplicateEmailException('The invitation mailbox is already claimed.');
+        }
+
+        $this->sql->insert('account_user', $this->record($user));
     }
 
     /**

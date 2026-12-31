@@ -20,7 +20,10 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use UnexpectedValueException;
 use Yiisoft\Db\Driver\Pdo\PdoCommandInterface;
+use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
+use Yiisoft\Db\Transaction\TransactionInterface;
 
 /**
  * Class SqlActivationGrantRepositoryTest
@@ -32,6 +35,8 @@ final class SqlActivationGrantRepositoryTest extends AccountDatabaseTestCase
 {
     /** @var array<string, mixed> */
     private array $row = [];
+    private ?bool $unexpired = true;
+    private bool $hasPendingUser = true;
 
     /**
      * Stores exact transitions without accepting a fabricated or stale predecessor
@@ -40,7 +45,7 @@ final class SqlActivationGrantRepositoryTest extends AccountDatabaseTestCase
     public function testRoundTripsOneGeneration(string $outcome): void
     {
         $repository = $this->repository();
-        $grant = $this->issue();
+        $grant = $this->issue(bootstrap: $outcome !== 'retry_pending');
         self::assertTrue($repository->add($grant));
         self::assertFalse($repository->add($grant));
         $restored = $repository->getById($grant->getId());
@@ -61,6 +66,7 @@ final class SqlActivationGrantRepositoryTest extends AccountDatabaseTestCase
         self::assertTrue($repository->replace($claimed, $replacement));
         $reloaded = $repository->getByDeliveryId($grant->getDelivery()->getId());
         self::assertInstanceOf(ActivationGrant::class, $reloaded);
+        self::assertSame($outcome !== 'retry_pending', $reloaded->isBootstrap());
         self::assertSame($outcome, $reloaded->getDelivery()->getStatus()->value);
         self::assertSame(2, $reloaded->getRevision());
         self::assertSame($outcome === 'retry_pending', $reloaded->getDelivery()->hasRecoverableMaterial());
@@ -178,7 +184,7 @@ final class SqlActivationGrantRepositoryTest extends AccountDatabaseTestCase
     }
 
     /**
-     * Rejects malformed scans and writes beyond the one supported generation
+     * Rejects malformed scans and plain issuance over terminal history
      */
     #[DataProvider('unsupportedOperations')]
     public function testRefusesUnsupportedOperation(string $operation): void
@@ -189,7 +195,6 @@ final class SqlActivationGrantRepositoryTest extends AccountDatabaseTestCase
 
         match ($operation) {
             'successor' => $repository->addSuccessor($grant),
-            'replace' => $repository->replaceWithSuccessor($grant, $grant, $grant),
             default => $repository->findDue(self::time(), 0)
         };
     }
@@ -202,23 +207,95 @@ final class SqlActivationGrantRepositoryTest extends AccountDatabaseTestCase
     public static function unsupportedOperations(): iterable
     {
         yield 'new generation' => ['successor'];
-        yield 'replace with successor' => ['replace'];
         yield 'invalid scan limit' => ['scan'];
+    }
+
+    /**
+     * A claim must still address the pending User at the time it will be committed
+     */
+    public function testClaimRefusesAUserThatIsNoLongerPending(): void
+    {
+        $repository = $this->repository();
+        $grant = $this->issue(bootstrap: true);
+        self::assertTrue($repository->add($grant));
+        $this->hasPendingUser = false;
+        $claim = $grant->claimDelivery(CredentialDeliveryClaimToken::generate(), self::time(), $grant->getExpiresAt());
+
+        self::assertFalse($repository->replace($grant, $claim));
+        self::assertSame(0, $repository->getById($grant->getId())?->getRevision());
+    }
+
+    /**
+     * Requires explicit persisted marker state rather than reclassifying a damaged row as ordinary
+     */
+    public function testMissingMarkerCannotBeHydrated(): void
+    {
+        $repository = $this->repository();
+        $grant = $this->issue();
+        self::assertTrue($repository->add($grant));
+        unset($this->row['bootstrap']);
+
+        $this->expectException(UnexpectedValueException::class);
+        $repository->getById($grant->getId());
+    }
+
+    /**
+     * Replacement preserves the marker and requires a fresh, non-expired authoritative predecessor
+     */
+    #[DataProvider('replacementCases')]
+    public function testReplacementChecksExactAuthority(string $case, bool $accepted): void
+    {
+        $repository = $this->repository();
+        $marked = $case !== 'ordinary';
+        $grant = $this->issue(bootstrap: $marked);
+        self::assertTrue($repository->add($grant));
+        $token = CredentialDeliveryClaimToken::generate();
+        $at = self::time();
+        $claim = $grant->claimDelivery($token, $at, $grant->getExpiresAt());
+        self::assertTrue($repository->replace($grant, $claim));
+        $current = $claim->failDeliveryPermanently($token, $at);
+        self::assertTrue($repository->replace($claim, $current));
+        $this->unexpired = match ($case) {
+            'fresh expiry', 'ordinary' => false,
+            'unknown time' => null,
+            default => true
+        };
+        $replacement = $this->issue($grant->getUserId(), $marked && $case !== 'missing marker');
+        $original = $this->row;
+
+        self::assertSame($accepted, $repository->replaceWithSuccessor($current, $current->revoke($at), $replacement));
+        if ($accepted) {
+            self::assertSame($replacement->getId()->toString(), $this->row['id']);
+            self::assertSame($marked, $this->row['bootstrap']);
+        } else {
+            self::assertSame($original, $this->row);
+        }
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function replacementCases(): iterable
+    {
+        yield 'marked successor' => ['marked', true];
+        yield 'no bootstrap expiry check for ordinary resend' => ['ordinary', true];
+        yield 'expires before the write' => ['fresh expiry', false];
+        yield 'unknown time' => ['unknown time', false];
+        yield 'drops marker' => ['missing marker', false];
     }
 
     /**
      * Issues a valid aggregate without low-level fixture manipulation
      */
-    private function issue(): ActivationGrant
+    private function issue(?UserId $userId = null, bool $bootstrap = false): ActivationGrant
     {
         return ActivationGrant::issue(
             ActivationOrigin::PRIVATE_INVITATION,
-            UserId::generate(),
-            ActivationCredential::fromString('fixture-activation-credential'),
+            $userId ?? UserId::generate(),
+            ActivationCredential::fromString($userId === null ? 'fixture-activation-credential' : 'fixture-successor'),
             self::time(),
             self::time()->add(new DateInterval('P1D')),
             EmailAddress::fromString('admin@example.test'),
-            'fixture-ciphertext'
+            'fixture-ciphertext',
+            bootstrap: $bootstrap
         );
     }
 
@@ -227,14 +304,31 @@ final class SqlActivationGrantRepositoryTest extends AccountDatabaseTestCase
      */
     private function repository(): SqlActivationGrantRepository
     {
-        [$db, $sql] = $this->database();
+        [, $sql] = $this->database();
+        $db = $this->createStub(PdoConnectionInterface::class);
+        $db->method('getTransaction')->willReturn($this->createStub(TransactionInterface::class));
         $store = function (string $table, array $record) use ($sql): PdoCommandInterface {
             self::assertSame('account_activation_grant', $table);
             $this->row = $record;
 
             return $sql;
         };
-        $sql->method('queryAll')->willReturnCallback(fn (): array => $this->row === [] ? [] : [$this->row]);
+        $db->method('createCommand')->willReturnCallback(function (?string $statement) use ($sql): PdoCommandInterface {
+            if ($statement === null) {
+                return $sql;
+            }
+
+            $read = $this->createStub(PdoCommandInterface::class);
+            $read->method('queryAll')->willReturnCallback(fn (): array => match (true) {
+                str_contains($statement, 'clock_timestamp()') => [['unexpired' => $this->unexpired]],
+                str_contains($statement, 'FROM account_user') =>
+                    $this->hasPendingUser ? [['id' => $this->row['user_id']]] : [],
+                str_contains($statement, 'OR credential_hash') => [],
+                default => $this->row === [] ? [] : [$this->row]
+            });
+
+            return $read;
+        });
         $sql->method('insert')->willReturnCallback($store);
         $sql->method('update')->willReturnCallback($store);
 

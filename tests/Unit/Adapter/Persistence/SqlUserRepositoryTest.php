@@ -10,7 +10,9 @@ use App\Adapter\Persistence\Account\Repository\SqlUserRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
+use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
@@ -55,6 +57,60 @@ final class SqlUserRepositoryTest extends AccountDatabaseTestCase
     {
         yield 'duplicate mailbox' => [true];
         yield 'not a new pending User' => [false];
+    }
+
+    /**
+     * Checks the full initial assignment before inserting the User and Role references
+     */
+    #[DataProvider('initialRoles')]
+    public function testRequiresCurrentInitialRoles(string $case, bool $result): void
+    {
+        [$db, $sql] = $this->database();
+        $user = $this->pendingUser();
+        $role = Role::defineManaged(
+            RoleId::fromString(self::ROLE),
+            RoleName::fromString('ROLE_FIXTURE'),
+            [self::permissionId()],
+            self::time()
+        );
+        if ($case !== 'wrong assignment set') {
+            $user->assignRole($role->getId(), self::time());
+        }
+
+        $current = self::roleRow();
+        [$current['incarnation']] = explode(':', $role->getRevision()->toString());
+        $current['revision'] = $case === 'stale' ? 2 : 1;
+        $sql->method('queryAll')->willReturnOnConsecutiveCalls([$current], []);
+        $sql->expects($result ? self::exactly(2) : self::never())->method('insert')->willReturnSelf();
+
+        self::assertSame($result, new SqlUserRepository(new AccountSql($db))->addWithRoleAssignments($user, [$role]));
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function initialRoles(): iterable
+    {
+        yield 'valid assignment' => ['valid', true];
+        yield 'stale Role' => ['stale', false];
+        yield 'wrong assignments' => ['wrong assignment set', false];
+    }
+
+    /**
+     * Writes a single ordinary Role change without re-creating the pending User
+     */
+    public function testPersistsOrdinaryRoleAssignment(): void
+    {
+        [$db, $sql] = $this->database();
+        $user = $this->pendingUser();
+        $replacement = clone $user;
+        $replacement->assignRole(RoleId::fromString(self::ROLE), self::time());
+        $sql->method('queryAll')->willReturnOnConsecutiveCalls([$this->row($user)], []);
+        $sql->method('queryScalar')->willReturn(true);
+        $sql->expects(self::once())->method('insert')->with('account_user_role', [
+            'role_id' => self::ROLE, 'user_id' => $user->getId()->toString()
+        ])->willReturnSelf();
+        $sql->expects(self::once())->method('update')->willReturnSelf();
+
+        self::assertTrue(new SqlUserRepository(new AccountSql($db))->replaceRoleAssignments($user, $replacement));
     }
 
     /**

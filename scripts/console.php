@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\DeliverInvitationsCommand;
-use App\Adapter\Console\FirstAdministratorCommand;
 use App\Adapter\Container\AccountConsoleProvider;
 use Symfony\Component\Console\Command\LazyCommand;
 use Yiisoft\Di\Container;
@@ -13,6 +13,11 @@ use Yiisoft\Di\ContainerConfig;
 use Yiisoft\Yii\Console\Application;
 use Yiisoft\Yii\Console\Command\Serve;
 use Yiisoft\Yii\Console\CommandLoader;
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
@@ -39,11 +44,11 @@ $application->addCommand(new LazyCommand(
     static fn (): AccountPolicyCommand => $container->get(AccountPolicyCommand::class)
 ));
 $application->addCommand(new LazyCommand(
-    'account:first-admin',
+    BootstrapSuperAdminCommand::NAME,
     [],
-    'Reserve and invite the first administrator; does not deliver mail.',
+    'Prepare one pending Super Admin; does not send mail.',
     false,
-    static fn (): FirstAdministratorCommand => $container->get(FirstAdministratorCommand::class)
+    static fn (): BootstrapSuperAdminCommand => $container->get(BootstrapSuperAdminCommand::class)
 ));
 $application->addCommand(new LazyCommand(
     'account:deliver-invitations',

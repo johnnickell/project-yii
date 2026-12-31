@@ -54,10 +54,12 @@ use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGra
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
 use Fight\Common\Adapter\Auth\Security\JwtEncoder;
+use Fight\Common\Adapter\Http\Error\SafeHttpDiagnostics;
+use Fight\Common\Adapter\Http\Error\SafeHttpErrorPolicy;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
-use Fight\Common\Adapter\Middleware\Psr15\JSendErrorMiddleware;
 use Fight\Common\Adapter\Middleware\Psr15\JsonRequestMiddleware;
+use Fight\Common\Adapter\Middleware\Psr15\SafeJSendErrorMiddleware;
 use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
 use Fight\Common\Adapter\Templating\TwigEngine;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
@@ -72,6 +74,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use ReflectionClass;
+use Throwable;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 use Yiisoft\Db\Pgsql\Connection;
@@ -114,7 +117,29 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
             StreamFactoryInterface::class   => fn (Psr17Factory $factory): StreamFactoryInterface => $factory,
             JSendResponseFactory::class     => JSendResponseFactory::class,
             JsonRequestMiddleware::class    => JsonRequestMiddleware::class,
-            JSendErrorMiddleware::class     => JSendErrorMiddleware::class,
+            SafeJSendErrorMiddleware::class => static fn (
+                JSendResponseFactory $responses,
+                ContainerInterface $container
+            ): SafeJSendErrorMiddleware => new SafeJSendErrorMiddleware(
+                $responses,
+                new SafeHttpErrorPolicy(),
+                new readonly class (
+                    $container->has(LoggerInterface::class) ? $container->get(LoggerInterface::class) : new NullLogger()
+                ) implements SafeHttpDiagnostics {
+                    /**
+                     * Constructs the redacted diagnostic sink
+                     */
+                    public function __construct(private LoggerInterface $logger)
+                    {
+                    }
+
+                    /** @inheritDoc */
+                    public function report(Throwable $failure): void
+                    {
+                        $this->logger->error('HTTP request failed.');
+                    }
+                }
+            ),
             ConsoleDocumentAction::class    => ConsoleDocumentAction::class,
             AccountShellResponder::class    => fn (
                 TemplateEngine $templates,
@@ -162,7 +187,7 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
             CurrentRoute::class             => CurrentRoute::class,
             MiddlewareDispatcher::class     => fn (ContainerInterface $container): MiddlewareDispatcher =>
                 new MiddlewareDispatcher(new MiddlewareFactory($container))->withMiddlewares([
-                    JSendErrorMiddleware::class,
+                    SafeJSendErrorMiddleware::class,
                     AccountApiBoundary::class,
                     Router::class
                 ]),

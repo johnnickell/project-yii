@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\DeliverInvitationsCommand;
 use App\Adapter\Container\AccountConsoleProvider;
 use App\Adapter\Container\SynchronousMessagingProvider;
@@ -14,12 +15,11 @@ use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\Repository\SqlRoleRepository;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\Bootstrap\CommandHandler\BootstrapSuperAdminHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\ExpirePasswordResetDeliveryHandler;
-use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
-use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyPlan;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Query\PreviewManagedPolicy;
@@ -156,7 +156,9 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
     {
         $provider = new AccountConsoleProvider(static fn (string $path): string => match ($path) {
             'var/postgresql.password' => str_repeat('a', 64),
-            'config/account-policy.json' => self::EMPTY_POLICY,
+            'config/account-policy.json' => (string) file_get_contents(
+                dirname(__DIR__, 4).'/config/account-policy.json'
+            ),
             default => 'fixture migration',
         }, 'https://yii.example.test');
         $container = new Container(ContainerConfig::create()->withProviders([$provider]));
@@ -188,8 +190,7 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
         foreach (
             [
             ReconcileManagedPolicyHandler::class,
-            InvitePendingUserHandler::class,
-            AssignRoleToUserHandler::class,
+            BootstrapSuperAdminHandler::class,
             ExpireInvitationDeliveryHandler::class,
             DeliverUserInvitationHandler::class,
             ExpirePasswordResetDeliveryHandler::class,
@@ -200,10 +201,35 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
         }
 
         self::assertInstanceOf(DeliverInvitationsCommand::class, $container->get(DeliverInvitationsCommand::class));
+        self::assertInstanceOf(BootstrapSuperAdminCommand::class, $container->get(BootstrapSuperAdminCommand::class));
         $migration = new CommandTester($container->get(AccountMigrateCommand::class));
         $policy = new CommandTester($container->get(AccountPolicyCommand::class));
         self::assertSame(0, $migration->execute([]));
         self::assertSame(0, $policy->execute(['operation' => 'preview']));
+    }
+
+    /**
+     * A missing policy or missing Super Admin definition cannot construct a bootstrap writer
+     */
+    #[DataProvider('bootstrapPolicyPrerequisites')]
+    public function testBootstrapRequiresVersionedPolicy(string|false $policy): void
+    {
+        $provider = new AccountConsoleProvider(static fn (): string|false => $policy);
+        [$db] = $this->database();
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(),
+            PdoConnectionInterface::class => $db
+        ]));
+
+        $this->expectException(BuildingException::class);
+        $container->get(BootstrapSuperAdminHandler::class);
+    }
+
+    /** @return iterable<string, array{string|false}> */
+    public static function bootstrapPolicyPrerequisites(): iterable
+    {
+        yield 'no policy' => [false];
+        yield 'no designated Role' => [self::EMPTY_POLICY];
     }
 
     /**

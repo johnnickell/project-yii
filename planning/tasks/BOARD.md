@@ -22,7 +22,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 <!-- planning:next -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | ready-for-agent | — |
+| Active Work | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | in-progress | — |
 <!-- /planning:next -->
 
 ## Now
@@ -37,15 +37,15 @@ The [prior decisions](https://github.com/johnnickell/project-yii/blob/b3294a2a2c
 ## Active Work
 
 <!-- planning:active -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10 | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | in-progress | [TASK-00003](00003-TASK.md) | — |
 <!-- /planning:active -->
 
 ## Ready Frontier
 
 <!-- planning:ready -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 10 | [TASK-00051](00051-TASK.md) | Adopt atomic Super Admin bootstrap through Yii Console | [TICKET-00006 — Bootstrap and Secure Human Accounts](../tickets/00006-TICKET.md) | ready-for-agent | [TASK-00003](00003-TASK.md) | — |
+None.
 <!-- /planning:ready -->
 
 ## Waiting

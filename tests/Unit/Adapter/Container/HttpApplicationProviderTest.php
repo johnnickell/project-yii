@@ -28,14 +28,18 @@ use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Adapter\Auth\Security\PhpPasswordHasher;
 use Fight\Common\Adapter\Auth\Security\PhpPasswordValidator;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Adapter\Middleware\Psr15\SafeJSendErrorMiddleware;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use LogicException;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 use Yiisoft\Db\Pgsql\Connection;
 use Yiisoft\Di\Container;
 use Yiisoft\Di\ContainerConfig;
@@ -68,6 +72,29 @@ final class HttpApplicationProviderTest extends TestCase
         self::assertSame(401, $response->getStatusCode());
         self::assertSame('Bearer', $response->getHeaderLine('WWW-Authenticate'));
         self::assertStringNotContainsString('signing key', (string) $response->getBody());
+    }
+
+    /**
+     * The outer error boundary reports only a fixed diagnostic and returns a redacted response
+     */
+    public function testReportIsRedactedBeforeReachingTheLogger(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('error')->with('HTTP request failed.', []);
+        $context = new ProviderContext($root, require $root.'/config/project-runtime.php');
+        $provider = new HttpApplicationProvider($context);
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(), LoggerInterface::class => $logger
+        ]));
+        $errorBoundary = $container->get(SafeJSendErrorMiddleware::class);
+        $handler = $this->createStub(RequestHandlerInterface::class);
+        $handler->method('handle')->willThrowException(new ResourceNotFound('private fixture name'));
+
+        $response = $errorBoundary->process(new ServerRequest('GET', 'https://yii.example.test/fixture'), $handler);
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertStringNotContainsString('private fixture name', (string) $response->getBody());
     }
 
     /**

@@ -1,10 +1,9 @@
 # Prepare PostgreSQL and invite the first administrator
 
-This local operator procedure prepares the account catalog, applies the managed policy, and invites the first
-administrator. The invitation is consumed through the browser, not by an operator command. The account API provides
-CSRF bootstrap, public form metadata, activation, sign-in, bearer-only `/api/v1/me`, refresh, logout, password
-change and recovery. It does not
-expose Agent operations or establish stable User authority. See the [account console flow](engineering/account-console-flow.md)
+This local procedure prepares PostgreSQL and creates the first pending Super Admin once. Setup does not send mail
+or sign in. A separate worker delivers the invitation; the recipient activates through the browser. The account API
+provides CSRF bootstrap, public form metadata, activation, sign-in, bearer-only `/api/v1/me`, refresh, logout,
+password change and recovery. It does not expose Super Admin setup or Agent operations. See the [account console flow](engineering/account-console-flow.md)
 for the browser, Yii and AccessControl responsibilities during sign-in and recovery.
 
 The account API stays closed unless `YII_ACCOUNT_ORIGIN` names the exact verified HTTPS origin seen by Yii.
@@ -30,15 +29,12 @@ cookie persists across browser restarts. Login and activation rotate both cookie
 refresh cookie; a bounded conflict returns `409` with no token or cookie change. Do not replay the old request.
 A refresh `500` clears both cookies without proving that PostgreSQL revoked the session.
 
-## Planned AccessControl baseline
+## AccessControl baseline
 
-[AccessControl TASK-00263](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
-plans `bin/console access:bootstrap:admin` backed by atomic `BootstrapSuperAdmin`. Replace Yii's staged reservation
-only after the recovery path and invitation worker gate have moved and been verified. Keep Yii's native route and DI
-providers and middleware. Version Actions and Responders by route, not the surrounding wiring or security checks.
-The unpublished AccessControl drafts `planning/starter-api-and-adapters.md` and `planning/permission-matrix.md`
-describe the target API, fixed Permission IDs and retirement of `ASSIGN_ROLES` without an alias. Do not silently
-replace installed grants or references. Use the existing commands, export and session rules until a verified cutover.
+The local bootstrap uses Fight Common v2.2.0 and AccessControl v0.13.0. It adds the empty `ROLE_USER` definition
+when needed, without replacing installed Permissions, grants or references. `/api/v1/me` and password change use
+AccessControl's current User provider with a fresh snapshot for each request. A Role other than the managed
+`ROLE_SUPER_ADMIN` cannot grant a protected Permission. This change adds no named-Permission API route.
 
 ## Export the private account API contract
 
@@ -89,24 +85,25 @@ production database topology. Compose health checks server readiness; Yii still 
 and the current schema. If setup fails, inspect the service and verify the password file matches this volume;
 never regenerate it to fix an existing database or import main data into a worktree.
 
-## Migrate, preview, then apply
+## Migrate and inspect policy
 
 ```sh
 ./bin/console account:migrate
 ./bin/console account:policy preview
-./bin/console account:policy apply --confirm
 ```
 
 For a staged install, version 1 creates the catalog. Version 2 adds references, the membership constraint and audit.
 Version 3 adds pending Users, recoverable invitation delivery and the first-administrator reservation. Version 4
-adds activation consumption, User authentication state and refresh session digest history. Version 5 adds the
-rolling endpoint, peer and identity attempt limits. Version 6 adds password-reset grants and delivery history.
+adds activation consumption, User authentication state and refresh session digest history. Version 5 adds the rolling endpoint, peer and identity attempt limits. Version 6 adds password-reset grants and
+delivery history. Version 7 adds permanent bootstrap evidence and a marker on invitation generations.
 The budget stores keyed bucket identifiers, not raw emails or peer addresses.
 Run `./bin/console account:migrate` to reach the current schema before using these commands. Migrations are
 forward-only; running the current version again makes no schema change.
 
 Run the console only from a trusted operator shell with access to this checkout and its private database.
-`--confirm` is required for apply; it is not an identity or permission grant. The audit attributes the action to
+Bootstrap stages the required catalog entries itself. Use `./bin/console account:policy apply --confirm` only
+when explicitly applying the full versioned policy; it is not a prerequisite for a fresh bootstrap.
+`--confirm` admits a policy write; it is not an identity or permission grant. The audit attributes the action to
 the local deployment's system identity, not a named human or a fabricated application User. Preview reads only.
 The versioned `config/account-policy.json` is the complete desired managed policy, with stable IDs. Do not
 generate IDs at start, edit it for one-off grants, or treat preview as a reservation.
@@ -139,32 +136,32 @@ membership constraint rejects protected Permission assignments outside the reser
 
 ## Invite the first administrator
 
-Use only a trusted local checkout and its private database. Apply the versioned reserved policy above first.
-Create the private invitation encryption key once; keep it with the matching database, separate from the
-PostgreSQL password. Do not overwrite it to fix a failed attempt. The app image includes Sodium.
+Use only a trusted local checkout and its private database. Prepare the invitation encryption key once; keep
+it with the database and separate from the PostgreSQL password. Do not replace it to fix a failed attempt.
+Set `var/bootstrap-system.id` to `00000000-0000-0000-0000-000000000000` on its own line. AccessControl only
+accepts this System identity for attribution. It is not an operator credential and cannot grant authority.
 
 ```sh
-(umask 077; php -r '$key = bin2hex(random_bytes(32))."\n"; $file = fopen($argv[1], "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);' var/invitation.key)
-./bin/console account:first-admin admin@example.test --confirm-email=admin@example.test
+./bin/exec php -r 'umask(0077); $key = bin2hex(random_bytes(32))."\n"; $file = fopen("var/invitation.key", "xb"); exit($file !== false && fwrite($file, $key) === strlen($key) ? 0 : 1);'
+./bin/console access:bootstrap:admin admin@example.test --confirm-email=admin@example.test
 ```
 
-Use a synthetic mailbox in local verification. The two inputs must match exactly; recovery compares the
-package's canonical mailbox. The operator is admitted by access to the trusted shell and the private checkout
-and database, not by an actor ID or by the confirmation argument alone. The command commits a single reservation
-before calling the released invitation and Role assignment handlers. Bootstrap holds the shared writer fence
-across the separate commits. Each handler commits its own write and required audit together. Bootstrap reads
-those durable results, even if interrupted before acknowledging a handler's commit, and records completion
-only after both results match. It never prints an activation credential or sends mail.
+Use a synthetic mailbox in local verification. The two inputs must match exactly. The command refuses if setup
+has already committed, an administrator already holds the reserved Role, evidence is incomplete, or the catalog
+conflicts. It commits the required catalog entries, one pending User with both managed Roles, one seven-day
+marked invitation and the permanent receipt together. It prints the original User ID and pending status, not
+the address, credentials, delivery or sign-in.
 
-If interrupted, rerun the command with the same confirmed mailbox. A different mailbox or competing bootstrap
-cannot open a second reservation. If the original User, invitation, Role reference or audit cannot be verified,
-stop and investigate; do not clear the reservation, backfill evidence, reissue, or infer rollback from an error.
-An interruption can leave a committed invitation before Yii acknowledges it, but a Role assignment cannot commit
-until that acknowledgement. Bootstrap stops if it finds assignment evidence before the invitation acknowledgement.
-Delivery state must still be unchanged from issuance before completion. After completion, normal delivery or
-expiry does not prevent the same operator command from verifying the original invitation and assignment. Once the
-administrator activates, the invitation is consumed and the bootstrap command stops rather than issuing another.
-Use the account sign-in screen for an activated administrator.
+Keep the User ID. If the result was interrupted or unconfirmed, inspect that exact ID in `account_bootstrap_evidence`,
+`account_user` and the original invitation record through an authorized local database session. Do not log
+sensitive data. Absence alone is not proof of rollback. Do not retry blindly, choose a similar address or clear
+the receipt. If the invitation expires, escalate locally; do not run bootstrap again. A receipt survives User and
+grant removal. A restore that cannot prove it retained the receipt history is not eligible for setup.
+
+Before upgrading an existing checkout, stop old writers and delivery workers. The migration preserves evidence
+of a completed legacy setup and its original unmarked invitation. It does not resume or migrate incomplete
+legacy attempts; a retained attempt blocks new bootstrap. See [cutover and rollback](engineering/account-routing-and-bootstrap.md#cutover-and-rollback)
+before restarting or rolling back any worker.
 
 ## Deliver committed invitation and reset work to local Mailpit
 
@@ -180,8 +177,10 @@ already-delivered generation just to get a new link.
 
 Mailpit is a private service in this checkout's Compose project, with no published SMTP or inbox ports. This
 command uses only its local SMTP endpoint; production delivery is out of scope. For invitations, the worker
-scans one bounded page each of expired and due work from completed bootstrap only. The released expiry handler clears encrypted
-material and any claim and records the expiry audit in the same transaction, without sending mail. An already
+scans one bounded page each of expired and due work. It admits only the exact original invitation recorded in
+committed evidence for its current pending User. Unrelated, consumed and superseded generations cannot send mail.
+The released expiry handler clears encrypted material and any claim and records the expiry audit in the same
+transaction, without sending mail. An already
 retired item is skipped on later scans. AccessControl also owns claiming due work, retry rules and recording
 delivery outcomes. Provider calls run outside account transactions. After a provider or database fault, check
 service readiness and the recorded outcome before another scan; the worker does not create a replacement
@@ -220,34 +219,13 @@ sign out a different account. Use a fresh permitted reset request for an unusabl
 
 ## Bootstrap and invitation flow
 
-Existing implementation, invitation branch only. Arrows show runtime steps; `COMMIT` marks the durable boundary.
-All account transactions use the same PostgreSQL connection per CLI process. The two CLI commands run separately.
+The native Console command confirms the address and dispatches `BootstrapSuperAdmin` once. Under the shared
+PostgreSQL writer fence, AccessControl checks eligibility and commits the catalog additions, pending User,
+Role membership, marked invitation and permanent evidence together. No mail call joins this transaction.
 
-```text
-Yii account:first-admin (confirmed mailbox, shared writer fence held across steps)
-  1 -> Yii verifies policy, reserves the identity                                  COMMIT
-  2 -> Command bus -> AccessControl InvitePendingUser: User + invitation + audit    COMMIT
-  3 -> Yii verifies the committed invitation, acknowledges it before assignment    COMMIT
-  4 -> Command bus -> AccessControl AssignRoleToUser: Role reference + audit         COMMIT
-  5 -> Yii verifies both writes and records completion                             COMMIT
-
-Yii account:deliver-invitations (invitation scan: committed, completed bootstrap only)
-  Expired -> Command bus -> AccessControl ExpireInvitationDelivery
-             Clear material and claim + record expiry audit                        COMMIT
-  Due     -> Command bus -> AccessControl DeliverUserInvitation
-             Claim                                                                 COMMIT
-             Send -> private Mailpit                                                no DB transaction
-             Record outcome + required audit                                       COMMIT
-```
-
-| Steps | Source |
-| --- | --- |
-| Admission, verify, resume and complete | [FirstAdministratorCommand](../src/Adapter/Console/FirstAdministratorCommand.php), [FirstAdministratorBootstrap](../src/Application/AccessControl/Bootstrap/FirstAdministratorBootstrap.php), [SqlFirstAdministratorReservationStore](../src/Adapter/Persistence/Account/Repository/SqlFirstAdministratorReservationStore.php) |
-| Shared fence and audit persistence | [AccountSql](../src/Adapter/Persistence/Account/AccountSql.php), [PolicyTransaction](../src/Adapter/Persistence/Account/PolicyTransaction.php), [SqlAuditEvidenceRepository](../src/Adapter/Persistence/Account/Repository/SqlAuditEvidenceRepository.php) |
-| Worker scans, handler registration and SMTP | [DeliverInvitationsCommand](../src/Adapter/Console/DeliverInvitationsCommand.php), [SqlActivationGrantRepository](../src/Adapter/Persistence/Account/Repository/SqlActivationGrantRepository.php), [AccountConsoleProvider](../src/Adapter/Container/AccountConsoleProvider.php), [MailpitInvitationProvider](../src/Adapter/Mail/Account/MailpitInvitationProvider.php) |
-
-The view omits setup, retry timing and failure events. On contradictory recovery evidence, bootstrap stops
-before the next command. It does not depict activation, sign-in, password recovery, scheduling or production mail.
+The separate invitation worker checks committed evidence and the exact pending User and invitation. The package
+commits a due claim before calling Mailpit, then records the outcome and audit. Expiry removes delivery material
+without a mail call. See the [source trace](engineering/account-routing-and-bootstrap.md#atomic-super-admin-bootstrap).
 
 ## Password change and recovery flow
 
@@ -361,10 +339,8 @@ without running migrations or policy. Main `down --main` retains its database vo
 
 ## Released package boundary
 
-Yii locks AccessControl `0.11.1` (`2fd910c7d77be645f1f33b45cb2ebc265a89ffa3`) and Common `1.5.3`
-(`86f304a674a8f8a1791b4a2ed739eb9733b0b5fc`), the latest stable Common at resolution. The account path uses
-Yii DB `2.1.0` and Yii DB PostgreSQL `2.0.1` with `pdo_pgsql`; SQLite `2.0.0` remains only for existing seams.
-The released [AccessControl handler and composition guide](https://github.com/johnnickell/fight-access-control/blob/2fd910c7d77be645f1f33b45cb2ebc265a89ffa3/docs/operation-outcomes.md#managed-policy-composition)
-include atomic per-change audit in code. The guide still labels that audit section “Unreleased.” Yii configures
-it as required for this command; the code and consumer checks are not a package-owner support commitment.
-This does not clear [WF-006's stable User-authority hold](../planning/wayfinder/tickets/WF-006-principal-and-authorization-mapping.md).
+Yii locks AccessControl `v0.13.0` (`af3d08573fd7f1e3c6347c667d1df8c0023b729f`) and Common `v2.2.0`
+(`7c13915cdd69eec4224d43891fee9eed09033e46`). The account path uses Yii DB `2.1.0` and Yii DB PostgreSQL
+`2.0.1` with `pdo_pgsql`; SQLite `2.0.0` remains only for existing seams. The [WF-006 decision](../planning/wayfinder/tickets/WF-006-principal-and-authorization-mapping.md#released-user-resolver-support-gap)
+approves the request-local User binding from the released AccessControl pair. It does not add Agent authority or
+new administration routes.

@@ -8,11 +8,13 @@ use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\StoredInvitationGrant;
 use DateTimeImmutable;
 use DateTimeZone;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDelivery;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\DueCredentialDelivery;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Exception\CredentialDeliveryTransitionException;
@@ -29,9 +31,13 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
 {
     private const string ELIGIBLE = <<<'SQL'
         FROM account_activation_grant g
-        JOIN account_first_administrator b ON b.delivery_id = g.delivery_id AND b.user_id = g.user_id
-        WHERE b.phase = 'complete' AND g.ciphertext IS NOT NULL
+        JOIN account_bootstrap_evidence b ON b.delivery_id = g.delivery_id AND b.user_id = g.user_id
+        JOIN account_user u ON u.id = g.user_id
+        WHERE g.bootstrap = b.marked AND u.state = 'pending_activation' AND u.email = g.email
+            AND g.consumed_at IS NULL AND g.revoked_at IS NULL AND g.ciphertext IS NOT NULL
             AND g.status IN ('pending', 'retry_pending', 'claimed')
+            AND NOT EXISTS (SELECT 1 FROM account_activation_grant newer
+                WHERE newer.user_id = g.user_id AND newer.generation > g.generation)
         SQL;
 
     /**
@@ -87,6 +93,20 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
         ), $rows);
     }
 
+    /**
+     * Returns attribution only for the exact discovered, committed original invitation
+     */
+    public function findCommittedActor(UserId $userId, ActivationDeliveryId $deliveryId, int $revision): ?SystemId
+    {
+        $base = self::ELIGIBLE;
+        $row = $this->sql->all(
+            "SELECT b.system_id $base AND g.user_id = :user AND g.delivery_id = :delivery AND g.revision = :revision",
+            ['user' => $userId->toString(), 'delivery' => $deliveryId->toString(), 'revision' => $revision]
+        )[0] ?? null;
+
+        return $row === null ? null : SystemId::fromString((string) $row['system_id']);
+    }
+
     /** @inheritDoc */
     public function getById(ActivationGrantId $activationGrantId): ?ActivationGrant
     {
@@ -109,15 +129,7 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
     public function add(ActivationGrant $activationGrant): bool
     {
         $this->sql->fence();
-        $delivery = $activationGrant->getDelivery();
-        if (
-            $activationGrant->getOrigin() !== ActivationOrigin::PRIVATE_INVITATION || !$activationGrant->isIssued()
-            || $activationGrant->getRevision() !== 0 || $delivery->getStatus() !== CredentialDeliveryStatus::PENDING
-            || !$delivery->hasRecoverableMaterial() || $delivery->getAttemptCount() !== 0
-            || !$delivery->getUserId()->equals($activationGrant->getUserId())
-            || $delivery->getExpiresAt() != $activationGrant->getExpiresAt()
-            || $this->getLatestByUserId($activationGrant->getUserId()) !== null
-        ) {
+        if (!$this->isPristine($activationGrant) || $this->getLatestByUserId($activationGrant->getUserId()) !== null) {
             return false;
         }
 
@@ -139,7 +151,19 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
         }
 
         $permitted = $this->transition($current, $replacement);
-        if ($permitted === null || $this->record($permitted) !== $this->record($replacement)) {
+        if ($permitted === null || !$permitted->sameStateAs($replacement)) {
+            return false;
+        }
+
+        if (
+            $replacement->getDelivery()->getStatus() === CredentialDeliveryStatus::CLAIMED && $this->sql->all(
+                <<<'SQL'
+                SELECT id FROM account_user
+                WHERE id = :id AND state = 'pending_activation' AND email = :email FOR UPDATE
+                SQL,
+                ['id' => $current->getUserId()->toString(), 'email' => $current->getDelivery()->getEmail()->canonical()]
+            ) === []
+        ) {
             return false;
         }
 
@@ -154,13 +178,84 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
         ActivationGrant $terminalPredecessor,
         ActivationGrant $successor
     ): bool {
-        throw new LogicException('Invitation replacement is not configured.');
+        $this->sql->fence();
+        $current = $this->getLatestByUserId($predecessor->getUserId());
+        $revokedAt = $terminalPredecessor->getRevokedAt();
+        if (
+            $current === null || !$current->sameStateAs($predecessor) || !$current->isIssued() || $revokedAt === null
+            || !$current->revoke($revokedAt)->sameStateAs($terminalPredecessor)
+            || !$successor->getUserId()->equals($current->getUserId())
+            || $successor->isBootstrap() !== $current->isBootstrap()
+            || !$this->isPristine($successor)
+            || $this->sql->all(
+                <<<'SQL'
+                SELECT id FROM account_activation_grant
+                WHERE id = :id OR delivery_id = :delivery OR credential_hash = :hash
+                SQL,
+                [
+                    'id'       => $successor->getId()->toString(),
+                    'delivery' => $successor->getDelivery()->getId()->toString(),
+                    'hash'     => $successor->getCredentialHash()
+                ]
+            ) !== []
+        ) {
+            return false;
+        }
+
+        if (
+            $current->isBootstrap() && (
+            $current->getDelivery()->getStatus() !== CredentialDeliveryStatus::PERMANENT_FAILURE
+            || $current->getDelivery()->getEmail()->canonical() !== $successor->getDelivery()->getEmail()->canonical()
+            || !$this->isUnexpiredForReplacement($current)
+            )
+        ) {
+            return false;
+        }
+
+        $this->sql->update(
+            'account_activation_grant',
+            $current->getId()->toString(),
+            $this->record($terminalPredecessor)
+        );
+        $this->sql->insert('account_activation_grant', $this->record($successor));
+
+        return true;
     }
 
     /** @inheritDoc */
     public function addSuccessor(ActivationGrant $successor): bool
     {
         throw new LogicException('Invitation replacement is not configured.');
+    }
+
+    /**
+     * Checks fresh time after the writer fence has acquired the grant table lock
+     */
+    private function isUnexpiredForReplacement(ActivationGrant $predecessor): bool
+    {
+        return ($this->sql->all(
+            'SELECT expires_at > clock_timestamp() AS unexpired FROM account_activation_grant WHERE id = :id',
+            ['id' => $predecessor->getId()->toString()]
+        )[0]['unexpired'] ?? null) === true;
+    }
+
+    /**
+     * Checks the initial state shared by issuance and guarded replacement
+     */
+    private function isPristine(ActivationGrant $grant): bool
+    {
+        $delivery = $grant->getDelivery();
+        $material = $delivery->getEncryptedMaterial();
+
+        return $grant->getOrigin() === ActivationOrigin::PRIVATE_INVITATION && $grant->isIssued()
+            && $grant->getRevision() === 0 && $material !== null && $delivery->sameStateAs(ActivationDelivery::create(
+                $delivery->getId(),
+                $grant->getUserId(),
+                $delivery->getEmail(),
+                $material->reveal(),
+                $grant->getExpiresAt(),
+                $delivery->getDueAt()
+            ));
     }
 
     /**
@@ -234,7 +329,10 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
      */
     private function find(string $column, string $value): ?ActivationGrant
     {
-        $rows = $this->sql->all("SELECT * FROM account_activation_grant WHERE $column = :value", ['value' => $value]);
+        $rows = $this->sql->all(
+            "SELECT * FROM account_activation_grant WHERE $column = :value ORDER BY generation DESC LIMIT 1",
+            ['value' => $value]
+        );
         $row = $rows[0] ?? null;
 
         return $row === null ? null : StoredInvitationGrant::restore($row);
@@ -256,7 +354,9 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
             'credential_hash' => $grant->getCredentialHash(),
             'expires_at'      => $this->time($grant->getExpiresAt()),
             'consumed_at'     => $this->optionalTime($grant->getConsumedAt()),
+            'revoked_at'      => $this->optionalTime($grant->getRevokedAt()),
             'revision'        => $grant->getRevision(),
+            'bootstrap'       => $grant->isBootstrap(),
             'delivery_id'     => $delivery->getId()->toString(),
             'email'           => $delivery->getEmail()->canonical(),
             'ciphertext'      => $delivery->getEncryptedMaterial()?->reveal(),
