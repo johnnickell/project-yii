@@ -6,7 +6,7 @@ Install `fight-project` and register the canonical Yii Git root as `project-yii`
 
 ## Select the checkout
 
-Use explicit `--main` or a TASK ID. A bound Pi worker uses `fight_project` for its assigned lifecycle operations rather than running a second starter. `status`, `logs` and `worktree` do not start services or enroll a route. `output` reports the selected host output path without creating it. The supplier supports both registered layouts. Do not change the placement default as part of this adoption or move existing source or runtime. Selecting a registered external checkout does not qualify default allocation.
+Use explicit `--main` or a TASK ID. `status`, `logs` and `worktree` do not start services or enroll a route. `output` reports the selected host output path without creating it. The supplier supports both registered layouts. Do not change the placement default as part of this adoption or move existing source or runtime. Selecting a registered external checkout does not qualify default allocation.
 
 ```sh
 fight-project project-yii status --main
@@ -47,7 +47,7 @@ Inspect the matching log and exit file. Only exit `0` with the expected phases i
 
 ## Exact-revision QA fixtures
 
-Independent QA uses the reviewed commit and the coordinator's disposable `qa/task-nnnnn/FULL_OID` registration. Use the bound `fight_project` tool with the fixture path for its lifecycle, not the delivery checkout. Keep evidence outside disposable source and output. Do not import main data, start shared services, create an enrollment or substitute an HTTP result for an HTTPS scenario. For authorized enrolled QA, use only a matching disposable binding in an existing trusted enrollment and follow the shared runbook for guarded retirement. See [QA ownership](../../planning/agents/shared-workflows.md#qa-ownership).
+Independent QA uses the reviewed commit and the disposable `qa/task-nnnnn/FULL_OID` registration. Use the shared runbook's `FIGHT_PROJECT_CHECKOUT` and `FIGHT_PROJECT_BRANCH` for each `fight-project` call on the fixture. Keep the delivery checkout separate. Keep evidence outside disposable source and output. Do not import main data, start shared services, create an enrollment or substitute an HTTP result for an HTTPS scenario. For authorized enrolled QA, use only a matching disposable binding in an existing trusted enrollment and follow the shared runbook for guarded retirement. See [QA ownership](../../planning/agents/shared-workflows.md#qa-ownership).
 
 ## Retire the selected environment
 
