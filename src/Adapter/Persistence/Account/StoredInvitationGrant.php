@@ -9,6 +9,7 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use UnexpectedValueException;
 
 /**
  * Class StoredInvitationGrant
@@ -22,6 +23,10 @@ final class StoredInvitationGrant extends ActivationGrant
      */
     public static function restore(array $row): self
     {
+        if (!is_bool($row['bootstrap'] ?? null)) {
+            throw new UnexpectedValueException('Missing or invalid bootstrap marker.');
+        }
+
         $user = UserId::fromString((string) $row['user_id']);
         $expiry = new DateTimeImmutable((string) $row['expires_at']);
 
@@ -33,7 +38,9 @@ final class StoredInvitationGrant extends ActivationGrant
             $expiry,
             StoredInvitationDelivery::restore($row, $user, $expiry),
             consumedAt: isset($row['consumed_at']) ? new DateTimeImmutable((string) $row['consumed_at']) : null,
-            revision: (int) $row['revision']
+            revokedAt: isset($row['revoked_at']) ? new DateTimeImmutable((string) $row['revoked_at']) : null,
+            revision: (int) $row['revision'],
+            bootstrap: $row['bootstrap']
         );
     }
 }

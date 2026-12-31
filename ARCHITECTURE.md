@@ -7,10 +7,10 @@ configuration providers, dependency injection, web and console entry points, pre
 Composer contracts. Never copy their Domain or Application source, depend on unpublished internals, or introduce a
 Fight bundle. HTTP, security, Active Record, and operations are declared starter seams. Symfony Messenger is the
 selected local asynchronous fallback; stable Yii Queue integration is explicitly unavailable rather than inferred.
-The [account setup console](docs/account-setup.md) migrates PostgreSQL and runs the released managed-policy,
-pending invitation and Role assignment operations with restricted atomic audit. A single durable reservation
-binds first-administrator recovery to the confirmed identity. A separate bounded console worker claims committed
-invitation and reset work and sends only to local Mailpit, outside the account transaction. Each link uses the
+The [account setup console](docs/account-setup.md) migrates PostgreSQL and runs the released managed-policy
+and atomic Super Admin setup operations. Setup commits the required catalog, pending User, two Role assignments,
+marked invitation and permanent receipt together. A separate bounded console worker claims the committed original
+invitation or eligible reset work and sends only to local Mailpit, outside the account transaction. Each link uses the
 configured HTTPS origin and fragment data from the claimed generation. PostgreSQL can persist activation consumption,
 User authentication state and refresh rotation or revocation on the shared writer transaction. The refresh
 store keeps an ordered one-way digest history, not the original credentials. Agent operations and realtime are
@@ -19,8 +19,8 @@ not established yet.
 Yii selects account API operations with its native router. Matched-route middleware checks the exact HTTPS
 origin before the action; an outer boundary presents redacted JSON errors. Public reads then check browser
 request metadata: CSRF bootstrap issues a nonce-bound proof, and form metadata exposes only the supported fields. Neither operation loads account state. `GET /api/v1/me` reads the live User, session,
-and current Role and Permission names through a request-local AccessControl provider. It uses the provisional
-WF-006 constructor binding and does not qualify stable protected User Permission checks. Wrong methods keep Yii's `405` and `Allow` response. Account API requests do not use the legacy eager JSON
+and current Role and Permission names through the released AccessControl provider. Each request constructs a new
+provider with trusted bearer context and the authoritative resolver. No route in this slice requires a named Permission. Wrong methods keep Yii's `405` and `Allow` response. Account API requests do not use the legacy eager JSON
 parser. For cookie mutations the matched action's `Validation` form selects the strict input mapper;
 nonce-bound CSRF is checked before that mapper reads or validates the body. They apply the operation and native-peer
 limits, then call the released authentication or session lifecycle on one fenced PostgreSQL writer with restricted
@@ -45,19 +45,19 @@ owns page selection, including Not Found, and same-document navigation. Its sess
 owner remains scoped to the workspace. Browser verification still requires a qualified HTTPS origin.
 See [client preparation](docs/account-setup.md#prepare-the-console-assets).
 
-Yii owns the first-administrator bootstrap orchestration in `Application/AccessControl/Bootstrap`, behind an
-adapter that admits a trusted console operator. The PostgreSQL repository holds the existing fence and returns
-typed reservation and package evidence. Domain checks the confirmed identity and verifies progress before
-Application acknowledges it or dispatches the next package command. Private Mailpit transport stays separate
-from the invitation repository. Each account API operation has a single handler method and a responder. Reset issuance dispatches the published
-command on the web container's synchronous bus; the other mutation actions use typed AccessControl lifecycles
-where no equivalent message exists. The console shares one command bus and one policy preview query bus.
+Yii admits the trusted Console operator through a mailbox and `--confirm`. Its provider supplies System attribution
+and composes the released bootstrap handler on the shared PostgreSQL writer. AccessControl owns eligibility and
+staged writes; Yii owns the fence, storage and permanent evidence read. Private Mailpit transport stays separate
+from the invitation repository. Each account API operation has a single handler method and a responder. Reset
+issuance dispatches the published command on the web container's synchronous bus; the other mutation actions
+use typed AccessControl lifecycles where no equivalent message exists. The console shares one command bus and
+one policy preview query bus.
 See [native route decisions and bootstrap responsibilities](docs/engineering/account-routing-and-bootstrap.md)
 for the source-pinned views.
 
 The web entrypoint and behavioral tests share `ConfiguredApplicationFactory`. Project-owned bounded providers supply
 policy and collaborators; Fight Common's Yii providers remain directly registered from the Composer dependency.
-Yii's native router and View adapter ship. The shared PSR-15 JSON/JSend middleware and PSR-17 response factory run
+Yii's native router and View adapter ship. The shared PSR-15 JSON and safe JSend middleware and PSR-17 response factory run
 inside Yii's real middleware dispatcher, while HMAC, JWT, password, validation, cache, logging, health, audit, and
 metrics resolve through explicit public contracts. Persistence consumes the selected PSR-16 cache and PSR-3 logger;
 it does not install competing cache or logging policy.

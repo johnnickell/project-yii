@@ -10,6 +10,7 @@ use App\Adapter\Http\Middleware\Account\CheckedAccountInput;
 use App\Adapter\Http\Middleware\Account\PasswordChangeAdmission;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
 use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
+use Fight\AccessControl\Domain\AccessControl\User\Exception\CurrentPasswordMismatch;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
@@ -55,7 +56,7 @@ final readonly class ChangePasswordAction
 
         try {
             $this->passwordManagement->changePassword($userId, $input['currentPassword'], $input['newPassword']);
-        } catch (AuthenticationRequired) {
+        } catch (CurrentPasswordMismatch) {
             throw new StateConflict();
         }
 

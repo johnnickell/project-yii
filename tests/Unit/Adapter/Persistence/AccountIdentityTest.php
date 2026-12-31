@@ -219,6 +219,7 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
         yield 'exhausted budget before malformed input' => ['authoritative', 429];
         yield 'not accepted by password policy' => ['common', 422];
         yield 'current password mismatch' => ['wrong', 409];
+        yield 'authority lost inside the password write' => ['lost', 401];
         yield 'changed by current principal' => ['authoritative', 200];
     }
 
@@ -355,7 +356,8 @@ final class AccountIdentityTest extends AccountDatabaseTestCase
         $hasher = $this->createStub(PasswordHasher::class);
         $hasher->method('hash')->willReturn($hash->toString());
         $validator = $this->createStub(PasswordValidator::class);
-        $validator->method('validate')->willReturn($case !== 'wrong');
+        $validator->method('validate')->willReturn(!in_array($case, ['wrong', 'lost'], true));
+        $users->method('validateRecoveryAuthority')->willReturn($case === 'wrong');
 
         return new PasswordManagement(
             $users,

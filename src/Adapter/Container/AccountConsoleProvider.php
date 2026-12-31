@@ -7,8 +7,8 @@ namespace App\Adapter\Container;
 use App\Adapter\Account\AccountOrigin;
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\DeliverInvitationsCommand;
-use App\Adapter\Console\FirstAdministratorCommand;
 use App\Adapter\Mail\Account\MailpitInvitationProvider;
 use App\Adapter\Mail\Account\MailpitPasswordResetProvider;
 use App\Adapter\Persistence\Account\AccountMigrations;
@@ -19,24 +19,25 @@ use App\Adapter\Persistence\Account\PolicyTransaction;
 use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
 use App\Adapter\Persistence\Account\Repository\SqlAgentRepository;
 use App\Adapter\Persistence\Account\Repository\SqlAuditEvidenceRepository;
-use App\Adapter\Persistence\Account\Repository\SqlFirstAdministratorReservationStore;
+use App\Adapter\Persistence\Account\Repository\SqlBootstrapEvidenceRepository;
 use App\Adapter\Persistence\Account\Repository\SqlManagedPolicyUserRepository;
 use App\Adapter\Persistence\Account\Repository\SqlPasswordResetGrantRepository;
 use App\Adapter\Persistence\Account\Repository\SqlPermissionRepository;
 use App\Adapter\Persistence\Account\Repository\SqlRoleRepository;
 use App\Adapter\Persistence\Account\Repository\SqlUserRepository;
 use App\Adapter\Persistence\Account\UtcClock;
-use App\Application\AccessControl\Bootstrap\FirstAdministratorBootstrap;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\Bootstrap\CommandHandler\BootstrapSuperAdminHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\Service\ManagedPolicyPlanner;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\ExpirePasswordResetDeliveryHandler;
-use Fight\AccessControl\Application\AccessControl\User\CommandHandler\AssignRoleToUserHandler;
-use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
+use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
 use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Adapter\Messaging\Query\Routing\QueryRouter;
@@ -46,7 +47,6 @@ use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
-use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Mailer\Mailer;
@@ -57,7 +57,7 @@ use Yiisoft\Di\ServiceProviderInterface;
 /**
  * Class AccountConsoleProvider
  *
- * Registers only local account policy, first-administrator and credential delivery console commands.
+ * Registers only local account policy, Super Admin bootstrap and credential delivery console commands.
  */
 final readonly class AccountConsoleProvider implements ServiceProviderInterface
 {
@@ -88,7 +88,9 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                     fn (string $name): string|false => ($this->readFile)('config/account-migrations/'.$name)
                 )),
             AccountPolicyCommand::class        => $this->policyCommand(...),
-            FirstAdministratorCommand::class   => $this->bootstrapCommand(...),
+            BootstrapSuperAdminCommand::class  => static fn (
+                SynchronousCommandBus $commands
+            ): BootstrapSuperAdminCommand => new BootstrapSuperAdminCommand($commands, SystemId::generate()),
             EventDispatcher::class             => ServiceAwareEventDispatcher::class,
             DeliverInvitationsCommand::class   => $this->deliveryCommand(...),
             ...$this->commandHandlerDefinitions(),
@@ -125,27 +127,6 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     }
 
     /**
-     * Configures bootstrap with the same writer and command bus as the released handlers
-     */
-    private function bootstrapCommand(
-        PolicyTransaction $transaction,
-        SqlFirstAdministratorReservationStore $reservation,
-        QueryBus $queryBus,
-        SynchronousCommandBus $commandBus
-    ): FirstAdministratorCommand {
-        $bootstrap = new FirstAdministratorBootstrap(
-            $transaction,
-            $reservation,
-            $queryBus,
-            fn (): string|false => ($this->readFile)('config/account-policy.json')
-        );
-
-        return new FirstAdministratorCommand(static function (EmailAddress $email) use ($bootstrap, $commandBus): void {
-            $bootstrap->run($email, $commandBus);
-        });
-    }
-
-    /**
      * Registers the console commands and their shared writer, repositories and transport
      *
      * @return array<string, mixed>
@@ -155,45 +136,46 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
         return [
             ...SynchronousMessagingProvider::commandDefinitions([
                 ReconcileManagedPolicyHandler::commandRegistration()      => ReconcileManagedPolicyHandler::class,
-                InvitePendingUserHandler::commandRegistration()           => InvitePendingUserHandler::class,
-                AssignRoleToUserHandler::commandRegistration()            => AssignRoleToUserHandler::class,
+                BootstrapSuperAdminHandler::commandRegistration()         => BootstrapSuperAdminHandler::class,
                 ExpireInvitationDeliveryHandler::commandRegistration()    => ExpireInvitationDeliveryHandler::class,
                 DeliverUserInvitationHandler::commandRegistration()       => DeliverUserInvitationHandler::class,
                 ExpirePasswordResetDeliveryHandler::commandRegistration() => ExpirePasswordResetDeliveryHandler::class,
                 DeliverPasswordResetHandler::commandRegistration()        => DeliverPasswordResetHandler::class
             ]),
-            UtcClock::class                              => UtcClock::class,
-            SqlActivationGrantRepository::class          => SqlActivationGrantRepository::class,
-            SqlFirstAdministratorReservationStore::class => SqlFirstAdministratorReservationStore::class,
-            SqlUserRepository::class                     => SqlUserRepository::class,
-            SqlPermissionRepository::class               => SqlPermissionRepository::class,
-            SqlRoleRepository::class                     => SqlRoleRepository::class,
-            SqlManagedPolicyUserRepository::class        => SqlManagedPolicyUserRepository::class,
-            SqlAgentRepository::class                    => SqlAgentRepository::class,
-            SqlAuditEvidenceRepository::class            => SqlAuditEvidenceRepository::class,
-            PasswordResetDeliveryClaim::class            => PasswordResetDeliveryClaim::class,
-            SqlPasswordResetGrantRepository::class       => static fn (
+            UtcClock::class                           => UtcClock::class,
+            SqlActivationGrantRepository::class       => SqlActivationGrantRepository::class,
+            SqlUserRepository::class                  => static fn (
+                AccountSql $sql,
+                SqlRoleRepository $catalog
+            ): SqlUserRepository => new SqlUserRepository($sql, $catalog),
+            SqlPermissionRepository::class            => SqlPermissionRepository::class,
+            SqlRoleRepository::class                  => SqlRoleRepository::class,
+            SqlManagedPolicyUserRepository::class     => SqlManagedPolicyUserRepository::class,
+            SqlAgentRepository::class                 => SqlAgentRepository::class,
+            SqlAuditEvidenceRepository::class         => SqlAuditEvidenceRepository::class,
+            PasswordResetDeliveryClaim::class         => PasswordResetDeliveryClaim::class,
+            SqlPasswordResetGrantRepository::class    => static fn (
                 AccountSql $sql,
                 PasswordResetDeliveryClaim $claim
             ): SqlPasswordResetGrantRepository => new SqlPasswordResetGrantRepository($sql, $claim),
-            PolicyTransaction::class                     => static fn (
+            PolicyTransaction::class                  => static fn (
                 PdoConnectionInterface $db,
                 AccountSql $sql
             ): PolicyTransaction => new PolicyTransaction(new YiiTransactionalUnitOfWork($db), $sql),
-            ManagedPolicyPlanner::class                  => static fn (
+            ManagedPolicyPlanner::class               => static fn (
                 SqlPermissionRepository $permissions,
                 SqlRoleRepository $roles,
                 SqlManagedPolicyUserRepository $users,
                 SqlAgentRepository $agents
             ): ManagedPolicyPlanner => new ManagedPolicyPlanner($permissions, $roles, $users, $agents),
-            LocalInvitationCredentials::class            => $this->credentials(...),
-            Mailer::class                                => static fn (): Mailer =>
+            LocalInvitationCredentials::class         => $this->credentials(...),
+            Mailer::class                             => static fn (): Mailer =>
                 new Mailer(Transport::fromDsn('smtp://mailpit:1025?auto_tls=false')),
-            MailpitInvitationProvider::class             => fn (
+            MailpitInvitationProvider::class          => fn (
                 Mailer $mailer,
                 SqlActivationGrantRepository $grants
             ): MailpitInvitationProvider => new MailpitInvitationProvider($mailer, $grants, $this->accountOrigin),
-            MailpitPasswordResetProvider::class          => fn (
+            MailpitPasswordResetProvider::class       => fn (
                 Mailer $mailer,
                 AccountSql $sql,
                 SqlPasswordResetGrantRepository $grants,
@@ -209,7 +191,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 $this->accountOrigin,
                 $claim
             ),
-            ReconcileManagedPolicyHandler::class         => static fn (
+            ReconcileManagedPolicyHandler::class      => static fn (
                 SqlPermissionRepository $permissions,
                 SqlRoleRepository $roles,
                 ManagedPolicyPlanner $planner,
@@ -225,38 +207,8 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 $clock,
                 $audit
             ),
-            InvitePendingUserHandler::class              => static fn (
-                SqlUserRepository $users,
-                SqlActivationGrantRepository $grants,
-                PolicyTransaction $transaction,
-                LocalInvitationCredentials $credentials,
-                UtcClock $clock,
-                SqlAuditEvidenceRepository $audit
-            ): InvitePendingUserHandler => new InvitePendingUserHandler(
-                $users,
-                $grants,
-                $transaction,
-                $credentials,
-                $credentials,
-                $clock,
-                new SimpleEventDispatcher(),
-                $audit
-            ),
-            AssignRoleToUserHandler::class               => static fn (
-                SqlUserRepository $users,
-                SqlRoleRepository $roles,
-                UtcClock $clock,
-                PolicyTransaction $transaction,
-                SqlAuditEvidenceRepository $audit
-            ): AssignRoleToUserHandler => new AssignRoleToUserHandler(
-                $users,
-                $roles,
-                $clock,
-                $transaction,
-                new SimpleEventDispatcher(),
-                $audit
-            ),
-            ExpireInvitationDeliveryHandler::class       => static fn (
+            BootstrapSuperAdminHandler::class         => $this->bootstrapHandler(...),
+            ExpireInvitationDeliveryHandler::class    => static fn (
                 SqlActivationGrantRepository $grants,
                 PolicyTransaction $transaction,
                 EventDispatcher $events,
@@ -267,7 +219,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 $events,
                 $audit
             ),
-            DeliverUserInvitationHandler::class          => static fn (
+            DeliverUserInvitationHandler::class       => static fn (
                 SqlActivationGrantRepository $grants,
                 PolicyTransaction $transaction,
                 LocalInvitationCredentials $credentials,
@@ -284,7 +236,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 $events,
                 $audit
             ),
-            ExpirePasswordResetDeliveryHandler::class    => static fn (
+            ExpirePasswordResetDeliveryHandler::class => static fn (
                 SqlPasswordResetGrantRepository $grants,
                 PolicyTransaction $transaction,
                 EventDispatcher $events,
@@ -295,7 +247,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 $events,
                 $audit
             ),
-            DeliverPasswordResetHandler::class           => fn (
+            DeliverPasswordResetHandler::class        => fn (
                 SqlPasswordResetGrantRepository $grants,
                 PolicyTransaction $transaction,
                 MailpitPasswordResetProvider $mail,
@@ -317,13 +269,52 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     }
 
     /**
+     * Composes the package bootstrap on the shared PostgreSQL writer
+     */
+    private function bootstrapHandler(
+        AccountSql $sql,
+        SqlUserRepository $users,
+        SqlRoleRepository $roles,
+        SqlPermissionRepository $permissions,
+        SqlActivationGrantRepository $grants,
+        PolicyTransaction $transaction,
+        LocalInvitationCredentials $credentials,
+        UtcClock $clock
+    ): BootstrapSuperAdminHandler {
+        $source = ($this->readFile)('config/account-policy.json');
+        $definition = $source === false ? null : json_decode($source, true, flags: JSON_THROW_ON_ERROR);
+        if (!is_array($definition)) {
+            throw new LogicException('Missing or invalid versioned policy.');
+        }
+
+        $policy = ManagedPolicy::fromArray($definition);
+        foreach ($policy->getRoles() as $role) {
+            if ($role->getName()->toString() === Role::SUPER_ADMIN_NAME) {
+                return new BootstrapSuperAdminHandler(
+                    $policy,
+                    new SqlBootstrapEvidenceRepository($sql, $role->getId()),
+                    $users,
+                    $roles,
+                    $permissions,
+                    $grants,
+                    $transaction,
+                    $credentials,
+                    $credentials,
+                    $clock
+                );
+            }
+        }
+
+        throw new LogicException('Missing managed Super Admin definition.');
+    }
+
+    /**
      * Configures the worker with its repositories and the shared command bus
      */
     private function deliveryCommand(
         AccountSql $sql,
         UtcClock $clock,
         SqlActivationGrantRepository $activationGrantRepository,
-        SqlFirstAdministratorReservationStore $reservation,
         SynchronousCommandBus $commandBus,
         SqlPasswordResetGrantRepository $passwordResetGrantRepository
     ): DeliverInvitationsCommand {
@@ -335,14 +326,13 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
             $sql,
             $clock,
             $activationGrantRepository,
-            $reservation,
             $commandBus,
             $passwordResetGrantRepository
         );
     }
 
     /**
-     * Registers the same released preview for operator inspection and bootstrap admission
+     * Registers the released preview for operator inspection
      */
     private function policyQueries(ContainerInterface $container): QueryRouter
     {

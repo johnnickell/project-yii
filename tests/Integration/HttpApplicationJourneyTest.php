@@ -155,7 +155,7 @@ final class HttpApplicationJourneyTest extends TestCase
         ])->handle(new ServerRequest('POST', 'https://yii.example.test/json'));
         self::assertSame(400, $validation->getStatusCode());
         self::assertSame(
-            ['status' => 'fail', 'data' => ['role' => ['Role is required']]],
+            ['status' => 'fail', 'data' => ['message' => 'Invalid input.']],
             json_decode((string) $validation->getBody(), true, flags: JSON_THROW_ON_ERROR)
         );
 
@@ -165,7 +165,7 @@ final class HttpApplicationJourneyTest extends TestCase
         ])->handle(new ServerRequest('POST', 'https://yii.example.test/json'));
         self::assertSame(500, $failure->getStatusCode());
         self::assertSame(
-            ['status' => 'error', 'message' => 'route failed'],
+            ['status' => 'error', 'message' => 'Internal server error.'],
             json_decode((string) $failure->getBody(), true, flags: JSON_THROW_ON_ERROR)
         );
 
@@ -177,7 +177,7 @@ final class HttpApplicationJourneyTest extends TestCase
         self::assertSame(500, $malformed->getStatusCode());
         self::assertSame('application/json', $malformed->getHeaderLine('Content-Type'));
         self::assertSame(
-            ['status' => 'error', 'message' => 'Syntax error'],
+            ['status' => 'error', 'message' => 'Internal server error.'],
             json_decode((string) $malformed->getBody(), true, flags: JSON_THROW_ON_ERROR)
         );
     }

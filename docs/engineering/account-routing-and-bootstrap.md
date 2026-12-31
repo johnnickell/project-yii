@@ -1,6 +1,8 @@
-# Yii account routing and first-administrator bootstrap
+# Yii account routing and Super Admin bootstrap
 
-**TASK-00039 implementation**, from base `1ea0304961291b3e089caf647d9b648a37d7b552`. The Work handoff records the exact candidate revision. These views show the changed boundaries, not the entire application. See [account setup](../account-setup.md) for operator steps and the [historical session sequence](account-console-flow.md) for sign-in and recovery at its own revision.
+Yii runs Super Admin setup only through its native Console. PostgreSQL commits the complete pending account before
+separate invitation delivery. See [account setup](../account-setup.md) for operator steps and the [historical session
+sequence](account-console-flow.md) for sign-in and recovery at its own revision.
 
 ## Native route decisions and React page selection
 
@@ -25,7 +27,7 @@ flowchart TD
     Link["Same-origin in-shell navigation"] --> Pages
 ```
 
-| Decision | Source at the named revision |
+| Decision | Source |
 | --- | --- |
 | Web entry and static files | [Nginx](../../etc/docker/nginx/default.conf) serves existing static files. Directories such as `/` do not bypass [the PHP entry point](../../public/index.php); Yii receives the original request path and method. |
 | Native matching and terminal fallback | [`RoutingProvider::getDefinitions()`](../../src/Adapter/Container/RoutingProvider.php) declares the routes and matched middleware. [`HttpApplicationProvider::getDefinitions()`](../../src/Adapter/Container/HttpApplicationProvider.php) places the native router before the terminal `ConsoleDocumentAction` handler. |
@@ -33,41 +35,48 @@ flowchart TD
 | Shell versus server 404 | [`ConsoleDocumentAction::handle()`](../../src/Adapter/Http/Action/Web/ConsoleDocumentAction.php) selects one fallback response for root, former SPA paths and unknown paths. Eligible documents default to HTML, even with missing or wildcard-only `Accept`. JSend takes precedence only when concrete `application/json` wins by positive quality and then header order. An HTML range with UTF-8 matches the shell; one with a different charset does not. HEAD is bodyless for both responses. [`AccountShellResponder::respond()`](../../src/Adapter/Http/Responder/Web/AccountShellResponder.php) uses the published template contract. If the configured view root has no `account.twig`, `HttpApplicationProvider` gives only the shell the built-in Twig view; configured routes keep their own views. |
 | Page selection | [`client/app.tsx`](../../client/app.tsx) defines the React Router catch-all and the single workspace session owner. An HTML miss can show Not Found without changing the original document's `200` status. |
 
-This view omits direct PHP entry-point requests, configured non-SPA routes, denied-response details and individual account service calls. None of the ten account API operations requires a named Permission. Public reads have no body rules; identity reads and password change use live bearer authority, while the other writes rely on their existing origin, CSRF and operation-specific admission.
+None of the ten account API operations requires a named Permission. The protected `/api/v1/me` and password-change
+routes use a fresh `CurrentPrincipalProvider` with the trusted bearer context and the released resolver. They do not
+calculate Role authority in Yii or carry a snapshot to another request. Other writes retain their existing origin,
+CSRF and operation-specific admission. The safe JSend outer middleware does not print exception details; the inner
+account boundary keeps its own bearer challenge, `Allow`, and `Cache-Control: no-store` behavior.
 
-## First-administrator responsibility split
-
-Solid arrows show static references to types used or constructed. The dashed arrow denotes interface implementation, not a call or a commit.
+## Atomic Super Admin bootstrap
 
 ```mermaid
 flowchart TD
-    subgraph Adapter["Adapter"]
-        Wire["AccountConsoleProvider: compose callbacks and released handlers"]
-        CLI["FirstAdministratorCommand: admit operator and confirm identity"]
-        Repo["SqlFirstAdministratorReservationStore: map facts and hold PostgreSQL fence"]
-    end
-    subgraph Application["Application"]
-        Bootstrap["FirstAdministratorBootstrap: orchestrate recoverable steps"]
-    end
-    subgraph Domain["Domain"]
-        Recovery["FirstAdministratorRecovery: verify identity and progress"]
-        Store["FirstAdministratorReservationStore: typed reservation and evidence"]
-    end
-    Bus["Fight Common synchronous command bus"]
-    Wire -->|Construct| CLI
-    Wire -->|Construct and invoke through callback| Bootstrap
-    Wire -->|Construct and inject| Repo
-    Bootstrap -->|Check evidence| Recovery
-    Bootstrap -->|Read and acknowledge reservation| Store
-    Recovery -->|Read typed evidence| Store
-    Repo -.->|Implements| Store
-    Bootstrap -->|Dispatch released invitation or Role command| Bus
+    CLI["Yii Console: mailbox and --confirm; retain User ID"] --> Bus["Synchronous command bus"]
+    Config["Yii configuration: typed System attribution"] --> CLI
+    Bus --> Handler["AccessControl BootstrapSuperAdmin"]
+    Handler --> Guard["PostgreSQL writer fence: check installation, User and catalog"]
+    Guard --> Commit["Commit both Roles, pending User, marked invitation and permanent receipt"]
+    Commit --> Worker["Separate worker: match original User and invitation"]
+    Worker -->|Due| Claim["Commit delivery claim"]
+    Worker -->|Expired| Expire["Retire work and record audit without sending"]
+    Claim --> Mail["Local Mailpit, outside the database transaction"]
+    Mail --> Outcome["Commit outcome and audit"]
 ```
 
-| Responsibility | Source at the named revision |
+| Responsibility | Source |
 | --- | --- |
-| Operator admission and assembly | [`FirstAdministratorCommand::execute()`](../../src/Adapter/Console/FirstAdministratorCommand.php) requires the operator's exact confirmation. [`AccountConsoleProvider::bootstrapCommand()`](../../src/Adapter/Container/AccountConsoleProvider.php) supplies the callback, store and two registered package handlers. |
-| Ordering | [`FirstAdministratorBootstrap::run()` and `next()`](../../src/Application/AccessControl/Bootstrap/FirstAdministratorBootstrap.php) commit the reservation before dispatch, verify durable evidence before acknowledging progress, and dispatch invitation and Role assignment as separately recoverable writes. |
-| Domain policy and adapter storage | [`FirstAdministratorRecovery`](../../src/Domain/AccessControl/Bootstrap/FirstAdministratorRecovery.php) checks typed facts from [`FirstAdministratorReservationStore`](../../src/Domain/AccessControl/Bootstrap/FirstAdministratorReservationStore.php). [`SqlFirstAdministratorReservationStore`](../../src/Adapter/Persistence/Account/Repository/SqlFirstAdministratorReservationStore.php) implements the contract and owns PostgreSQL mapping and locking. |
+| Local admission and output | [`BootstrapSuperAdminCommand`](../../src/Adapter/Console/BootstrapSuperAdminCommand.php) takes the mailbox and `--confirm`. [`AccountConsoleProvider`](../../src/Adapter/Container/AccountConsoleProvider.php) supplies the package's typed System attribution. The command prints the original User ID before dispatch. A failed or interrupted result is not evidence of rollback. |
+| One writer and permanent closure | `AccountConsoleProvider` supplies the public package handler and account repositories on one writer. The User write verifies the full expected Roles through the same registered Role repository as the handler. [`PolicyTransaction`](../../src/Adapter/Persistence/Account/PolicyTransaction.php) acquires the writer fence inside the outermost transaction. [`SqlBootstrapEvidenceRepository`](../../src/Adapter/Persistence/Account/Repository/SqlBootstrapEvidenceRepository.php) refuses prior evidence, pending attempts and occupied Super Admin authority. |
+| Delivery and history | [`SqlActivationGrantRepository`](../../src/Adapter/Persistence/Account/Repository/SqlActivationGrantRepository.php) stores the marker, compares complete grant state, and checks fresh PostgreSQL time under the writer fence for a marked replacement. Its bounded scan joins permanent evidence to the original User and original delivery ID; [`DeliverInvitationsCommand`](../../src/Adapter/Console/DeliverInvitationsCommand.php) rechecks that identity and revision before dispatch. There is no Yii resend/retry entry that could silently retarget the worker to a newer invitation. |
 
-This dependency view omits the policy preview query, package handler internals and the separate mail delivery worker. It does not demonstrate runtime transaction behavior or lock contention.
+## Cutover and rollback
+
+Stop legacy writers and workers before changing code and migrating. Keep a verified database backup, the previous
+application revision `5f7924f6997787bb4cfc0110ac8a54331fca2b26`, and both Composer files from that revision.
+The previous pair is Common `v1.5.3` (`86f304a674a8f8a1791b4a2ed739eb9733b0b5fc`) and AccessControl
+`v0.11.1` (`2fd910c7d77be645f1f33b45cb2ebc265a89ffa3`). Restore the code and locked pair together, not one package at a time.
+
+[Migration 7](../../config/account-migrations/007-atomic-bootstrap.sql) keeps existing grants unmarked and carries
+completed legacy evidence into the permanent record without changing the original delivery. It leaves legacy rows
+in place. An incomplete legacy attempt blocks new setup; it does not become worker authority. Do not resolve one
+by editing records, clearing the hold, or installing a second Super Admin.
+
+If rollout stops before new writes, use the verified old schema and backup rather than trying to downgrade in
+place. Once marked data exists, old workers do not understand it. Keep writers stopped and reconcile the original
+User ID, exact invitation, audit and mail outcomes with the new contract before considering an old worker. Do not
+clear markers, reopen bootstrap or overwrite newer account activity. See the [released host contract](https://github.com/johnnickell/fight-access-control/blob/af3d08573fd7f1e3c6347c667d1df8c0023b729f/docs/super-admin-bootstrap.md)
+and the [earlier qualification](common2-accesscontrol-qualification.md#cutover-and-rollback).

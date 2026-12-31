@@ -16,7 +16,7 @@ use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
  */
 final readonly class AccountMigrations
 {
-    public const int LATEST = 6;
+    public const int LATEST = 7;
 
     /**
      * Constructs AccountMigrations
@@ -38,6 +38,7 @@ final readonly class AccountMigrations
 
         $this->db->transaction(function () use ($target): void {
             $this->db->createCommand('SELECT pg_advisory_xact_lock(1868472403, 1)')->queryScalar();
+            $this->db->createCommand('SELECT pg_advisory_xact_lock('.AccountSql::FENCE_KEY.')')->execute();
             $this->db->createCommand(
                 <<<'SQL'
                 CREATE TABLE IF NOT EXISTS account_schema_version (
@@ -56,7 +57,8 @@ final readonly class AccountMigrations
                 3 => '003-first-administrator.sql',
                 4 => '004-account-authentication.sql',
                 5 => '005-account-auth-attempts.sql',
-                6 => '006-password-recovery.sql'
+                6 => '006-password-recovery.sql',
+                7 => '007-atomic-bootstrap.sql'
             ];
             foreach ($migrations as $version => $migration) {
                 if ($version <= $current || $version > $target) {

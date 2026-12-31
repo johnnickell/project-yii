@@ -11,8 +11,6 @@ use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
 use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
-use App\Adapter\Persistence\Account\Repository\SqlFirstAdministratorReservationStore;
-use App\Adapter\Persistence\Account\Repository\SqlUserRepository;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -24,10 +22,7 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUser
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
-use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
-use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\DueCredentialDelivery;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\EncryptedCredentialMaterial;
-use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\ExpiredCredentialDelivery;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
@@ -43,6 +38,7 @@ use Symfony\Component\Mime\Email;
  * Class InvitationDeliveryTest
  */
 #[CoversClass(DeliverInvitationsCommand::class)]
+#[CoversClass(SqlActivationGrantRepository::class)]
 #[CoversClass(LocalInvitationCredentials::class)]
 #[CoversClass(MailpitInvitationProvider::class)]
 #[CoversClass(AccountOrigin::class)]
@@ -178,7 +174,7 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
      * Reports delivery only from the committed outcome and refuses a stale discovery before dispatch
      */
     #[DataProvider('scanOutcomes')]
-    public function testWorkerReportsDurableOutcome(string $phase, bool $expired, bool $recorded, int $exit): void
+    public function testWorkerReportsDurableOutcome(bool $exact, bool $expired, bool $recorded, int $exit): void
     {
         [$db, $command] = $this->database();
         $sql = new AccountSql($db);
@@ -197,52 +193,53 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
             'synthetic ciphertext'
         );
         $id = $grant->getDelivery()->getId();
-        $command->method('queryAll')->willReturn([[
-            'phase'       => $phase,
+        $scan = [[
             'delivery_id' => $id->toString(),
             'user_id'     => $userId->toString(),
-            'actor_id'    => $actorId->toString(),
-            'email'       => 'admin@example.test',
-            'role_id'     => self::ROLE
-        ]]);
+            'revision'    => 0,
+            'status'      => 'pending',
+            'eligible'    => $time->format(DATE_ATOM),
+            'expires_at'  => $expiry->format(DATE_ATOM)
+        ]];
         $clock = $this->createStub(Clock::class);
         $at = $expired ? $expiry : $time;
         $clock->method('now')->willReturn($at);
-        $grants = $this->createMock(ActivationGrantRepository::class);
-        $grants->expects(self::once())->method('findDue')->with($at, 25)->willReturn($expired ? [] : [
-            new DueCredentialDelivery('activation', $id, $userId, $time, 0, CredentialDeliveryStatus::PENDING)
-        ]);
-        $grants->expects(self::once())->method('findExpired')->with($at, 25)->willReturn($expired ? [
-            new ExpiredCredentialDelivery(
-                'activation',
-                $id,
-                $userId,
-                null,
-                $expiry,
-                0,
-                CredentialDeliveryStatus::PENDING
-            )
-        ] : []);
         $claim = CredentialDeliveryClaimToken::generate();
         $result = match (true) {
             !$recorded => $grant,
             $expired => $grant->expireDeliveryAt($at),
             default => $grant->claimDelivery($claim, $time, $expiry)->confirmDelivery($claim, $time)
         };
-        $complete = $phase === 'complete';
-        $grants->expects($complete ? self::once() : self::never())
-            ->method('getByDeliveryId')->with($id)->willReturn($result);
-        $bus = $this->createMock(SynchronousCommandBus::class);
-        $expire = new ExpireInvitationDelivery($actorId, $userId, $id, $at);
-        $deliver = new DeliverUserInvitation($actorId, $userId, $id);
-        $bus->expects($complete ? self::once() : self::never())->method('execute')->with($expired ? $expire : $deliver);
-        $reservation = new SqlFirstAdministratorReservationStore(
-            $sql,
-            new SqlUserRepository($sql),
-            new SqlActivationGrantRepository($sql)
+        $command->method('queryAll')->willReturnOnConsecutiveCalls(
+            $expired ? $scan : [],
+            $expired ? [] : $scan,
+            $exact ? [['system_id' => $actorId->toString()]] : [],
+            $recorded ? [[
+                ...$scan[0],
+                'bootstrap'       => true,
+                'id'              => $result->getId()->toString(),
+                'origin'          => ActivationOrigin::PRIVATE_INVITATION->value,
+                'credential_hash' => $result->getCredentialHash(),
+                'email'           => $result->getDelivery()->getEmail()->canonical(),
+                'due_at'          => $time->format(DATE_ATOM),
+                'status'          => $result->getDelivery()->getStatus()->value,
+                'attempts'        => $result->getDelivery()->getAttemptCount(),
+                'claim_token'     => null,
+                'ciphertext'      => null,
+                'claimed_at'      => null,
+                'lease_until'     => null,
+                'last_attempt_at' => null,
+                'last_outcome_at' => null,
+                'last_failure'    => null
+            ]] : []
         );
+        $bus = $this->createMock(SynchronousCommandBus::class);
+        $expires = new ExpireInvitationDelivery($actorId, $userId, $id, $at);
+        $deliver = new DeliverUserInvitation($actorId, $userId, $id);
+        $bus->expects($exact ? self::once() : self::never())->method('execute')->with($expired ? $expires : $deliver);
         $resets = $this->createStub(PasswordResetGrantRepository::class);
-        $worker = new CommandTester(new DeliverInvitationsCommand($sql, $clock, $grants, $reservation, $bus, $resets));
+        $grants = new SqlActivationGrantRepository($sql);
+        $worker = new CommandTester(new DeliverInvitationsCommand($sql, $clock, $grants, $bus, $resets));
 
         self::assertSame($exit, $worker->execute([]));
     }
@@ -250,14 +247,14 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
     /**
      * Returns delivery and disagreement scenarios
      *
-     * @return iterable<string, array{string, bool, bool, int}>
+     * @return iterable<string, array{bool, bool, bool, int}>
      */
     public static function scanOutcomes(): iterable
     {
-        yield 'delivered' => ['complete', false, true, 0];
-        yield 'not yet delivered' => ['complete', false, false, 1];
-        yield 'bootstrap not complete' => ['invited', false, false, 1];
-        yield 'retired' => ['complete', true, true, 0];
-        yield 'not yet retired' => ['complete', true, false, 1];
+        yield 'delivered' => [true, false, true, 0];
+        yield 'not yet delivered' => [true, false, false, 1];
+        yield 'stale discovery' => [false, false, false, 1];
+        yield 'retired' => [true, true, true, 0];
+        yield 'not yet retired' => [true, true, false, 1];
     }
 }

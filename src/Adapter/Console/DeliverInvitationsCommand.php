@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace App\Adapter\Console;
 
 use App\Adapter\Persistence\Account\AccountSql;
-use App\Domain\AccessControl\Bootstrap\FirstAdministratorPhase;
-use App\Domain\AccessControl\Bootstrap\FirstAdministratorReservationStore;
+use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
@@ -41,8 +39,7 @@ final class DeliverInvitationsCommand extends Command
     public function __construct(
         private readonly AccountSql $accountWriter,
         private readonly Clock $clock,
-        private readonly ActivationGrantRepository $activationGrantRepository,
-        private readonly FirstAdministratorReservationStore $firstAdministratorReservation,
+        private readonly SqlActivationGrantRepository $activationGrantRepository,
         private readonly CommandBus $commandBus,
         private readonly PasswordResetGrantRepository $passwordResetGrantRepository
     ) {
@@ -66,19 +63,18 @@ final class DeliverInvitationsCommand extends Command
             $retired = 0;
             $delivered = 0;
             foreach ([...$expired, ...$due] as $item) {
-                $reservedAdministrator = $this->firstAdministratorReservation->current();
                 $deliveryId = $item->getDeliveryId();
-                if (
-                    !$deliveryId instanceof ActivationDeliveryId || $reservedAdministrator === null
-                    || $reservedAdministrator->getPhase() !== FirstAdministratorPhase::COMPLETE
-                    || $reservedAdministrator->getDeliveryId()?->equals($deliveryId) !== true
-                    || !$reservedAdministrator->getUserId()->equals($item->getUserId())
-                ) {
-                    throw new LogicException('Discovered work does not belong to the completed bootstrap.');
+                $userId = $item->getUserId();
+                assert($deliveryId instanceof ActivationDeliveryId);
+                $actorId = $this->activationGrantRepository->findCommittedActor(
+                    $userId,
+                    $deliveryId,
+                    $item->getRevision()
+                );
+                if ($actorId === null) {
+                    throw new LogicException('Discovered work does not match the committed original invitation.');
                 }
 
-                $actorId = $reservedAdministrator->getActorId();
-                $userId = $item->getUserId();
                 $isExpiry = $item instanceof ExpiredCredentialDelivery;
                 $this->commandBus->execute(match ($isExpiry) {
                     true => new ExpireInvitationDelivery($actorId, $userId, $deliveryId, $effectiveAt),

@@ -10,7 +10,6 @@ use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\PasswordResetDeliveryClaim;
 use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
-use App\Adapter\Persistence\Account\Repository\SqlFirstAdministratorReservationStore;
 use App\Adapter\Persistence\Account\Repository\SqlUserRepository;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
@@ -199,8 +198,7 @@ final class PasswordResetDeliveryTest extends AccountDatabaseTestCase
         }
 
         $invitations = new SqlActivationGrantRepository($sql);
-        $reservation = new SqlFirstAdministratorReservationStore($sql, new SqlUserRepository($sql), $invitations);
-        $command = new DeliverInvitationsCommand($sql, $this->clock(), $invitations, $reservation, $bus, $resets);
+        $command = new DeliverInvitationsCommand($sql, $this->clock(), $invitations, $bus, $resets);
         $worker = new CommandTester($command);
         self::assertSame($exit, $worker->execute([]));
     }
