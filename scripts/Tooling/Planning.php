@@ -23,8 +23,7 @@ final readonly class Planning
         'waiting'    => 'Waiting',
         'needs-info' => 'Needs Info',
         'human'      => 'Human Action',
-        'triage'     => 'Needs Triage',
-        'closed'     => 'Recently Closed'
+        'triage'     => 'Needs Triage'
     ];
     private const array STATUS_GROUP = [
         'in-progress'     => 'active',
@@ -506,12 +505,18 @@ final readonly class Planning
         }
         usort($tasks, self::priority(...));
         foreach ($tasks as $row) {
+            if (in_array($row[1]['status'], self::TERMINAL, true)) {
+                continue;
+            }
             $group = self::STATUS_GROUP[$row[1]['status']];
             $groups[$group === 'ready' && self::unresolved($row[1], $records) !== [] ? 'waiting' : $group][] = $row;
         }
         $board = $this->directory.'/tasks/BOARD.md';
-        $views[$board] = array_map(static fn (array $rows): string => self::table($board, $rows, $records), $groups);
-        $views[$board]['next'] = self::routing($board, $groups, $records);
+        $sections = [];
+        foreach (array_filter($groups) as $group => $rows) {
+            $sections[] = '## '.self::GROUPS[$group]."\n\n".self::table($board, $rows, $records);
+        }
+        $views[$board]['board'] = $sections === [] ? 'No open TASKs.' : implode("\n\n", $sections);
         $views[$roadmap] = [
             'epics'     => self::table($roadmap, $epics, $records),
             'frontier'  => implode("\n", $frontier) ?: 'None.',

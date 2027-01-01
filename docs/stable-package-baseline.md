@@ -118,14 +118,14 @@ Unit-only owned-production statement coverage is exactly 237/237 with PCOV 1.0.1
 PHPCS, PHPStan, Deptrac, Rector, FPM configuration and disposable no-dev HTTP/console boot pass. The inherited
 PHPUnit bootstrap filters E_DEPRECATED/E_USER_DEPRECATED; no new suppression is introduced. Git ownership and
 unwritable Composer-cache diagnostics remain visible nonfatal environment limitations, not skipped gate phases.
-Implementation results and independent acceptance status live in [TASK-00008](../planning/tasks/00008-TASK.md).
+Implementation results and independent acceptance status live in [TASK-00008](../planning/tasks/archive/00008-TASK.md).
 
 ## WF-001 continuity
 
 These historical bounded compatibility findings were input to
-[WF-001](../planning/wayfinder/tickets/WF-001-released-package-contract-audit.md), not its complete inventory.
+[WF-001](../planning/wayfinder/tickets/archive/WF-001-released-package-contract-audit.md), not its complete inventory.
 TASK-00008 subsequently completed independent acceptance and QA and integrated through PR #15, as recorded in its
-[current handoff](../planning/tasks/00008-TASK.md#current-integration--2026-10-25).
+[current handoff](../planning/tasks/archive/00008-TASK.md#current-integration--2026-10-25).
 On 2026-10-25 WF-001 closed with its separate [released-contract audit and complete surface inventory](../planning/wayfinder/research/wf-001-released-package-contract-audit.md),
 including User/Agent workflows, unsupported/internal boundaries, documentary gaps and unverified consumer obligations.
 The map stays active; its next decision WF-003 needs the accepted immutable Symfony wire artifact. No login,

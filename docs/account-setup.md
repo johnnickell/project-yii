@@ -10,7 +10,7 @@ The account API stays closed unless `YII_ACCOUNT_ORIGIN` names the exact verifie
 CSRF bootstrap separately requires `YII_ACCOUNT_CSRF_KEY`, a private 32-byte key encoded as 64 lowercase hex
 characters. Keep it out of source, logs and the browser. Forwarded headers do not establish the HTTPS origin;
 if the preview terminates HTTPS upstream without conveying that origin through a qualified path, do not use it
-for account verification. See [TASK-00016](../planning/tasks/00016-TASK.md).
+for account verification. See [TASK-00016](../planning/tasks/archive/00016-TASK.md).
 
 For the local Compose runtime, create the selected checkout's ignored `var/account.env` with mode `0600`.
 Put the three `YII_ACCOUNT_*` settings in that file, one `NAME=value` per line, then run the normal startup
@@ -53,7 +53,7 @@ outside the web root. Do not commit, publish or serve the artifact. The applicat
 export.
 
 `check` first verifies that the local artifact is current, then compares ten operations with the
-[digest-pinned WF-003 snapshot](../planning/wayfinder/tickets/WF-003-yii-adr-and-shared-openapi-contract.md#accepted-symfony-evidence).
+[digest-pinned WF-003 snapshot](../planning/wayfinder/tickets/archive/WF-003-yii-adr-and-shared-openapi-contract.md#accepted-symfony-evidence).
 It compares structured wire metadata, not prose or live responses. It accounts for Yii's cookie names and
 requires `Set-Cookie` on refresh `500`. It also requires the two approved logout exceptions: Yii documents
 `Set-Cookie` on `409` and `500` because it clears both cookies on those post-admission failures. The pinned
@@ -355,6 +355,6 @@ without running migrations or policy. Main `down --main` retains its database vo
 
 Yii locks AccessControl `v0.13.0` (`af3d08573fd7f1e3c6347c667d1df8c0023b729f`) and Common `v2.2.0`
 (`7c13915cdd69eec4224d43891fee9eed09033e46`). The account path uses Yii DB `2.1.0` and Yii DB PostgreSQL
-`2.0.1` with `pdo_pgsql`; SQLite `2.0.0` remains only for existing seams. The [WF-006 decision](../planning/wayfinder/tickets/WF-006-principal-and-authorization-mapping.md#released-user-resolver-support-gap)
+`2.0.1` with `pdo_pgsql`; SQLite `2.0.0` remains only for existing seams. The [WF-006 decision](../planning/wayfinder/tickets/archive/WF-006-principal-and-authorization-mapping.md#released-user-resolver-support-gap)
 approves the request-local User binding from the released AccessControl pair. It does not add Agent authority or
 new administration routes.

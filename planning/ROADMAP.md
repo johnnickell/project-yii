@@ -2,28 +2,17 @@
 
 ## Current release priority
 
-[TASK-00056](tasks/00056-TASK.md) verified the shared validation exporter for the five existing account forms.
-[TASK-00051](tasks/00051-TASK.md) verified the atomic Yii Console bootstrap with Common v2.2.0,
-AccessControl v0.13.0 and the approved [User binding](wayfinder/tickets/WF-006-principal-and-authorization-mapping.md).
+Follow the [Board](tasks/BOARD.md) for priority and blockers. Align first-user bootstrap and recovery
+across the starters, then implement invitations and activation. Follow the
+[AccessControl use cases](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
+one at a time toward v1.0.0.
 
-Follow the [AccessControl feature sequence](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
-one operation at a time through v1.0.0. Next come invitations and activation. Create work only for a real gap.
-
-[Previous release plan and decisions](https://github.com/johnnickell/project-yii/blob/b3294a2a2c1d4650218c09f6efbc81a61d2df429/planning/ROADMAP.md)
-
-### Yii product cutover order
-
-Use the [current release priority](#current-release-priority).
+[Earlier roadmap](https://github.com/johnnickell/project-yii/blob/5668753949c0f028469a4e483dfeeea413b738a2/planning/ROADMAP.md)
 
 ## EPIC status
 
 <!-- planning:epics -->
-| Order | ID | Title | Parent | Status | Blocked by | PR |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | [EPIC-00003](epics/00003-EPIC.md) | Adopt Shared Standards and Current Stable Fight Packages | — | done | — | — |
-| — | [EPIC-00001](epics/00001-EPIC.md) | Governed Yii Starter Foundation | — | done | — | — |
-| — | [EPIC-00002](epics/00002-EPIC.md) | Maintained Yii Package Composition and Quality | — | done | — | — |
-| — | [EPIC-00004](epics/00004-EPIC.md) | Production-Ready Yii AccessControl Starter — Human Accounts and Administration | — | done | — | — |
+None.
 <!-- /planning:epics -->
 
 ## Current execution
@@ -39,18 +28,3 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:frontier -->
 None.
 <!-- /planning:frontier -->
-
-## Completed / Released
-
-The governed Yii Starter Foundation is complete. Historical TASK-00002 records verified bounded Yii Fight Common
-1.2 candidate composition, production graph, fail-closed deployment credentials, and canonical repair build.
-Certification fixed JWT to HS256 and kept Yii Mail/Session unselected while retaining Symfony Mailer.
-TASK-00005 established exact coverage and the non-root FPM gate; TASK-00006 recertified the rewritten candidate.
-These are historical completion facts, not claims that the current lock already contains stable releases.
-TASK-00007 completed reconciliation of the later legacy plan without discarding its work; the fresh canonical
-gate passed. Fresh independent review accepted the reconciled head `97bf944` against `6aa5539`; landing records
-publication separately from human approval or merge. At that historical checkpoint, stable adoption in TASK-00008
-and the consolidated gate in TASK-00009 were unimplemented. The approved 2026-10-24 amendment adds shared-convention
-implementation in TASK-00012 and raises the target stable versions without rewriting those historical completion
-facts; the current handoff above records subsequent progress.
-TASK-00010's duplicate closeout is not implementation evidence.
