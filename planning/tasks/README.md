@@ -6,5 +6,5 @@ work and the execution frontier. Standalone bugs/chores may omit a parent TICKET
 <!-- planning:records -->
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [TASK-00057](00057-TASK.md) | Restrict Yii bootstrap to the first User and recover current invitations | — | ready-for-agent | — | — |
+| 1 | [TASK-00057](00057-TASK.md) | Restrict Yii bootstrap to the first User and recover current invitations | — | in-progress | — | — |
 <!-- /planning:records -->

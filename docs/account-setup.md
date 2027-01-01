@@ -151,16 +151,29 @@ Run this only from a trusted local checkout with a prepared private database. Su
 ```
 
 Use a synthetic mailbox in local verification. Without `--confirm`, nothing is written. The command also refuses
-if setup has already committed, an administrator already holds the reserved Role, evidence is incomplete, or the
+if any User already exists, setup has already committed, evidence is incomplete or uncertain, or the
 catalog conflicts. It commits the required catalog entries, one pending User with both managed Roles, one seven-day
 marked invitation and the permanent receipt together. It prints the original User ID and pending status, not
 the address, credentials, delivery or sign-in.
 
-Keep the User ID. If the result was interrupted or unconfirmed, inspect that exact ID in `account_bootstrap_evidence`,
-`account_user` and the original invitation record through an authorized local database session. Do not log
-sensitive data. Absence alone is not proof of rollback. Do not retry blindly, choose a similar address or clear
-the receipt. If the invitation expires, escalate locally; do not run bootstrap again. A receipt survives User and
-grant removal. A restore that cannot prove it retained the receipt history is not eligible for setup.
+Keep the original User ID, including after an interrupted or unconfirmed attempt. Inspect that exact ID and use
+only the current delivery ID shown by inspection for a confirmed recovery:
+
+```sh
+./bin/console access:bootstrap:invitation USER_ID
+./bin/console access:bootstrap:invitation USER_ID retry DELIVERY_ID --confirm
+./bin/console access:bootstrap:invitation USER_ID resend DELIVERY_ID --confirm
+```
+
+Inspection shows current User and invitation state, not the historical receipt. Absence is not proof of rollback.
+A confirmed retry makes the same unexpired generation due again after a retryable failure. A pending delivery
+already uses the worker. A confirmed resend replaces a permanently failed, unexpired marked invitation for the
+same pending User and mailbox. A stale delivery ID is refused; inspect again rather than retargeting blindly.
+Success confirms that recovery work committed, not delivery or activation. The receipt keeps the original delivery ID.
+
+Do not choose a similar address, clear the receipt, or run bootstrap again to recover an invitation. Escalate
+locally if it has expired or the original result remains uncertain. The receipt survives User and grant removal.
+A restore that cannot prove it retained the receipt history is not eligible for setup.
 
 Before upgrading an existing checkout, stop old writers and delivery workers. The migration preserves evidence
 of a completed legacy setup and its original unmarked invitation. It does not resume or migrate incomplete
@@ -181,8 +194,9 @@ already-delivered generation just to get a new link.
 
 Mailpit is a private service in this checkout's Compose project, with no published SMTP or inbox ports. This
 command uses only its local SMTP endpoint; production delivery is out of scope. For invitations, the worker
-scans one bounded page each of expired and due work. It admits only the exact original invitation recorded in
-committed evidence for its current pending User. Unrelated, consumed and superseded generations cannot send mail.
+scans one bounded page each of expired and due work. It admits the current marked generation for the pending
+User named in committed evidence, or the exact original unmarked invitation preserved by migration.
+Unrelated, consumed and superseded generations cannot send mail.
 The released expiry handler clears encrypted material and any claim and records the expiry audit in the same
 transaction, without sending mail. An already
 retired item is skipped on later scans. AccessControl also owns claiming due work, retry rules and recording

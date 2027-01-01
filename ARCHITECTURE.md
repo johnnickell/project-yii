@@ -9,8 +9,8 @@ Fight bundle. HTTP, security, Active Record, and operations are declared starter
 selected local asynchronous fallback; stable Yii Queue integration is explicitly unavailable rather than inferred.
 The [account setup console](docs/account-setup.md) migrates PostgreSQL and runs the released managed-policy
 and atomic Super Admin setup operations. Setup commits the required catalog, pending User, two Role assignments,
-marked invitation and permanent receipt together. A separate bounded console worker claims the committed original
-invitation or eligible reset work and sends only to local Mailpit, outside the account transaction. Each link uses the
+marked invitation and permanent receipt together, only when no User exists and setup is eligible. A separate bounded
+console worker claims the current committed invitation or eligible reset work and sends only to local Mailpit, outside the account transaction. Each link uses the
 configured HTTPS origin and fragment data from the claimed generation. PostgreSQL can persist activation consumption,
 User authentication state and refresh rotation or revocation on the shared writer transaction. The refresh
 store keeps an ordered one-way digest history, not the original credentials. Agent operations and realtime are
@@ -55,7 +55,7 @@ staged writes; Yii owns the fence, storage and permanent evidence read. Private 
 from the invitation repository. Each account API operation has a single handler method and a responder. Reset
 issuance dispatches the published command on the web container's synchronous bus; the other mutation actions
 use typed AccessControl lifecycles where no equivalent message exists. The console shares one command bus and
-one policy preview query bus.
+one query bus for policy preview and invitation inspection.
 See [native route decisions and bootstrap responsibilities](docs/engineering/account-routing-and-bootstrap.md)
 for the source-pinned views.
 

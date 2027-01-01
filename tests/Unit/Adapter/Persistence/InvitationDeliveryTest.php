@@ -33,6 +33,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
+use Yiisoft\Db\Driver\Pdo\PdoCommandInterface;
+use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
 
 /**
  * Class InvitationDeliveryTest
@@ -174,9 +176,26 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
      * Reports delivery only from the committed outcome and refuses a stale discovery before dispatch
      */
     #[DataProvider('scanOutcomes')]
-    public function testWorkerReportsDurableOutcome(bool $exact, bool $expired, bool $recorded, int $exit): void
-    {
-        [$db, $command] = $this->database();
+    public function testWorkerReportsDurableOutcome(
+        bool $exact,
+        bool $expired,
+        bool $recorded,
+        int $exit,
+        bool $marked = true
+    ): void {
+        [, $command] = $this->database();
+        $db = $this->createStub(PdoConnectionInterface::class);
+        $db->method('createCommand')->willReturnCallback(static function (string $statement) use (
+            $command
+        ): PdoCommandInterface {
+            if (str_contains($statement, 'JOIN account_bootstrap_evidence')) {
+                self::assertStringContainsString('b.user_id = g.user_id AND b.marked = g.bootstrap', $statement);
+                self::assertStringContainsString('g.bootstrap OR b.delivery_id = g.delivery_id', $statement);
+                self::assertStringContainsString('newer.generation > g.generation', $statement);
+            }
+
+            return $command;
+        });
         $sql = new AccountSql($db);
         $command->method('queryScalar')->willReturnOnConsecutiveCalls(true, AccountMigrations::LATEST);
         $time = self::time();
@@ -190,7 +209,8 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
             $time,
             $expiry,
             EmailAddress::fromString('admin@example.test'),
-            'synthetic ciphertext'
+            'synthetic ciphertext',
+            bootstrap: $marked
         );
         $id = $grant->getDelivery()->getId();
         $scan = [[
@@ -216,7 +236,7 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
             $exact ? [['system_id' => $actorId->toString()]] : [],
             $recorded ? [[
                 ...$scan[0],
-                'bootstrap'       => true,
+                'bootstrap'       => $marked,
                 'id'              => $result->getId()->toString(),
                 'origin'          => ActivationOrigin::PRIVATE_INVITATION->value,
                 'credential_hash' => $result->getCredentialHash(),
@@ -247,11 +267,12 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
     /**
      * Returns delivery and disagreement scenarios
      *
-     * @return iterable<string, array{bool, bool, bool, int}>
+     * @return iterable<string, array{bool, bool, bool, int, 4?: bool}>
      */
     public static function scanOutcomes(): iterable
     {
-        yield 'delivered' => [true, false, true, 0];
+        yield 'marked current generation delivered' => [true, false, true, 0];
+        yield 'migrated unmarked original delivered' => [true, false, true, 0, false];
         yield 'not yet delivered' => [true, false, false, 1];
         yield 'stale discovery' => [false, false, false, 1];
         yield 'retired' => [true, true, true, 0];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Console\BootstrapInvitationCommand;
 use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\DeliverInvitationsCommand;
 use App\Adapter\Container\AccountConsoleProvider;
@@ -49,6 +50,13 @@ $application->addCommand(new LazyCommand(
     'Prepare one pending Super Admin; does not send mail.',
     false,
     static fn (): BootstrapSuperAdminCommand => $container->get(BootstrapSuperAdminCommand::class)
+));
+$application->addCommand(new LazyCommand(
+    BootstrapInvitationCommand::NAME,
+    [],
+    'Inspect or recover the current bootstrap invitation.',
+    false,
+    static fn (): BootstrapInvitationCommand => $container->get(BootstrapInvitationCommand::class)
 ));
 $application->addCommand(new LazyCommand(
     'account:deliver-invitations',

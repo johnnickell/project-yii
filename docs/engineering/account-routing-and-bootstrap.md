@@ -83,7 +83,7 @@ flowchart TD
     Bus --> Handler["AccessControl BootstrapSuperAdmin"]
     Handler --> Guard["PostgreSQL writer fence: check installation, User and catalog"]
     Guard --> Commit["Commit both Roles, pending User, marked invitation and permanent receipt"]
-    Commit --> Worker["Separate worker: match original User and invitation"]
+    Commit --> Worker["Separate worker: match receipt User and current invitation"]
     Worker -->|Due| Claim["Commit delivery claim"]
     Worker -->|Expired| Expire["Retire work and record audit without sending"]
     Claim --> Mail["Local Mailpit, outside the database transaction"]
@@ -93,8 +93,8 @@ flowchart TD
 | Responsibility | Source |
 | --- | --- |
 | Local admission and output | [`BootstrapSuperAdminCommand`](../../src/Adapter/Console/BootstrapSuperAdminCommand.php) takes the mailbox and `--confirm`. [`AccountConsoleProvider`](../../src/Adapter/Container/AccountConsoleProvider.php) supplies the package's typed System attribution. The command prints the original User ID before dispatch. A failed or interrupted result is not evidence of rollback. |
-| One writer and permanent closure | `AccountConsoleProvider` supplies the public package handler and account repositories on one writer. The User write verifies the full expected Roles through the same registered Role repository as the handler. [`PolicyTransaction`](../../src/Adapter/Persistence/Account/PolicyTransaction.php) acquires the writer fence inside the outermost transaction. [`SqlBootstrapEvidenceRepository`](../../src/Adapter/Persistence/Account/Repository/SqlBootstrapEvidenceRepository.php) refuses prior evidence, pending attempts and occupied Super Admin authority. |
-| Delivery and history | [`SqlActivationGrantRepository`](../../src/Adapter/Persistence/Account/Repository/SqlActivationGrantRepository.php) stores the marker, compares complete grant state, and checks fresh PostgreSQL time under the writer fence for a marked replacement. Its bounded scan joins permanent evidence to the original User and original delivery ID; [`DeliverInvitationsCommand`](../../src/Adapter/Console/DeliverInvitationsCommand.php) rechecks that identity and revision before dispatch. There is no Yii resend/retry entry that could silently retarget the worker to a newer invitation. |
+| One writer and permanent closure | `AccountConsoleProvider` supplies the public package handler and account repositories on one writer. The User write verifies the full expected Roles through the same registered Role repository as the handler. [`PolicyTransaction`](../../src/Adapter/Persistence/Account/PolicyTransaction.php) acquires the writer fence inside the outermost transaction. [`SqlBootstrapEvidenceRepository`](../../src/Adapter/Persistence/Account/Repository/SqlBootstrapEvidenceRepository.php) refuses prior evidence, pending attempts and occupancy by any User. |
+| Delivery and history | [`SqlActivationGrantRepository`](../../src/Adapter/Persistence/Account/Repository/SqlActivationGrantRepository.php) stores the marker, compares complete grant state, and checks fresh PostgreSQL time under the writer fence for a marked replacement. Its bounded scan finds the latest marked generation for the User in the receipt, or matches the exact original ID for migrated unmarked work. [`DeliverInvitationsCommand`](../../src/Adapter/Console/DeliverInvitationsCommand.php) rechecks the discovered generation and revision before dispatch. [`BootstrapInvitationCommand`](../../src/Adapter/Console/BootstrapInvitationCommand.php) inspects through the query bus and dispatches confirmed recovery with the operator's exact expected delivery ID; the receipt is never updated. |
 
 ## Cutover and rollback
 

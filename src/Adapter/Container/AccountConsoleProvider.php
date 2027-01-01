@@ -6,6 +6,7 @@ namespace App\Adapter\Container;
 
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Console\BootstrapInvitationCommand;
 use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\DeliverInvitationsCommand;
 use App\Adapter\HttpsOrigin;
@@ -29,15 +30,18 @@ use App\Adapter\Persistence\Account\UtcClock;
 use Closure;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ResendInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\RetryInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\QueryHandler\FindInvitationDeliveryStatusHandler;
 use Fight\AccessControl\Application\AccessControl\Bootstrap\CommandHandler\BootstrapSuperAdminHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\Service\ManagedPolicyPlanner;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\ExpirePasswordResetDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\User\QueryHandler\GetUserByIdHandler;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
-use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\Common\Adapter\Messaging\Event\Sync\ServiceAwareEventDispatcher;
 use Fight\Common\Adapter\Messaging\Event\Sync\SimpleEventDispatcher;
 use Fight\Common\Adapter\Messaging\Query\Routing\QueryRouter;
@@ -78,25 +82,34 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     public function getDefinitions(): array
     {
         return [
-            PdoConnectionInterface::class      => fn (): PdoConnectionInterface =>
+            PdoConnectionInterface::class              => fn (): PdoConnectionInterface =>
                 AccountSql::connect(($this->readFile)('var/postgresql.password')),
-            AccountSql::class                  => static fn (PdoConnectionInterface $db): AccountSql =>
+            AccountSql::class                          => static fn (PdoConnectionInterface $db): AccountSql =>
                 new AccountSql($db),
-            AccountMigrateCommand::class       => fn (PdoConnectionInterface $db): AccountMigrateCommand =>
+            AccountMigrateCommand::class               => fn (PdoConnectionInterface $db): AccountMigrateCommand =>
                 new AccountMigrateCommand(new AccountMigrations(
                     $db,
                     fn (string $name): string|false => ($this->readFile)('config/account-migrations/'.$name)
                 )),
-            AccountPolicyCommand::class        => $this->policyCommand(...),
-            BootstrapSuperAdminCommand::class  => static fn (
+            AccountPolicyCommand::class                => $this->policyCommand(...),
+            BootstrapSuperAdminCommand::class          => static fn (
                 SynchronousCommandBus $commands
             ): BootstrapSuperAdminCommand => new BootstrapSuperAdminCommand($commands, SystemId::generate()),
-            EventDispatcher::class             => ServiceAwareEventDispatcher::class,
-            DeliverInvitationsCommand::class   => $this->deliveryCommand(...),
+            BootstrapInvitationCommand::class          => static fn (
+                QueryBus $queries,
+                SynchronousCommandBus $commands
+            ): BootstrapInvitationCommand => new BootstrapInvitationCommand($queries, $commands, SystemId::generate()),
+            EventDispatcher::class                     => ServiceAwareEventDispatcher::class,
+            DeliverInvitationsCommand::class           => $this->deliveryCommand(...),
             ...$this->commandHandlerDefinitions(),
-            QueryBus::class                    => RoutingQueryBus::class,
-            QueryRouter::class                 => $this->policyQueries(...),
-            PreviewManagedPolicyHandler::class => PreviewManagedPolicyHandler::class
+            QueryBus::class                            => RoutingQueryBus::class,
+            QueryRouter::class                         => $this->consoleQueries(...),
+            PreviewManagedPolicyHandler::class         => PreviewManagedPolicyHandler::class,
+            GetUserByIdHandler::class                  => static fn (SqlUserRepository $users): GetUserByIdHandler =>
+                new GetUserByIdHandler($users),
+            FindInvitationDeliveryStatusHandler::class => static fn (
+                SqlActivationGrantRepository $grants
+            ): FindInvitationDeliveryStatusHandler => new FindInvitationDeliveryStatusHandler($grants)
         ];
     }
 
@@ -137,6 +150,8 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
             ...SynchronousMessagingProvider::commandDefinitions([
                 ReconcileManagedPolicyHandler::commandRegistration()      => ReconcileManagedPolicyHandler::class,
                 BootstrapSuperAdminHandler::commandRegistration()         => BootstrapSuperAdminHandler::class,
+                RetryInvitationDeliveryHandler::commandRegistration()     => RetryInvitationDeliveryHandler::class,
+                ResendInvitationDeliveryHandler::commandRegistration()    => ResendInvitationDeliveryHandler::class,
                 ExpireInvitationDeliveryHandler::commandRegistration()    => ExpireInvitationDeliveryHandler::class,
                 DeliverUserInvitationHandler::commandRegistration()       => DeliverUserInvitationHandler::class,
                 ExpirePasswordResetDeliveryHandler::commandRegistration() => ExpirePasswordResetDeliveryHandler::class,
@@ -207,7 +222,37 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
                 $clock,
                 $audit
             ),
+            SqlBootstrapEvidenceRepository::class     => SqlBootstrapEvidenceRepository::class,
             BootstrapSuperAdminHandler::class         => $this->bootstrapHandler(...),
+            RetryInvitationDeliveryHandler::class     => static fn (
+                SqlActivationGrantRepository $grants,
+                PolicyTransaction $transaction,
+                UtcClock $clock,
+                EventDispatcher $events,
+                SqlAuditEvidenceRepository $audit
+            ): RetryInvitationDeliveryHandler => new RetryInvitationDeliveryHandler(
+                $grants,
+                $transaction,
+                $clock,
+                $events,
+                $audit
+            ),
+            ResendInvitationDeliveryHandler::class    => static fn (
+                SqlActivationGrantRepository $grants,
+                PolicyTransaction $transaction,
+                LocalInvitationCredentials $credentials,
+                UtcClock $clock,
+                EventDispatcher $events,
+                SqlAuditEvidenceRepository $audit
+            ): ResendInvitationDeliveryHandler => new ResendInvitationDeliveryHandler(
+                $grants,
+                $transaction,
+                $credentials,
+                $credentials,
+                $clock,
+                $events,
+                $audit
+            ),
             ExpireInvitationDeliveryHandler::class    => static fn (
                 SqlActivationGrantRepository $grants,
                 PolicyTransaction $transaction,
@@ -272,7 +317,7 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
      * Composes the package bootstrap on the shared PostgreSQL writer
      */
     private function bootstrapHandler(
-        AccountSql $sql,
+        SqlBootstrapEvidenceRepository $evidence,
         SqlUserRepository $users,
         SqlRoleRepository $roles,
         SqlPermissionRepository $permissions,
@@ -287,25 +332,18 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
             throw new LogicException('Missing or invalid versioned policy.');
         }
 
-        $policy = ManagedPolicy::fromArray($definition);
-        foreach ($policy->getRoles() as $role) {
-            if ($role->getName()->toString() === Role::SUPER_ADMIN_NAME) {
-                return new BootstrapSuperAdminHandler(
-                    $policy,
-                    new SqlBootstrapEvidenceRepository($sql, $role->getId()),
-                    $users,
-                    $roles,
-                    $permissions,
-                    $grants,
-                    $transaction,
-                    $credentials,
-                    $credentials,
-                    $clock
-                );
-            }
-        }
-
-        throw new LogicException('Missing managed Super Admin definition.');
+        return new BootstrapSuperAdminHandler(
+            ManagedPolicy::fromArray($definition),
+            $evidence,
+            $users,
+            $roles,
+            $permissions,
+            $grants,
+            $transaction,
+            $credentials,
+            $credentials,
+            $clock
+        );
     }
 
     /**
@@ -332,12 +370,17 @@ final readonly class AccountConsoleProvider implements ServiceProviderInterface
     }
 
     /**
-     * Registers the released preview for operator inspection
+     * Registers the released queries for operator inspection
      */
-    private function policyQueries(ContainerInterface $container): QueryRouter
+    private function consoleQueries(ContainerInterface $container): QueryRouter
     {
         $router = new ServiceAwareQueryRouter($container);
-        $router->registerHandler(PreviewManagedPolicyHandler::queryRegistration(), PreviewManagedPolicyHandler::class);
+        $handlers = [
+            PreviewManagedPolicyHandler::class, GetUserByIdHandler::class, FindInvitationDeliveryStatusHandler::class
+        ];
+        foreach ($handlers as $handler) {
+            $router->registerHandler($handler::queryRegistration(), $handler);
+        }
 
         return $router;
     }

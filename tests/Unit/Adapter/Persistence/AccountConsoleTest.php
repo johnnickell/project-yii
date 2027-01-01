@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Adapter\Persistence;
 
 use App\Adapter\Console\AccountMigrateCommand;
 use App\Adapter\Console\AccountPolicyCommand;
+use App\Adapter\Console\BootstrapInvitationCommand;
 use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\DeliverInvitationsCommand;
 use App\Adapter\Container\AccountConsoleProvider;
@@ -15,11 +16,15 @@ use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\Repository\SqlRoleRepository;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\DeliverUserInvitationHandler;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ExpireInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\ResendInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\CommandHandler\RetryInvitationDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\QueryHandler\FindInvitationDeliveryStatusHandler;
 use Fight\AccessControl\Application\AccessControl\Bootstrap\CommandHandler\BootstrapSuperAdminHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\QueryHandler\PreviewManagedPolicyHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\ExpirePasswordResetDeliveryHandler;
+use Fight\AccessControl\Application\AccessControl\User\QueryHandler\GetUserByIdHandler;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyPlan;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Query\PreviewManagedPolicy;
@@ -190,15 +195,20 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
         $queryBus = $container->get(QueryBus::class);
         self::assertInstanceOf(RoutingQueryBus::class, $queryBus);
         self::assertSame($queryBus, $container->get(QueryBus::class));
-        self::assertSame(
-            $container->get(PreviewManagedPolicyHandler::class),
-            $container->get(QueryRouter::class)->getHandler(PreviewManagedPolicyHandler::queryRegistration())
-        );
+        $queryRouter = $container->get(QueryRouter::class);
+        $queries = [
+            PreviewManagedPolicyHandler::class, GetUserByIdHandler::class, FindInvitationDeliveryStatusHandler::class
+        ];
+        foreach ($queries as $handler) {
+            self::assertSame($container->get($handler), $queryRouter->getHandler($handler::queryRegistration()));
+        }
         $router = $container->get(CommandRouter::class);
         foreach (
             [
             ReconcileManagedPolicyHandler::class,
             BootstrapSuperAdminHandler::class,
+            RetryInvitationDeliveryHandler::class,
+            ResendInvitationDeliveryHandler::class,
             ExpireInvitationDeliveryHandler::class,
             DeliverUserInvitationHandler::class,
             ExpirePasswordResetDeliveryHandler::class,
@@ -210,6 +220,7 @@ final class AccountConsoleTest extends AccountDatabaseTestCase
 
         self::assertInstanceOf(DeliverInvitationsCommand::class, $container->get(DeliverInvitationsCommand::class));
         self::assertInstanceOf(BootstrapSuperAdminCommand::class, $container->get(BootstrapSuperAdminCommand::class));
+        self::assertInstanceOf(BootstrapInvitationCommand::class, $container->get(BootstrapInvitationCommand::class));
         $migration = new CommandTester($container->get(AccountMigrateCommand::class));
         $policy = new CommandTester($container->get(AccountPolicyCommand::class));
         self::assertSame(0, $migration->execute([]));

@@ -14,6 +14,7 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Exception\ActivationDeliveryNotRetryableException;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\DueCredentialDelivery;
@@ -25,15 +26,16 @@ use LogicException;
 /**
  * Class SqlActivationGrantRepository
  *
- * Keeps the first invitation's complete, recoverable generation on the owning transaction.
+ * Keeps complete invitation generations on the owning transaction.
  */
 final readonly class SqlActivationGrantRepository implements ActivationGrantRepository
 {
     private const string ELIGIBLE = <<<'SQL'
         FROM account_activation_grant g
-        JOIN account_bootstrap_evidence b ON b.delivery_id = g.delivery_id AND b.user_id = g.user_id
+        JOIN account_bootstrap_evidence b ON b.user_id = g.user_id AND b.marked = g.bootstrap
         JOIN account_user u ON u.id = g.user_id
-        WHERE g.bootstrap = b.marked AND u.state = 'pending_activation' AND u.email = g.email
+        WHERE (g.bootstrap OR b.delivery_id = g.delivery_id)
+            AND u.state = 'pending_activation' AND u.email = g.email
             AND g.consumed_at IS NULL AND g.revoked_at IS NULL AND g.ciphertext IS NOT NULL
             AND g.status IN ('pending', 'retry_pending', 'claimed')
             AND NOT EXISTS (SELECT 1 FROM account_activation_grant newer
@@ -94,7 +96,7 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
     }
 
     /**
-     * Returns attribution only for the exact discovered, committed original invitation
+     * Returns receipt attribution only for the exact eligible generation discovered by the worker
      */
     public function findCommittedActor(UserId $userId, ActivationDeliveryId $deliveryId, int $revision): ?SystemId
     {
@@ -273,6 +275,10 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
         }
 
         try {
+            if ($after->getStatus() === CredentialDeliveryStatus::PENDING) {
+                return $current->requestDeliveryRetry();
+            }
+
             if ($after->getStatus() === CredentialDeliveryStatus::CLAIMED) {
                 $token = $after->getClaimToken();
                 $at = $after->getClaimedAt();
@@ -304,7 +310,7 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
                     $failure === null ? null : $current->failDelivery($claim, $outcomeAt, $failure),
                 default => null
             };
-        } catch (CredentialDeliveryTransitionException) {
+        } catch (ActivationDeliveryNotRetryableException | CredentialDeliveryTransitionException) {
             return null;
         }
     }

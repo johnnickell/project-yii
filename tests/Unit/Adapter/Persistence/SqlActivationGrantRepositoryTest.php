@@ -70,6 +70,14 @@ final class SqlActivationGrantRepositoryTest extends AccountDatabaseTestCase
         self::assertSame($outcome, $reloaded->getDelivery()->getStatus()->value);
         self::assertSame(2, $reloaded->getRevision());
         self::assertSame($outcome === 'retry_pending', $reloaded->getDelivery()->hasRecoverableMaterial());
+        self::assertFalse($repository->replace($reloaded, $replacement));
+        if ($outcome === 'retry_pending') {
+            self::assertTrue($repository->replace($reloaded, $reloaded->requestDeliveryRetry()));
+            $retried = $repository->getByDeliveryId($grant->getDelivery()->getId());
+            self::assertNotNull($retried);
+            self::assertSame(CredentialDeliveryStatus::PENDING, $retried->getDelivery()->getStatus());
+            self::assertSame(3, $retried->getRevision());
+        }
     }
 
     /**

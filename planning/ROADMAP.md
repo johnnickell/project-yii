@@ -20,7 +20,7 @@ None.
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Ready Frontier | [TASK-00057](tasks/00057-TASK.md) | Restrict Yii bootstrap to the first User and recover current invitations | ready-for-agent | — |
+| Active Work | [TASK-00057](tasks/00057-TASK.md) | Restrict Yii bootstrap to the first User and recover current invitations | in-progress | — |
 <!-- /planning:execution -->
 
 ## Planning Frontier
