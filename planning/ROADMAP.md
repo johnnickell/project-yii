@@ -31,8 +31,7 @@ Use the [current release priority](#current-release-priority).
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-
-No TASK is currently executable; unresolved work may remain.
+| Ready Frontier | [TASK-00057](tasks/00057-TASK.md) | Restrict Yii bootstrap to the first User and recover current invitations | ready-for-agent | — |
 <!-- /planning:execution -->
 
 ## Planning Frontier

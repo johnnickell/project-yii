@@ -22,8 +22,7 @@ under **Ready Frontier**. Do not start a second TASK just because its ID is lowe
 <!-- planning:next -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-
-No TASK is currently executable; unresolved work may remain.
+| Ready Frontier | [TASK-00057](00057-TASK.md) | Restrict Yii bootstrap to the first User and recover current invitations | ready-for-agent | — |
 <!-- /planning:next -->
 
 ## Now
@@ -44,7 +43,9 @@ None.
 ## Ready Frontier
 
 <!-- planning:ready -->
-None.
+| Order | ID | Title | Parent | Status | Blocked by | PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | [TASK-00057](00057-TASK.md) | Restrict Yii bootstrap to the first User and recover current invitations | — | ready-for-agent | — | — |
 <!-- /planning:ready -->
 
 ## Waiting
