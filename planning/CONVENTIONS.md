@@ -9,7 +9,7 @@ Open only the records needed to explain the choice. A recommendation does not st
 
 ## Publication closeout
 
-Land closes independently accepted TASKs, eligible parents and applicable current Board/Roadmap/README/docs
+Land closes independently accepted TASKs, eligible parents and applicable current Roadmap/README/docs
 during delivery under the [workflow binding](agents/shared-workflows.md#bound-target-and-required-retirement).
 At intake, before publication and final handoff validate exact live own PR/repository/default/base/head/remote
 candidate and required delivery proof. Missing/conflicting identity holds the affected effect; never infer
@@ -128,8 +128,7 @@ Use the local map and decision templates. Maps contain Active/Closed status, des
 notes and linked decision summaries, decision table and dependencies, one Frontier, fog, and exclusions.
 The map is an index, not a second store of decisions. Wayfinder tables and frontiers remain authored locally.
 
-The Board names one unblocked Wayfinder review candidate only when an active map has a real decision frontier.
-When none exists, say so. A Closed map has no frontier and links the resulting EPIC/TICKET/TASK handoff. A planning
+A Closed map has no frontier and links the resulting EPIC/TICKET/TASK handoff. A planning
 handoff does not authorize runtime implementation; each executable TASK must have accepted scope.
 
 ## Map-wide planning order
