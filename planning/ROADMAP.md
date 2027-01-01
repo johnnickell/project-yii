@@ -21,6 +21,7 @@ None.
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
+| Needs Info | [TASK-00058](tasks/00058-TASK.md) | Adopt ordinary User invitation issuance in Yii | needs-info | — |
 
 No TASK is currently executable; unresolved work may remain.
 <!-- /planning:execution -->
