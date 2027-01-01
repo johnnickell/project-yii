@@ -1,12 +1,24 @@
-# Project Yii
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fight-dark.svg">
+  <img src="docs/assets/fight-light.svg" alt="Fight Yii Starter" width="440">
+</picture>
 
-Public Yii 3 application composition for Fight libraries. The starter consumes Fight Common and Fight AccessControl
-only through their public Composer packages and keeps Yii configuration, dependency injection, HTTP, console, and
-presentation composition local. [Account setup](docs/account-setup.md) records the current locked package versions, the
-PostgreSQL operator procedure and its scope. The [earlier stable-package baseline](docs/stable-package-baseline.md)
-records the historical starter qualification.
+# Fight Yii Starter
 
-Install the [shared local tools](docs/engineering/LOCAL_TOOLING.md), then prepare the selected checkout and verify it:
+[![Build](https://github.com/johnnickell/project-yii/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/johnnickell/project-yii/actions/workflows/build.yml)
+[![PHP 8.5](https://img.shields.io/badge/PHP-8.5-777BB4?logo=php&logoColor=white)](composer.json)
+[![Yii 3](https://img.shields.io/badge/Yii-3-334155)](composer.json)
+
+Build a Yii application with a React client, native console commands and PostgreSQL account storage.
+[Fight Common](https://github.com/johnnickell/fight-common) provides validation and messaging.
+[Fight AccessControl](https://github.com/johnnickell/fight-access-control) handles identity and permissions.
+
+[Quick start](#quick-start) · [Account setup](docs/account-setup.md) · [Local tooling](docs/engineering/LOCAL_TOOLING.md) · [Task board](planning/tasks/BOARD.md)
+
+## Quick start
+
+Install Docker with Compose and the [local tools](docs/engineering/LOCAL_TOOLING.md).
+From the main checkout, run the following commands.
 
 ```sh
 ./bin/up --main
@@ -14,36 +26,26 @@ Install the [shared local tools](docs/engineering/LOCAL_TOOLING.md), then prepar
 ./bin/build
 ```
 
-To use <http://localhost:8088/> for the local React document shell, set `PROJECT_YII_HTTP_PORT=8088` in the main checkout's `.env` before startup. Account pages require [console assets](docs/account-setup.md#prepare-the-console-assets) and a qualified HTTPS origin. GitHub Actions runs the same gate for pushes and pull requests targeting `develop`, `main`, and `release/**`.
+Prepare the [console assets](docs/account-setup.md#prepare-the-console-assets) and use the enrolled HTTPS origin for account pages.
 
-## Commands
+## Invite the first local administrator
 
-- `./bin/console list` runs the Yii-native console. See [account setup](docs/account-setup.md) for explicit
-  PostgreSQL migrations, managed policy, local Super Admin setup, and separate invitation and password-reset
-  delivery to local Mailpit.
-- `./bin/phpunit` runs all configured PHPUnit suites in the running application container; pass `--testsuite Unit`
-  for a focused run.
-- `./bin/build` validates planning offline and runs selected application checks fresh in the prepared `app`
-  service. It never builds images or installs dependencies. See [Contributing](CONTRIBUTING.md) for checks and coverage.
+Follow the [account guide](docs/account-setup.md) to prepare the database and mail delivery.
+On a fresh installation, replace the example address with your own.
 
-This repository is MIT-licensed source, not a release or package-distribution claim. Do not add copied shared
-source, credentials, production data, tags, Packagist publication, template enablement, or create-project
-distribution without a separately accepted local TASK. Planning follows EPIC → TICKET → TASK; see
-[the planning guide](planning/README.md) and [TASK Board](planning/tasks/BOARD.md).
+```sh
+./bin/console access:bootstrap:admin admin@example.com --confirm
+```
 
-## Container runtime refresh
+Keep the User ID for recovery. The account stays pending until the recipient activates it.
 
-The Dockerfiles pin PHP `8.5.14-fpm` and NGINX `1.30.6-alpine`. Use `fight-project project-yii up` with an exact
-TASK ID (or explicit `--main`) to refresh images and start the selected stack. `status` inspects it without
-starting services. The image maps the non-root app user to the host owner; the build verifies the running PHP
-version and Unit coverage but does not refresh images or workers. See [local tooling](docs/engineering/LOCAL_TOOLING.md)
-for isolated checkouts, output, and retirement.
+## Development
 
-PHP 8.5.14 includes the [fix for CVE-2026-115560](https://www.php.net/ChangeLog-8.php#8.5.13) first shipped in 8.5.13.
-The startup INI still disables the unused `session.upload_progress.enabled` setting. Rebuild and recreate
-workers after INI changes. Finite PHP/request limits remain enabled: base defaults are `memory_limit=128M`,
-`post_max_size=8M`, `upload_max_filesize=2M`, and NGINX `client_max_body_size=1m`; FPM terminates requests after
-60 seconds. These limits are not a substitute for patched runtimes. No container memory cap is configured here.
+| Command | Purpose |
+| --- | --- |
+| `./bin/build` | Run the selected checks |
+| `./bin/phpunit` | Run PHP tests in the prepared checkout |
+| `./bin/planning-check` | Check planning records offline |
 
 ## Deployment security
 

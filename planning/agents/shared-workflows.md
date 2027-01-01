@@ -54,8 +54,8 @@ receipts or framework certification in product suites. Validate those directly w
 never seed invalid planning/source fixtures to prove detection. A genuinely distinct acceptance conflict needs
 its files, evidence and owning TASK recorded, not revival of the resolved PHP-provider hold.
 
-[TASK-00008](../tasks/00008-TASK.md) owns stable packages/PHPCS compatibility;
-[TASK-00009](../tasks/00009-TASK.md) owns gate/test-tooling replacement, including obsolete machinery retirement.
+[TASK-00008](../tasks/archive/00008-TASK.md) owns stable packages/PHPCS compatibility;
+[TASK-00009](../tasks/archive/00009-TASK.md) owns gate/test-tooling replacement, including obsolete machinery retirement.
 Instruction adoption repairs neither. Do not restore certification infrastructure or historical candidate lanes.
 [bin/build](../../bin/build) validates planning offline and selects application work with the shared selector.
 Prepare the bound Compose `app` service explicitly and run `./bin/composer install --no-interaction --prefer-dist --no-progress`.
@@ -115,7 +115,7 @@ mutants can be equivalent code or missing assertions and are not a test-deletion
 | EPIC / TICKET / TASK templates | Local [EPIC](../epics/_EPIC_TEMPLATE.md), [TICKET](../tickets/_TICKET_TEMPLATE.md), [TASK](../tasks/_TASK_TEMPLATE.md) templates; check live/archive identity allocation |
 | Wayfinder map / decision templates | Local [map](../wayfinder/_MAP_TEMPLATE.md) and [decision](../wayfinder/tickets/_WAYFINDER_TICKET_TEMPLATE.md); apply [map-wide planning order](../CONVENTIONS.md#map-wide-planning-order) |
 | PR body template | No local `.github/pull_request_template.md` exists. Use the body contract below, not a provider application's template |
-| Runtime, checks and setup | [Contributing](../../CONTRIBUTING.md), [runtime refresh/isolation](../../README.md#container-runtime-refresh), repository `./bin/build`, `./bin/phpunit`, `./bin/up`, `./bin/down`, `./bin/composer`, `./bin/exec` |
+| Runtime, checks and setup | [Contributing](../../CONTRIBUTING.md), [runtime refresh/isolation](../../docs/engineering/LOCAL_TOOLING.md), repository `./bin/build`, `./bin/phpunit`, `./bin/up`, `./bin/down`, `./bin/composer`, `./bin/exec` |
 | QA report template and review schema | Resolved provider `docs/engineering/QA_REPORT_TEMPLATE.md` and `REVIEW.md`; substitute Yii identity/requirements and canonical base-owned paths |
 
 The PR body states scope/behavior, TASK and accepted candidate, verification commands/counts/warnings, independent

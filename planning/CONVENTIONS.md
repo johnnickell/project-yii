@@ -2,50 +2,10 @@
 
 ## Lightweight work routing
 
-For “What's next?”, `next`, or an unqualified `/ask-matt`, use the routing entry in root AGENTS.md.
-This read-only path precedes general orientation; full implementation, review, QA and delivery requirements
-still apply when the selected workflow is invoked.
-
-1. Run offline read-only `./bin/planning-check` once. Failure stops selection with the actual planning-owner/
-   input gap; do not refresh views. Historical publication checkpoints do not create current merge actions.
-   Land verifies its exact live subject during publication or explicit resume; routing never scans historical
-   PRs or requests recurring post-merge planning maintenance.
-2. Read only the Board's generated Current Execution, current human decision, active work,
-   and (if no active work) first ready entry.
-   Use local section names and authoritative order. Return all active TASKs, not a new winner. Inspect selected
-   TASK metadata and its current handoff, plus blocker metadata only as needed. An unresolved contradiction
-   is a named input gap, not permission to audit every record or infer acceptance from `done`.
-3. Read the Wayfinder index's map-status/frontier inventory. Closed or decision-complete maps need no historical
-   reread. For active/open maps, read only current frontier and decision/dependency status or explicit external
-   prerequisite evidence needed for availability. Unknown state or an absent frontier needs its owner's input.
-   Multiple available maps remain independent choices; no global priority is implied.
-4. Use the Board/Roadmap's current planning handoff for unfinished decomposition, including closed maps.
-   Verify the named phase in the owning record's current progress/approval section. Map closure, parent status
-   and child counts do not prove complete decomposition. If the handoff is missing or contradictory, report
-   the missing phase/owner; do not reconstruct it by reading every closed map and descendant.
-5. Read canonical review/QA identity and disposition only when they change the selected route. Unresolved
-   identity is an evidence handoff, never acceptance. Confirm a suggested skill from supplied capability
-   metadata/bindings; load its full instructions and references when invoked, not merely to recommend it.
-
-Prefer heading searches and bounded section reads. Aim to retrieve no more than about 24,000 characters
-of routing evidence; stop with a precise unresolved input before exceeding that scope unless the user requests
-a deeper audit. Do not read append-only task histories, other worktrees' entire tasks, general architecture,
-or all receiving skills to produce a recommendation. Return TASK, WAYFINDER, and relevant PLANNING/HUMAN INPUT;
-stop without invoking a workflow or changing files. Missing indexes are reported, not fabricated.
-
-During authorized planning updates, keep current Board/Roadmap handoffs source-linked and concise: target,
-phase, pending decision/owner. Keep Wayfinder inventory/frontier pointers current. These are navigation aids,
-not another backlog or proof of delivery. Preserve generated sections and all historical decisions.
-
-Routing sources: [TASK Board](tasks/BOARD.md), [Wayfinder inventory](wayfinder/README.md), [Roadmap](ROADMAP.md).
-Use the supplied shared skills. A recommendation grants no permission to execute.
-For unimplemented/ongoing work or confirmed repairs recommend `/skill:build TASK-NNNNN`; an explicit
-implementation-only request uses `work`. Completed implementation awaiting acceptance routes to independent
-`review`; accepted work to applicable `qa`, then authorized `land`. Unknown/stale report identity needs its evidence
-owner's reconciliation, not a guessed verdict. Preserve the current checkout, matching evidence and operator limits.
-
-Project Yii owns its planning. Individual records own scope, status, dependencies, and priority; generated
-indexes, child tables, the TASK Board, and Roadmap tables are projections, not additional status authorities.
+For “what’s next?”, run `./bin/planning-check` once and read the [Board](tasks/BOARD.md).
+Report human decisions and active work first. Otherwise recommend the first authorized, unblocked
+ready TASK in Board order. If none qualifies, identify the first hold and what clears it.
+Open only the records needed to explain the choice. A recommendation does not start work.
 
 ## Publication closeout
 
@@ -93,7 +53,7 @@ Upstream Fight Common ticket/PRD identifiers and historical branch names remain 
 decisions are not implementation TASKs. This is a rename, not an archive operation or re-verification of old work.
 
 The 2026-09-28 reconciliation includes the later legacy `T-00007` merged in PR #8. It maps to
-[TASK-00010](tasks/00010-TASK.md), with `legacy_id: T-00007`, because TASK-00007 already identifies this migration
+[TASK-00010](tasks/archive/00010-TASK.md), with `legacy_id: T-00007`, because TASK-00007 already identifies this migration
 and TASK-00008/00009 were allocated. No existing TASK is renumbered. The imported record retains its complete
 requirement text and maps every obligation to TASK-00008/00009. Under the maintainer's consolidation direction,
 TASK-00010 is `wontfix` only as a duplicate delivery assignment, not as a rejection or completion of those obligations.
@@ -155,34 +115,10 @@ in the operation that completes the final child.
 
 ## Board, indexes, and Roadmap
 
-`tasks/BOARD.md` presents authored **Now** and **Wayfinder Review** decisions, then generated **Active Work**,
-**Ready Frontier**, **Waiting**, **Needs Info**, **Human Action**, **Needs Triage**, and **Recently Closed**.
-Generated rows show order, ID, title, parent, status, blockers, and PR. Generated Current Execution on the Board
-and Roadmap uses the same ordering/classification: all active TASKs, otherwise the first executable ready TASK;
-Human Action/Needs Info remain visible, and no-executable routes include first triage/waiting reasons. Completed
-blocker edges remain in full tables while routing lists only unresolved blockers. Live delivery results belong
-in ignored receipts/actual PRs; authored Now decisions/history and planning decomposition remain separate. An active TASK takes precedence over
-starting another ready TASK. For "What's next?", return the current human decision, the active TASK if any,
-and otherwise the first executable TASK in Ready Frontier. Say explicitly when there is no executable work.
-The Wayfinder pointer remains advisory, not permission to bypass an active TASK or its blockers.
-
-`ROADMAP.md` retains authored strategy and completion narrative. Its generated EPIC table shows current status;
-Planning Frontier identifies non-terminal parents missing children for decomposition. Live EPIC/TICKET child tables include archived children; archived records retain their
-historical text. Each level has a generated live index; archives get separate generated indexes when used.
-
-Generated blocks use `<!-- planning:NAME -->` and `<!-- /planning:NAME -->`. Edit records and authored prose,
-not generated rows. After changes run:
-
-```bash
-./bin/planning-check --write
-./bin/planning-check
-```
-
-The writer first validates records and local Markdown links, then refreshes marked views. The read-only command
-fails on stale views, invalid IDs/parents/status/priority, duplicate IDs, missing links, and dependency cycles.
-The canonical build runs one offline, read-only planning phase before any application setup or checks in CI
-and before application checks locally. Planning-only changes stop after planning and whitespace validation.
-Validate planning mechanisms with their owning tools, never product tests or deliberately invalid fixtures.
+Edit the owning record. Run `./bin/planning-check --write` to refresh parents, indexes and the
+[Board](tasks/BOARD.md), then `./bin/planning-check` to verify. The Board lists open TASKs by
+status and priority. Keep strategy in the [Roadmap](ROADMAP.md) and history in the archive.
+Archive only on request with `./bin/archive-planning`.
 
 ## Wayfinder
 

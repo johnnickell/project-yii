@@ -2,7 +2,7 @@
 
 **The published pair installs cleanly, but Yii cannot switch its lockfile as-is.** The trial reproduced two host
 breaks: the web middleware stack names a removed Common class, and the Console policy apply handler now needs a
-stronger transaction contract. [TASK-00051](../../planning/tasks/00051-TASK.md) owns the cutover, not this trial.
+stronger transaction contract. [TASK-00051](../../planning/tasks/archive/00051-TASK.md) owns the cutover, not this trial.
 No application code, committed dependency, operator procedure, or runtime data changed.
 
 ## Baseline and reproduction
@@ -95,7 +95,7 @@ not resolver failures or a passing application gate on the trial lock.
   rollout; this trial did not inspect live data, caches, or consumers.
 - **Protected User:** the released AccessControl commit now contains TASK-00209 and its resolver class no longer
   carries `@internal`. That corrects the old release comparison only. It does not discharge the [WF-006 stable
-  binding and behavior hold](../../planning/wayfinder/tickets/WF-006-principal-and-authorization-mapping.md#released-user-resolver-support-gap)
+  binding and behavior hold](../../planning/wayfinder/tickets/archive/WF-006-principal-and-authorization-mapping.md#released-user-resolver-support-gap)
   or verify Yii's authority paths. Do not change the resolver binding or infer Yii eligibility from Symfony.
 
 ## Cutover and rollback
