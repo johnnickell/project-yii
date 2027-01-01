@@ -2,8 +2,9 @@
 
 ## Current release priority
 
-Follow the [Board](tasks/BOARD.md) for priority and blockers. Align first-user bootstrap and recovery
-across the starters, then implement invitations and activation. Follow the
+Follow the [Board](tasks/BOARD.md) for priority and blockers. Yii first-user bootstrap and recovery
+met the acceptance criteria in [TASK-00057](tasks/00057-TASK.md). Invitations and activation remain
+the next product focus after cross-starter alignment. Follow the
 [AccessControl use cases](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
 one at a time toward v1.0.0.
 
@@ -20,7 +21,8 @@ None.
 <!-- planning:execution -->
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
-| Active Work | [TASK-00057](tasks/00057-TASK.md) | Restrict Yii bootstrap to the first User and recover current invitations | in-progress | — |
+
+No TASK is currently executable; unresolved work may remain.
 <!-- /planning:execution -->
 
 ## Planning Frontier
