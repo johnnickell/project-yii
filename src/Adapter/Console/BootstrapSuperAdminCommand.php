@@ -57,6 +57,7 @@ final class BootstrapSuperAdminCommand extends Command
     protected function configure(): void
     {
         $this->setDescription('Prepare one pending Super Admin; does not send mail.')
+            ->setHelp('Required syntax: access:bootstrap:admin EMAIL --confirm')
             ->addArgument('email', InputArgument::REQUIRED, 'Administrator mailbox')
             ->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm bootstrap for the specified mailbox');
     }
