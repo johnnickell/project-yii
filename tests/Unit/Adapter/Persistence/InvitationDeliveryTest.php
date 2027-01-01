@@ -11,6 +11,7 @@ use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
 use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
+use App\Tests\Fixture\InvitationWorkerFixture;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -23,14 +24,12 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvit
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\EncryptedCredentialMaterial;
-use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
@@ -44,6 +43,8 @@ use Symfony\Component\Mime\Email;
 #[CoversClass(HttpsOrigin::class)]
 final class InvitationDeliveryTest extends AccountDatabaseTestCase
 {
+    use InvitationWorkerFixture;
+
     /**
      * A fresh cipher with the original key resumes work without exposing plaintext in storage
      */
@@ -174,8 +175,13 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
      * Reports delivery only from the committed outcome and refuses a stale discovery before dispatch
      */
     #[DataProvider('scanOutcomes')]
-    public function testWorkerReportsDurableOutcome(bool $exact, bool $expired, bool $recorded, int $exit): void
-    {
+    public function testWorkerReportsDurableOutcome(
+        bool $exact,
+        bool $expired,
+        bool $recorded,
+        int $exit,
+        bool $marked = true
+    ): void {
         [$db, $command] = $this->database();
         $sql = new AccountSql($db);
         $command->method('queryScalar')->willReturnOnConsecutiveCalls(true, AccountMigrations::LATEST);
@@ -190,7 +196,8 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
             $time,
             $expiry,
             EmailAddress::fromString('admin@example.test'),
-            'synthetic ciphertext'
+            'synthetic ciphertext',
+            bootstrap: $marked
         );
         $id = $grant->getDelivery()->getId();
         $scan = [[
@@ -216,7 +223,7 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
             $exact ? [['system_id' => $actorId->toString()]] : [],
             $recorded ? [[
                 ...$scan[0],
-                'bootstrap'       => true,
+                'bootstrap'       => $marked,
                 'id'              => $result->getId()->toString(),
                 'origin'          => ActivationOrigin::PRIVATE_INVITATION->value,
                 'credential_hash' => $result->getCredentialHash(),
@@ -237,9 +244,7 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
         $expires = new ExpireInvitationDelivery($actorId, $userId, $id, $at);
         $deliver = new DeliverUserInvitation($actorId, $userId, $id);
         $bus->expects($exact ? self::once() : self::never())->method('execute')->with($expired ? $expires : $deliver);
-        $resets = $this->createStub(PasswordResetGrantRepository::class);
-        $grants = new SqlActivationGrantRepository($sql);
-        $worker = new CommandTester(new DeliverInvitationsCommand($sql, $clock, $grants, $bus, $resets));
+        $worker = $this->invitationWorker($sql, $clock, $bus);
 
         self::assertSame($exit, $worker->execute([]));
     }
@@ -247,11 +252,12 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
     /**
      * Returns delivery and disagreement scenarios
      *
-     * @return iterable<string, array{bool, bool, bool, int}>
+     * @return iterable<string, array{bool, bool, bool, int, 4?: bool}>
      */
     public static function scanOutcomes(): iterable
     {
-        yield 'delivered' => [true, false, true, 0];
+        yield 'marked current generation delivered' => [true, false, true, 0];
+        yield 'migrated unmarked original delivered' => [true, false, true, 0, false];
         yield 'not yet delivered' => [true, false, false, 1];
         yield 'stale discovery' => [false, false, false, 1];
         yield 'retired' => [true, true, true, 0];

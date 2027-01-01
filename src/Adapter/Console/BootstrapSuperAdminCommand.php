@@ -57,6 +57,7 @@ final class BootstrapSuperAdminCommand extends Command
     protected function configure(): void
     {
         $this->setDescription('Prepare one pending Super Admin; does not send mail.')
+            ->setHelp('Required syntax: access:bootstrap:admin EMAIL --confirm')
             ->addArgument('email', InputArgument::REQUIRED, 'Administrator mailbox')
             ->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm bootstrap for the specified mailbox');
     }
@@ -88,14 +89,14 @@ final class BootstrapSuperAdminCommand extends Command
             $this->commands->execute(new BootstrapSuperAdmin($this->systemId, $userId, $email));
         } catch (StateConflict) {
             $output->writeln(
-                'Super Admin bootstrap refused. Check installation eligibility and policy.',
+                'Bootstrap setup is closed for this attempt. Check installation eligibility and policy.',
                 OutputInterface::VERBOSITY_QUIET
             );
 
             return self::FAILURE;
         } catch (Throwable) {
             $output->writeln(
-                'Bootstrap unconfirmed. Check storage and the invitation key. Inspect any User ID before retrying.',
+                'Bootstrap unconfirmed. Run access:bootstrap:invitation with the User ID before retrying.',
                 OutputInterface::VERBOSITY_QUIET
             );
 

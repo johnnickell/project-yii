@@ -29,6 +29,7 @@ final class ConsoleApplicationTest extends TestCase
         self::assertSame(0, $exitCode, implode("\n", $output));
         self::assertStringContainsString('serve', implode("\n", $output));
         self::assertStringContainsString('access:bootstrap:admin', implode("\n", $output));
+        self::assertStringContainsString('access:bootstrap:invitation', implode("\n", $output));
         self::assertStringNotContainsString('account:first-admin', implode("\n", $output));
     }
 }

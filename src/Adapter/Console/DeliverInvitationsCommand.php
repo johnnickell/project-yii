@@ -72,7 +72,7 @@ final class DeliverInvitationsCommand extends Command
                     $item->getRevision()
                 );
                 if ($actorId === null) {
-                    throw new LogicException('Discovered work does not match the committed original invitation.');
+                    throw new LogicException('Discovered work does not match a current committed invitation.');
                 }
 
                 $isExpiry = $item instanceof ExpiredCredentialDelivery;

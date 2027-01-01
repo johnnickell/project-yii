@@ -69,7 +69,7 @@ final readonly class AccountSql
         $this->db->createCommand(
             <<<'SQL'
             LOCK TABLE account_permission, account_role, account_role_permission, account_user_role,
-                account_agent_permission, account_feature_permission, account_activation_grant
+                account_agent_permission, account_feature_permission, account_activation_grant, account_user
                 IN SHARE ROW EXCLUSIVE MODE
             SQL
         )->execute();

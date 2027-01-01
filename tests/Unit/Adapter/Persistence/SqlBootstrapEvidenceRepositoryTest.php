@@ -11,7 +11,6 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryI
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\Bootstrap\BootstrapEligibility;
 use Fight\AccessControl\Domain\AccessControl\Bootstrap\BootstrapEvidence;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -37,7 +36,7 @@ final class SqlBootstrapEvidenceRepositoryTest extends AccountDatabaseTestCase
         [$db, $sql] = $this->database();
         $sql->method('queryScalar')->willReturnOnConsecutiveCalls(true, AccountMigrations::LATEST);
         $sql->method('queryAll')->willReturn($rows);
-        $evidence = new SqlBootstrapEvidenceRepository(new AccountSql($db), RoleId::fromString(self::ROLE));
+        $evidence = new SqlBootstrapEvidenceRepository(new AccountSql($db));
 
         self::assertSame($expected, $evidence->getEligibilityUnderGuard());
     }
@@ -47,6 +46,8 @@ final class SqlBootstrapEvidenceRepositoryTest extends AccountDatabaseTestCase
     {
         yield 'empty verified installation' => [[['eligibility' => 'eligible']], BootstrapEligibility::ELIGIBLE];
         yield 'permanent record' => [[['eligibility' => 'committed']], BootstrapEligibility::COMMITTED];
+        yield 'any User occupies installation' => [[['eligibility' => 'occupied']], BootstrapEligibility::OCCUPIED];
+        yield 'pending bootstrap' => [[['eligibility' => 'pending']], BootstrapEligibility::PENDING];
         yield 'no result' => [[], BootstrapEligibility::UNKNOWN];
     }
 
@@ -78,7 +79,7 @@ final class SqlBootstrapEvidenceRepositoryTest extends AccountDatabaseTestCase
             $this->expectException(LogicException::class);
         }
 
-        new SqlBootstrapEvidenceRepository(new AccountSql($db), RoleId::fromString(self::ROLE))->add($evidence);
+        new SqlBootstrapEvidenceRepository(new AccountSql($db))->add($evidence);
     }
 
     /** @return iterable<array{int}> */

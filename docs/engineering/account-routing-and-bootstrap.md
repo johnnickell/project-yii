@@ -76,25 +76,42 @@ server-side validation still apply.
 
 ## Atomic Super Admin bootstrap
 
+Existing implementation at `e36a5fd0317629fa903ff94f52de8ea7553dfffe`. The follow-up changes only tests and
+this view; the traced console, provider, writer, repositories and migration are unchanged from that revision.
+This local-console view follows setup, inspection, recovery and invitation work. It omits password resets,
+browser activation, and error and audit detail. Labeled dotted arrows show runtime flow; bus hops are indirect.
+This is a source trace, not a delivery observation.
+
 ```mermaid
 flowchart TD
-    CLI["Yii Console: mailbox and --confirm; retain User ID"] --> Bus["Synchronous command bus"]
-    Config["Yii configuration: typed System attribution"] --> CLI
-    Bus --> Handler["AccessControl BootstrapSuperAdmin"]
-    Handler --> Guard["PostgreSQL writer fence: check installation, User and catalog"]
-    Guard --> Commit["Commit both Roles, pending User, marked invitation and permanent receipt"]
-    Commit --> Worker["Separate worker: match original User and invitation"]
-    Worker -->|Due| Claim["Commit delivery claim"]
-    Worker -->|Expired| Expire["Retire work and record audit without sending"]
-    Claim --> Mail["Local Mailpit, outside the database transaction"]
-    Mail --> Outcome["Commit outcome and audit"]
+    Setup["Yii BootstrapSuperAdminCommand: confirm mailbox, retain User ID"] -. "Indirect via command bus" .-> Bootstrap["AccessControl BootstrapSuperAdminHandler"]
+    Bootstrap -. "Check installation, User store and catalog under writer fence" .-> Receipt["Commit pending User, both Roles, marked invitation and permanent receipt"]
+    Recover["Yii BootstrapInvitationCommand"] -. "Inspect by User ID, indirect via query bus" .-> Current["AccessControl: current User and invitation views, not a receipt"]
+    Recover -. "Confirmed retry or resend for exact delivery ID, indirect via command bus" .-> Transition["AccessControl: guarded current-generation check"]
+    Transition -. "Commit retry of same generation or replacement, leave receipt unchanged" .-> Marked["Current marked generation for receipt User"]
+    Receipt -. "Initial work" .-> Marked
+    Legacy["Migration 7: unmarked receipt"] -. "Exact original delivery ID only" .-> Worker["Yii DeliverInvitationsCommand: recheck User, delivery ID and revision"]
+    Marked -. "Latest marked work" .-> Worker
+    Worker -. "Due: commit claim before sending" .-> Mail["Local Mailpit, outside the database transaction"]
+    Mail -. "Worker records outcome" .-> Outcome["Commit delivery outcome"]
+    Worker -. "Expired: retire without sending" .-> Expire["Commit expiry"]
 ```
 
 | Responsibility | Source |
 | --- | --- |
 | Local admission and output | [`BootstrapSuperAdminCommand`](../../src/Adapter/Console/BootstrapSuperAdminCommand.php) takes the mailbox and `--confirm`. [`AccountConsoleProvider`](../../src/Adapter/Container/AccountConsoleProvider.php) supplies the package's typed System attribution. The command prints the original User ID before dispatch. A failed or interrupted result is not evidence of rollback. |
-| One writer and permanent closure | `AccountConsoleProvider` supplies the public package handler and account repositories on one writer. The User write verifies the full expected Roles through the same registered Role repository as the handler. [`PolicyTransaction`](../../src/Adapter/Persistence/Account/PolicyTransaction.php) acquires the writer fence inside the outermost transaction. [`SqlBootstrapEvidenceRepository`](../../src/Adapter/Persistence/Account/Repository/SqlBootstrapEvidenceRepository.php) refuses prior evidence, pending attempts and occupied Super Admin authority. |
-| Delivery and history | [`SqlActivationGrantRepository`](../../src/Adapter/Persistence/Account/Repository/SqlActivationGrantRepository.php) stores the marker, compares complete grant state, and checks fresh PostgreSQL time under the writer fence for a marked replacement. Its bounded scan joins permanent evidence to the original User and original delivery ID; [`DeliverInvitationsCommand`](../../src/Adapter/Console/DeliverInvitationsCommand.php) rechecks that identity and revision before dispatch. There is no Yii resend/retry entry that could silently retarget the worker to a newer invitation. |
+| One writer and permanent closure | `AccountConsoleProvider` supplies the public package handler and account repositories on one writer. The User write verifies the full expected Roles through the same registered Role repository as the handler. [`PolicyTransaction`](../../src/Adapter/Persistence/Account/PolicyTransaction.php) acquires the writer fence inside the outermost transaction. [`SqlBootstrapEvidenceRepository`](../../src/Adapter/Persistence/Account/Repository/SqlBootstrapEvidenceRepository.php) refuses prior evidence, pending attempts and occupancy by any User. |
+| Delivery and history | [`SqlActivationGrantRepository`](../../src/Adapter/Persistence/Account/Repository/SqlActivationGrantRepository.php) stores the marker, compares complete grant state, and checks fresh PostgreSQL time under the writer fence for a marked replacement. Its bounded scan finds the latest marked generation for the User in the receipt, or matches the exact original ID for migrated unmarked work. [`DeliverInvitationsCommand`](../../src/Adapter/Console/DeliverInvitationsCommand.php) rechecks the discovered generation and revision before dispatch. [`BootstrapInvitationCommand`](../../src/Adapter/Console/BootstrapInvitationCommand.php) inspects through the query bus and dispatches confirmed recovery with the operator's exact expected delivery ID; the receipt is never updated. |
+
+To rerun the PostgreSQL worker regression, use a disposable managed checkout with the
+[account profile](../account-setup.md#prepare-one-checkout) running and the Composer lock installed:
+
+```sh
+./bin/phpunit tests/Fixture/InvitationWorkerPostgresTest.php
+```
+
+It uses the same invitation-worker fixture as the Unit suite, with a fresh PostgreSQL schema per case and a
+recording mail transport. The base build runs without PostgreSQL; it does not run this profile check.
 
 ## Cutover and rollback
 
