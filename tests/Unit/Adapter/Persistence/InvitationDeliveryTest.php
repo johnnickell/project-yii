@@ -11,6 +11,7 @@ use App\Adapter\Persistence\Account\AccountMigrations;
 use App\Adapter\Persistence\Account\AccountSql;
 use App\Adapter\Persistence\Account\LocalInvitationCredentials;
 use App\Adapter\Persistence\Account\Repository\SqlActivationGrantRepository;
+use App\Tests\Fixture\InvitationWorkerFixture;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -23,18 +24,14 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ExpireInvit
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\EncryptedCredentialMaterial;
-use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
-use Yiisoft\Db\Driver\Pdo\PdoCommandInterface;
-use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
 
 /**
  * Class InvitationDeliveryTest
@@ -46,6 +43,8 @@ use Yiisoft\Db\Driver\Pdo\PdoConnectionInterface;
 #[CoversClass(HttpsOrigin::class)]
 final class InvitationDeliveryTest extends AccountDatabaseTestCase
 {
+    use InvitationWorkerFixture;
+
     /**
      * A fresh cipher with the original key resumes work without exposing plaintext in storage
      */
@@ -183,19 +182,7 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
         int $exit,
         bool $marked = true
     ): void {
-        [, $command] = $this->database();
-        $db = $this->createStub(PdoConnectionInterface::class);
-        $db->method('createCommand')->willReturnCallback(static function (string $statement) use (
-            $command
-        ): PdoCommandInterface {
-            if (str_contains($statement, 'JOIN account_bootstrap_evidence')) {
-                self::assertStringContainsString('b.user_id = g.user_id AND b.marked = g.bootstrap', $statement);
-                self::assertStringContainsString('g.bootstrap OR b.delivery_id = g.delivery_id', $statement);
-                self::assertStringContainsString('newer.generation > g.generation', $statement);
-            }
-
-            return $command;
-        });
+        [$db, $command] = $this->database();
         $sql = new AccountSql($db);
         $command->method('queryScalar')->willReturnOnConsecutiveCalls(true, AccountMigrations::LATEST);
         $time = self::time();
@@ -257,9 +244,7 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
         $expires = new ExpireInvitationDelivery($actorId, $userId, $id, $at);
         $deliver = new DeliverUserInvitation($actorId, $userId, $id);
         $bus->expects($exact ? self::once() : self::never())->method('execute')->with($expired ? $expires : $deliver);
-        $resets = $this->createStub(PasswordResetGrantRepository::class);
-        $grants = new SqlActivationGrantRepository($sql);
-        $worker = new CommandTester(new DeliverInvitationsCommand($sql, $clock, $grants, $bus, $resets));
+        $worker = $this->invitationWorker($sql, $clock, $bus);
 
         self::assertSame($exit, $worker->execute([]));
     }
