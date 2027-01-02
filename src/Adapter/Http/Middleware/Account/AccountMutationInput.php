@@ -80,9 +80,10 @@ final readonly class AccountMutationInput
                     'password' => $checked['password'],
                     'remember' => $checked['remember']
                 ],
-                InvitePendingUserAction::class, RequestPasswordResetAction::class => [
-                    'email' => $this->canonicalEmail($checked['email'])
+                InvitePendingUserAction::class => [
+                    'email' => $this->canonicalEmail($checked['email'], requireCanonical: false)
                 ],
+                RequestPasswordResetAction::class => ['email' => $this->canonicalEmail($checked['email'])],
                 ActivateInvitationAction::class, CompletePasswordResetAction::class => [
                     'user'       => UserId::fromString($checked['user_id']),
                     'credential' => $checked['credential'],
@@ -106,19 +107,20 @@ final readonly class AccountMutationInput
     }
 
     /**
-     * Rejects non-canonical addresses and enforces the separate wire byte limit
+     * Enforces the wire byte limit and returns a validated canonical address
      */
-    private function canonicalEmail(#[SensitiveParameter] string $email): EmailAddress
+    private function canonicalEmail(#[SensitiveParameter] string $email, bool $requireCanonical = true): EmailAddress
     {
         if (strlen($email) > AccountFormRules::EMAIL_LIMIT) {
             throw new InvalidInput();
         }
         $address = EmailAddress::fromString($email);
-        if ($address->canonical() !== $email) {
+        $canonical = $address->canonical();
+        if ($requireCanonical && $canonical !== $email) {
             throw new InvalidInput();
         }
 
-        return $address;
+        return $canonical === $email ? $address : EmailAddress::fromString($canonical);
     }
 
     /**

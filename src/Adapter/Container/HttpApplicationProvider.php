@@ -104,8 +104,11 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
 
     /**
      * Constructs HttpApplicationProvider
+     *
+     * @param ProviderContext $context
+     * @param (Closure(string): (string|false))|null $readAccountFile
      */
-    public function __construct(private ProviderContext $context)
+    public function __construct(private ProviderContext $context, private ?Closure $readAccountFile = null)
     {
     }
 
@@ -574,6 +577,9 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
      */
     private function readFile(string $relative): string|false
     {
+        if ($this->readAccountFile !== null) {
+            return ($this->readAccountFile)($relative);
+        }
         $path = $this->context->root.'/'.$relative;
 
         return is_file($path) && is_readable($path) ? file_get_contents($path) : false;

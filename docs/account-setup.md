@@ -376,8 +376,6 @@ without running migrations or policy. Main `down --main` retains its database vo
 
 ## Released package boundary
 
-Yii locks AccessControl `v0.13.0` (`af3d08573fd7f1e3c6347c667d1df8c0023b729f`) and Common `v2.2.0`
-(`7c13915cdd69eec4224d43891fee9eed09033e46`). The account path uses Yii DB `2.1.0` and Yii DB PostgreSQL
-`2.0.1` with `pdo_pgsql`; SQLite `2.0.0` remains only for existing seams. The [WF-006 decision](../planning/wayfinder/tickets/archive/WF-006-principal-and-authorization-mapping.md#released-user-resolver-support-gap)
-approves the request-local User binding from the released AccessControl pair. It does not add Agent authority or
-new administration routes.
+The account path uses Yii DB `2.1.0` and Yii DB PostgreSQL `2.0.1` with `pdo_pgsql`; SQLite `2.0.0` remains
+only for existing seams. The historical [WF-006 decision](../planning/wayfinder/tickets/archive/WF-006-principal-and-authorization-mapping.md#released-user-resolver-support-gap)
+approved the request-local User binding. It did not add Agent authority or new administration routes.

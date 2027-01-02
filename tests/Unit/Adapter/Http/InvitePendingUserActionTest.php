@@ -10,13 +10,11 @@ use App\Adapter\Container\RoutingProvider;
 use App\Adapter\Http\Action\Api\InvitePendingUserAction;
 use App\Adapter\Http\Middleware\Account\AccountMutationInput;
 use App\Adapter\Http\Responder\Api\InvitationResponder;
-use App\Adapter\Persistence\Account\AccountSql;
 use DateInterval;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\TokenIssuer;
-use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\AccessControl\Application\AccessControl\User\Security\AuthenticationTokenPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
@@ -46,7 +44,6 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Throwable;
-use Yiisoft\Db\Pgsql\Connection;
 use Yiisoft\Di\Container;
 use Yiisoft\Di\ContainerConfig;
 use Yiisoft\Yii\Http\Application;
@@ -69,7 +66,7 @@ final class InvitePendingUserActionTest extends TestCase
      * Verifies one dispatch and retains its original identity on confirmation or uncertainty
      */
     #[DataProvider('outcomes')]
-    public function testDispatchOutcome(?Throwable $failure, int $status): void
+    public function testDispatchOutcome(string $input, ?Throwable $failure, int $status): void
     {
         $userId = null;
         $bus = $this->createMock(CommandBus::class);
@@ -85,7 +82,7 @@ final class InvitePendingUserActionTest extends TestCase
             }
         );
 
-        $response = $this->send($bus, 'allowed', self::INPUT);
+        $response = $this->send($bus, 'allowed', $input);
         self::assertSame($status, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         $expected = match ($status) {
@@ -100,12 +97,13 @@ final class InvitePendingUserActionTest extends TestCase
         self::assertSame($expected, json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR));
     }
 
-    /** @return iterable<string, array{?Throwable, int}> */
+    /** @return iterable<string, array{string, ?Throwable, int}> */
     public static function outcomes(): iterable
     {
-        yield 'recorded' => [null, 200];
-        yield 'known conflict' => [new StateConflict('private state'), 409];
-        yield 'unknown dispatch outcome' => [new RuntimeException('private diagnostics'), 500];
+        yield 'recorded' => [self::INPUT, null, 200];
+        yield 'mixed-case address' => ['{"email":"Invitee@EXAMPLE.test"}', null, 200];
+        yield 'known conflict' => [self::INPUT, new StateConflict('private state'), 409];
+        yield 'unknown dispatch outcome' => [self::INPUT, new RuntimeException('private diagnostics'), 500];
     }
 
     /**
@@ -132,34 +130,6 @@ final class InvitePendingUserActionTest extends TestCase
         yield 'invalid email' => ['allowed', '{"email":"not-an-email"}', 400];
         foreach (['actor_id', 'user_id', 'role', 'permission'] as $field) {
             yield $field => ['allowed', '{"email":"invitee@example.test","'.$field.'":"extra"}', 400];
-        }
-    }
-
-    /**
-     * Composes the published handler with an installation's policy, writer and invitation key
-     */
-    public function testConfiguredInvitationHandlerUsesTheAccountWriter(): void
-    {
-        $root = sys_get_temp_dir().'/yii-invitation-'.bin2hex(random_bytes(8));
-        mkdir($root.'/var', 0700, true);
-        mkdir($root.'/config');
-        $policy = $root.'/config/account-policy.json';
-        $key = $root.'/var/invitation.key';
-        try {
-            copy(dirname(__DIR__, 4).'/config/account-policy.json', $policy);
-            file_put_contents($key, self::KEY);
-            $provider = new HttpApplicationProvider(new ProviderContext($root, []));
-            $container = new Container(ContainerConfig::create()->withDefinitions([
-                ...$provider->getDefinitions(),
-                Connection::class => AccountSql::connect(self::KEY)
-            ]));
-            self::assertInstanceOf(InvitePendingUserHandler::class, $container->get(InvitePendingUserHandler::class));
-        } finally {
-            unlink($key);
-            unlink($policy);
-            rmdir($root.'/var');
-            rmdir($root.'/config');
-            rmdir($root);
         }
     }
 

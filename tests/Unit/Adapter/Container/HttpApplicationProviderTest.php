@@ -21,12 +21,15 @@ use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
 use Fight\AccessControl\Application\AccessControl\User\Security\AuthenticationTokenPolicy;
+use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\Common\Adapter\Auth\Security\JwtEncoder;
 use Fight\Common\Adapter\Auth\Security\PhpPasswordHasher;
 use Fight\Common\Adapter\Auth\Security\PhpPasswordValidator;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Adapter\Messaging\Command\Sync\Routing\CommandRouter;
 use Fight\Common\Adapter\Middleware\Psr15\SafeJSendErrorMiddleware;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
@@ -198,6 +201,40 @@ final class HttpApplicationProviderTest extends TestCase
         $credential = $generator->generate();
         self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $credential->toString());
         self::assertNotSame($credential->toString(), $generator->generate()->toString());
+    }
+
+    /**
+     * Resolves ordinary issuance through the registered router and loads only its installation inputs
+     */
+    public function testOrdinaryInvitationBindingLoadsPolicyAndDeliveryKeyOnResolution(): void
+    {
+        $reads = [];
+        $provider = new HttpApplicationProvider(
+            new ProviderContext('/unused', []),
+            static function (string $path) use (&$reads): string|false {
+                $reads[] = $path;
+
+                return match ($path) {
+                    'config/account-policy.json' => <<<'JSON'
+                    {"permissions":[],"roles":[{"id":"26ec60d8-150b-4dbf-a403-16bdab6488b4",
+                    "name":"ROLE_USER","permission_ids":[]}],"referenced_permission_ids":[]}
+                    JSON,
+                    'var/invitation.key' => str_repeat('12', 32),
+                    default => false
+                };
+            }
+        );
+        $container = new Container(ContainerConfig::create()->withDefinitions([
+            ...$provider->getDefinitions(),
+            Connection::class => AccountSql::connect(str_repeat('43', 32))
+        ]));
+        $router = $container->get(CommandRouter::class);
+        self::assertSame([], $reads);
+
+        $handler = $router->getHandler(InvitePendingUser::class);
+
+        self::assertSame($container->get(InvitePendingUserHandler::class), $handler);
+        self::assertSame(['config/account-policy.json', 'var/invitation.key'], $reads);
     }
 
     /**
