@@ -52,7 +52,12 @@ final class RoutingProviderTest extends TestCase
         )->get(RouteCollection::class)->getRoutes();
         $actions = [];
         foreach ($routes as $route) {
-            self::assertStringStartsWith('/api/v1/', $route->getData('pattern'));
+            $path = $route->getData('pattern');
+            if ($path === '/invitations') {
+                self::assertSame(['POST'], $route->getData('methods'));
+            } else {
+                self::assertStringStartsWith('/api/v1/', $path);
+            }
             $middlewares = $route->getData('enabledMiddlewares');
             $action = array_last($middlewares);
             self::assertIsArray($action);
@@ -63,7 +68,7 @@ final class RoutingProviderTest extends TestCase
             $actions[] = $action[0];
         }
 
-        self::assertSame(10, count(array_unique($actions)));
+        self::assertSame(11, count(array_unique($actions)));
     }
 
     /**

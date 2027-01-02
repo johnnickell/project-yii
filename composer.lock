@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0325daa2409eecc433a4a7479c49123b",
+    "content-hash": "78960e016f21ebb77d7b4ab32b2f281c",
     "packages": [
         {
             "name": "doctrine/lexer",
@@ -547,16 +547,16 @@
         },
         {
             "name": "johnnickell/fight-access-control",
-            "version": "v0.13.0",
+            "version": "v0.14.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/johnnickell/fight-access-control.git",
-                "reference": "af3d08573fd7f1e3c6347c667d1df8c0023b729f"
+                "reference": "675b87c41db1f826328d0a12390cf3fc5616b794"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/johnnickell/fight-access-control/zipball/af3d08573fd7f1e3c6347c667d1df8c0023b729f",
-                "reference": "af3d08573fd7f1e3c6347c667d1df8c0023b729f",
+                "url": "https://api.github.com/repos/johnnickell/fight-access-control/zipball/675b87c41db1f826328d0a12390cf3fc5616b794",
+                "reference": "675b87c41db1f826328d0a12390cf3fc5616b794",
                 "shasum": ""
             },
             "require": {
@@ -621,10 +621,10 @@
             "description": "Framework-neutral identity, credential, session, authorization, and account-lifecycle contracts",
             "support": {
                 "issues": "https://github.com/johnnickell/fight-access-control/issues",
-                "source": "https://github.com/johnnickell/fight-access-control/tree/v0.13.0"
+                "source": "https://github.com/johnnickell/fight-access-control/tree/v0.14.0"
             },
-            "time": "2026-12-21T00:41:13+00:00",
-            "published-time": "2026-12-21T00:55:36+00:00"
+            "time": "2027-01-01T23:20:44+00:00",
+            "published-time": "2027-01-01T23:33:50+00:00"
         },
         {
             "name": "johnnickell/fight-common",

@@ -8,7 +8,7 @@ sequence](account-console-flow.md) for sign-in and recovery at its own revision.
 
 Arrows show request flow or the selected outcome. The browser selects a page only after it receives the shell or follows an in-shell link.
 
-**Existing implementation:** [`cd7b95f12601d5edcb28edb9774b91a36785c11c`][implementation-source].
+**Historical routing view, before ordinary invitation issuance:** [`cd7b95f12601d5edcb28edb9774b91a36785c11c`][implementation-source].
 
 ```mermaid
 flowchart TD
@@ -43,11 +43,12 @@ revision link or run `git show REVISION:PATH` with that revision and a repositor
 | Shell versus server 404 | [`ConsoleDocumentAction::handle()`](../../src/Adapter/Http/Action/Web/ConsoleDocumentAction.php) selects one fallback response for root, former SPA paths and unknown paths. Eligible documents default to HTML, even with missing or wildcard-only `Accept`. JSend takes precedence only when concrete `application/json` wins by positive quality and then header order. An HTML range with UTF-8 matches the shell; one with a different charset does not. HEAD is bodyless for both responses. [`AccountShellResponder::respond()`](../../src/Adapter/Http/Responder/Web/AccountShellResponder.php) uses the published template contract. If the configured view root has no `account.twig`, `HttpApplicationProvider` gives only the shell the built-in Twig view; configured routes keep their own views. |
 | Page selection | [`client/app.tsx`](../../client/app.tsx) defines the React Router catch-all and the single workspace session owner. An HTML miss can show Not Found without changing the original document's `200` status. |
 
-Neither the schema read nor the current account operations require a named Permission. The protected `/api/v1/me` and password-change
-routes use a fresh `CurrentPrincipalProvider` with the trusted bearer context and the released resolver. They do not
-calculate Role authority in Yii or carry a snapshot to another request. Other writes retain their existing origin,
-CSRF and operation-specific admission. The safe JSend outer middleware does not print exception details; the inner
-API boundary keeps its bearer challenge, `Allow`, and `Cache-Control: no-store` behavior.
+At the pinned revision, neither the schema read nor the account operations shown required a named Permission.
+The protected `/api/v1/me` and password-change routes used a fresh `CurrentPrincipalProvider` with trusted bearer
+context and the released resolver. Other writes used origin, CSRF and operation-specific admission. The safe JSend
+outer middleware did not print exception details; the inner API boundary preserved the bearer challenge, `Allow`,
+and `Cache-Control: no-store`. The later [`POST /invitations`](../account-setup.md#accesscontrol-baseline) requires
+live `INVITE_USERS` and is not shown above.
 
 ## Shared form validation
 

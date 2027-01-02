@@ -111,6 +111,7 @@ final class AccountApiTest extends TestCase
     {
         yield 'login' => ['login', 'email,password'];
         yield 'invite' => ['invitation_activation', 'password,password_confirmation'];
+        yield 'issue invitation' => ['invitation_issuance', 'email'];
         yield 'reset request' => ['password_reset_request', 'email'];
         yield 'reset completion' => ['password_reset_completion', 'password,password_confirmation'];
         yield 'password change' => ['password_change', 'current_password,password,password_confirmation'];

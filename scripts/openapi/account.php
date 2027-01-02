@@ -26,30 +26,37 @@ function accountDocument(RouteCollection $routes): array
     $uuid = $string + ['format' => 'uuid'];
     $email = $string + ['format' => 'email', 'minLength' => 1, 'maxLength' => 254];
     $forms = $string + ['enum' => [
-        'login', 'invitation_activation', 'password_reset_request', 'password_reset_completion', 'password_change'
+        'login', 'invitation_activation', 'password_reset_request', 'password_reset_completion', 'password_change',
+        'invitation_issuance'
     ]];
     $password = $string + ['writeOnly' => true, 'minLength' => 8, 'maxLength' => 128];
     $list = static fn (array $item): array => ['type' => 'array', 'items' => $item];
     $literal = static fn (string $value): array => ['type' => 'string', 'enum' => [$value]];
     $schemas = [
-        'Access'          => $object(['access_token' => $string, 'issued_at' => $integer, 'expires_at' => $integer]),
-        'ResetAccepted'   => $object(['accepted' => ['type' => 'boolean', 'enum' => [true]]]),
-        'ResetCompleted'  => $object(['completed' => ['type' => 'boolean', 'enum' => [true]]]),
-        'PasswordChanged' => $object(['changed' => ['type' => 'boolean', 'enum' => [true]]]),
-        'Csrf'            => $object(['proof' => $string, 'expires_at' => $integer]),
-        'Principal'       => $object([
+        'Access'             => $object(['access_token' => $string, 'issued_at' => $integer, 'expires_at' => $integer]),
+        'InvitationRecorded' => $object(['user_id' => $uuid]),
+        'InvitationError'    => array_replace($object([
+            'status'  => $literal('error'),
+            'message' => $string,
+            'data'    => $ref('InvitationRecorded')
+        ]), ['required' => ['status', 'message']]),
+        'ResetAccepted'      => $object(['accepted' => ['type' => 'boolean', 'enum' => [true]]]),
+        'ResetCompleted'     => $object(['completed' => ['type' => 'boolean', 'enum' => [true]]]),
+        'PasswordChanged'    => $object(['changed' => ['type' => 'boolean', 'enum' => [true]]]),
+        'Csrf'               => $object(['proof' => $string, 'expires_at' => $integer]),
+        'Principal'          => $object([
             'user_id'     => $uuid,
             'email'       => $email,
             'roles'       => $list($ref('Fight.AccessControl.RoleName')),
             'permissions' => $list($ref('Fight.AccessControl.PermissionName'))
         ]),
-        'Form'            => $object([
+        'Form'               => $object([
             'schema_version' => $integer + ['enum' => [1]],
             'form_name'      => $forms,
             'revision'       => $string + ['pattern' => '^[0-9a-f]{64}$'],
             'fields'         => ['type' => 'object', 'additionalProperties' => $ref('FormField')]
         ]),
-        'FormField'       => $object([
+        'FormField'          => $object([
             'client_field' => $string,
             'rules'        => $list($object([
                 'type'       => $string + ['enum' => ['Required', 'Type', 'MinLength', 'MaxLength', 'Same']],
@@ -58,8 +65,8 @@ function accountDocument(RouteCollection $routes): array
                 'depends_on' => $list($string)
             ]))
         ]),
-        'Fail'            => $object(['status' => $literal('fail'), 'data' => ['type' => 'object']]),
-        'Error'           => array_replace($object([
+        'Fail'               => $object(['status' => $literal('fail'), 'data' => ['type' => 'object']]),
+        'Error'              => array_replace($object([
             'status'  => $literal('error'),
             'message' => $string,
             'data'    => ['type' => ['object', 'null']]
@@ -81,6 +88,7 @@ function accountDocument(RouteCollection $routes): array
         'account_refresh'                 => $empty,
         'account_logout'                  => $empty,
         'account_password_reset'          => $object(['email' => $email]),
+        'account_invite_pending_user'     => $object(['email' => $email]),
         'account_password_reset_complete' => $object([
             'user_id'               => $uuid,
             'credential'            => $string + ['writeOnly' => true, 'minLength' => 1, 'maxLength' => 4096],
@@ -136,8 +144,8 @@ function accountDocument(RouteCollection $routes): array
         $security = [];
         $parameters = [];
         if (isset($bodies[$id])) {
-            $nonceSecurity = ['NonceCookie' => [], 'CsrfProof' => []];
-            $security = $id === 'account_password_change' ? ['AccessBearer' => []] : $nonceSecurity;
+            $bearerOnly = in_array($id, ['account_password_change', 'account_invite_pending_user'], true);
+            $security = $bearerOnly ? ['AccessBearer' => []] : ['NonceCookie' => [], 'CsrfProof' => []];
             if ($id === 'account_refresh') {
                 $security['RefreshCookie'] = [];
             }
@@ -187,11 +195,16 @@ function accountDocument(RouteCollection $routes): array
 
             $schema = match ($status) {
                 200 => $success,
-                500 => $ref('Error'),
+                500 => $ref($id === 'account_invite_pending_user' ? 'InvitationError' : 'Error'),
                 default => $ref('Fail'),
             };
             $responses[$status] = [
-                'description' => $descriptions[$status],
+                'description' => match ([$id, $status]) {
+                    ['account_invite_pending_user', 200] => 'Invitation recorded; no delivery is acknowledged.',
+                    ['account_invite_pending_user', 500] =>
+                        'On uncertainty, keep the original data.user_id. Do not resubmit automatically.',
+                    default => $descriptions[$status]
+                },
                 'headers'     => $headers,
                 'content'     => $json($schema)
             ];

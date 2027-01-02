@@ -7,6 +7,7 @@ namespace App\Adapter\Http\Middleware\Account;
 use App\Adapter\Http\Account\AccountFormRules;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Action\Api\ActivateInvitationAction;
+use App\Adapter\Http\Action\Api\InvitePendingUserAction;
 use App\Adapter\Http\Action\Api\LoginAction;
 use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
 use App\Adapter\Http\Action\Api\Password\CompletePasswordResetAction;
@@ -54,7 +55,9 @@ final readonly class AccountMutationInput
         $metadata = new ReflectionMethod($action, 'handle')->getAttributes(Validation::class);
         $declaration = ($metadata[0] ?? throw new LogicException('Account mutation validation is not configured.'))
             ->newInstance();
-        if ($action !== ChangePasswordAction::class) {
+        if ($action === InvitePendingUserAction::class) {
+            $this->transport->assertJsonMutation($request);
+        } elseif ($action !== ChangePasswordAction::class) {
             $this->transport->assertMutation($request, $this->clock->now()->getTimestamp());
         }
 
@@ -76,6 +79,9 @@ final readonly class AccountMutationInput
                     'email'    => $this->canonicalEmail($checked['email'])->toString(),
                     'password' => $checked['password'],
                     'remember' => $checked['remember']
+                ],
+                InvitePendingUserAction::class => [
+                    'email' => $this->canonicalEmail($checked['email'], requireCanonical: false)
                 ],
                 RequestPasswordResetAction::class => ['email' => $this->canonicalEmail($checked['email'])],
                 ActivateInvitationAction::class, CompletePasswordResetAction::class => [
@@ -101,19 +107,20 @@ final readonly class AccountMutationInput
     }
 
     /**
-     * Rejects non-canonical addresses and enforces the separate wire byte limit
+     * Enforces the wire byte limit and returns a validated canonical address
      */
-    private function canonicalEmail(#[SensitiveParameter] string $email): EmailAddress
+    private function canonicalEmail(#[SensitiveParameter] string $email, bool $requireCanonical = true): EmailAddress
     {
         if (strlen($email) > AccountFormRules::EMAIL_LIMIT) {
             throw new InvalidInput();
         }
         $address = EmailAddress::fromString($email);
-        if ($address->canonical() !== $email) {
+        $canonical = $address->canonical();
+        if ($requireCanonical && $canonical !== $email) {
             throw new InvalidInput();
         }
 
-        return $address;
+        return $canonical === $email ? $address : EmailAddress::fromString($canonical);
     }
 
     /**

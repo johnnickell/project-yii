@@ -31,10 +31,17 @@ A refresh `500` clears both cookies without proving that PostgreSQL revoked the 
 
 ## AccessControl baseline
 
-The local bootstrap uses Fight Common v2.2.0 and AccessControl v0.13.0. It adds the empty `ROLE_USER` definition
+The local bootstrap uses Fight Common v2.2.0 and AccessControl v0.14.0. It adds the empty `ROLE_USER` definition
 when needed, without replacing installed Permissions, grants or references. `/api/v1/me` and password change use
 AccessControl's current User provider with a fresh snapshot for each request. A Role other than the managed
-`ROLE_SUPER_ADMIN` cannot grant a protected Permission. This change adds no named-Permission API route.
+`ROLE_SUPER_ADMIN` cannot grant a protected Permission. Super Admin bootstrap retains both `ROLE_SUPER_ADMIN`
+and `ROLE_USER` memberships.
+
+`POST /invitations` requires a live User bearer with `INVITE_USERS`, the configured same-origin `Origin` header,
+and a JSON body containing only `email`. It records a pending User with `ROLE_USER` and queues activation
+work for the existing invitation worker. A `200` returns the recorded `user_id`, not a delivery receipt.
+If a `500` says the invitation may have been recorded, keep the returned `user_id` and do not automatically
+resubmit. This endpoint does not grant inspection access.
 
 ## Export the private account API contract
 
@@ -57,7 +64,8 @@ export.
 It compares structured wire metadata, not prose or live responses. It accounts for Yii's cookie names and
 requires `Set-Cookie` on refresh `500`. It also requires the two approved logout exceptions: Yii documents
 `Set-Cookie` on `409` and `500` because it clears both cookies on those post-admission failures. The pinned
-snapshot omits those two logout headers; all other wire comparisons are unchanged.
+snapshot omits those two logout headers. The Yii-only invitation operation is outside that comparison, which
+allows its additional public form name in the existing form metadata operation.
 
 ## Prepare one checkout
 
@@ -194,9 +202,10 @@ already-delivered generation just to get a new link.
 
 Mailpit is a private service in this checkout's Compose project, with no published SMTP or inbox ports. This
 command uses only its local SMTP endpoint; production delivery is out of scope. For invitations, the worker
-scans one bounded page each of expired and due work. It admits the current marked generation for the pending
-User named in committed evidence, or the exact original unmarked invitation preserved by migration.
-Unrelated, consumed and superseded generations cannot send mail.
+scans one bounded page each of expired and due work. Ordinary invitations use the pending User's exact current
+committed generation and attribute autonomous delivery to the System. Bootstrap still requires the matching receipt:
+the current marked generation, or the exact original unmarked invitation preserved by migration. Partial legacy
+bootstrap, consumed and superseded generations cannot send mail.
 The released expiry handler clears encrypted material and any claim and records the expiry audit in the same
 transaction, without sending mail. An already
 retired item is skipped on later scans. AccessControl also owns claiming due work, retry rules and recording
@@ -367,8 +376,6 @@ without running migrations or policy. Main `down --main` retains its database vo
 
 ## Released package boundary
 
-Yii locks AccessControl `v0.13.0` (`af3d08573fd7f1e3c6347c667d1df8c0023b729f`) and Common `v2.2.0`
-(`7c13915cdd69eec4224d43891fee9eed09033e46`). The account path uses Yii DB `2.1.0` and Yii DB PostgreSQL
-`2.0.1` with `pdo_pgsql`; SQLite `2.0.0` remains only for existing seams. The [WF-006 decision](../planning/wayfinder/tickets/archive/WF-006-principal-and-authorization-mapping.md#released-user-resolver-support-gap)
-approves the request-local User binding from the released AccessControl pair. It does not add Agent authority or
-new administration routes.
+The account path uses Yii DB `2.1.0` and Yii DB PostgreSQL `2.0.1` with `pdo_pgsql`; SQLite `2.0.0` remains
+only for existing seams. The historical [WF-006 decision](../planning/wayfinder/tickets/archive/WF-006-principal-and-authorization-mapping.md#released-user-resolver-support-gap)
+approved the request-local User binding. It did not add Agent authority or new administration routes.

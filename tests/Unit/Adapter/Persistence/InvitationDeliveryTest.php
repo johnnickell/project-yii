@@ -180,7 +180,8 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
         bool $expired,
         bool $recorded,
         int $exit,
-        bool $marked = true
+        bool $marked = true,
+        bool $ordinary = false
     ): void {
         [$db, $command] = $this->database();
         $sql = new AccountSql($db);
@@ -220,7 +221,7 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
         $command->method('queryAll')->willReturnOnConsecutiveCalls(
             $expired ? $scan : [],
             $expired ? [] : $scan,
-            $exact ? [['system_id' => $actorId->toString()]] : [],
+            $exact ? [['system_id' => $ordinary ? null : $actorId->toString()]] : [],
             $recorded ? [[
                 ...$scan[0],
                 'bootstrap'       => $marked,
@@ -243,7 +244,11 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
         $bus = $this->createMock(SynchronousCommandBus::class);
         $expires = new ExpireInvitationDelivery($actorId, $userId, $id, $at);
         $deliver = new DeliverUserInvitation($actorId, $userId, $id);
-        $bus->expects($exact ? self::once() : self::never())->method('execute')->with($expired ? $expires : $deliver);
+        $bus->expects($exact ? self::once() : self::never())->method('execute')->with($ordinary ? self::callback(
+            static fn (DeliverUserInvitation $work): bool =>
+                $work->getActorId() instanceof SystemId && $work->getUserId()->equals($userId)
+                && $work->getActivationDeliveryId()->equals($id)
+        ) : ($expired ? $expires : $deliver));
         $worker = $this->invitationWorker($sql, $clock, $bus);
 
         self::assertSame($exit, $worker->execute([]));
@@ -252,12 +257,13 @@ final class InvitationDeliveryTest extends AccountDatabaseTestCase
     /**
      * Returns delivery and disagreement scenarios
      *
-     * @return iterable<string, array{bool, bool, bool, int, 4?: bool}>
+     * @return iterable<string, array{bool, bool, bool, int, 4?: bool, 5?: bool}>
      */
     public static function scanOutcomes(): iterable
     {
         yield 'marked current generation delivered' => [true, false, true, 0];
         yield 'migrated unmarked original delivered' => [true, false, true, 0, false];
+        yield 'ordinary work uses System attribution' => [true, false, true, 0, false, true];
         yield 'not yet delivered' => [true, false, false, 1];
         yield 'stale discovery' => [false, false, false, 1];
         yield 'retired' => [true, true, true, 0];

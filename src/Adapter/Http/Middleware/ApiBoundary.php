@@ -66,7 +66,7 @@ final readonly class ApiBoundary implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $path = $request->getUri()->getPath();
-        if ($path !== '/api' && !str_starts_with($path, '/api/')) {
+        if ($path !== '/invitations' && $path !== '/api' && !str_starts_with($path, '/api/')) {
             return $handler->handle($request);
         }
 
