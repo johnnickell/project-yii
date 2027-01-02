@@ -22,6 +22,7 @@ None.
 | Route | TASK | Title | Status | Unresolved blockers |
 | --- | --- | --- | --- | --- |
 | Needs Info | [TASK-00058](tasks/00058-TASK.md) | Adopt ordinary User invitation issuance in Yii | needs-info | — |
+| Needs Info | [TASK-00059](tasks/00059-TASK.md) | Adopt pending invitation delivery inspection in Yii | needs-info | — |
 
 No TASK is currently executable; unresolved work may remain.
 <!-- /planning:execution -->
