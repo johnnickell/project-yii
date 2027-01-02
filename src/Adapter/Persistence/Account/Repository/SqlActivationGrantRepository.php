@@ -32,9 +32,14 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
 {
     private const string ELIGIBLE = <<<'SQL'
         FROM account_activation_grant g
-        JOIN account_bootstrap_evidence b ON b.user_id = g.user_id AND b.marked = g.bootstrap
+        LEFT JOIN account_bootstrap_evidence b ON b.user_id = g.user_id
         JOIN account_user u ON u.id = g.user_id
-        WHERE (g.bootstrap OR b.delivery_id = g.delivery_id)
+        WHERE (
+            (b.marked = g.bootstrap AND (g.bootstrap OR b.delivery_id = g.delivery_id))
+            OR (b.user_id IS NULL AND NOT g.bootstrap AND NOT EXISTS (
+                SELECT 1 FROM account_first_administrator legacy WHERE legacy.user_id = g.user_id
+            ))
+        )
             AND u.state = 'pending_activation' AND u.email = g.email
             AND g.consumed_at IS NULL AND g.revoked_at IS NULL AND g.ciphertext IS NOT NULL
             AND g.status IN ('pending', 'retry_pending', 'claimed')
@@ -96,17 +101,25 @@ final readonly class SqlActivationGrantRepository implements ActivationGrantRepo
     }
 
     /**
-     * Returns receipt attribution only for the exact eligible generation discovered by the worker
+     * Returns bootstrap receipt or autonomous worker attribution for the exact eligible generation
      */
-    public function findCommittedActor(UserId $userId, ActivationDeliveryId $deliveryId, int $revision): ?SystemId
-    {
+    public function findCommittedActor(
+        UserId $userId,
+        ActivationDeliveryId $deliveryId,
+        int $revision,
+        SystemId $workerActor
+    ): ?SystemId {
         $base = self::ELIGIBLE;
         $row = $this->sql->all(
             "SELECT b.system_id $base AND g.user_id = :user AND g.delivery_id = :delivery AND g.revision = :revision",
             ['user' => $userId->toString(), 'delivery' => $deliveryId->toString(), 'revision' => $revision]
         )[0] ?? null;
 
-        return $row === null ? null : SystemId::fromString((string) $row['system_id']);
+        if ($row === null) {
+            return null;
+        }
+
+        return $row['system_id'] === null ? $workerActor : SystemId::fromString((string) $row['system_id']);
     }
 
     /** @inheritDoc */

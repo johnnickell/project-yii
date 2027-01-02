@@ -23,6 +23,17 @@ try {
     if ($baseline->openapi !== '3.1.0' || $current->openapi !== '3.1.0') {
         throw new UnexpectedValueException('Expected OpenAPI 3.1.0');
     }
+    // TASK-00058 adds a Yii operation outside the retained ten-operation comparison.
+    $invitations = $current->paths->{'/invitations'};
+    if (
+        array_keys(get_object_vars($invitations)) !== ['post']
+        || $invitations->post->operationId !== 'account_invite_pending_user'
+    ) {
+        throw new UnexpectedValueException('Expected the native Yii invitation issuance operation.');
+    }
+    unset($current->paths->{'/invitations'});
+    $baseline->paths->{'/api/v1/validations/{formName}'}->get->parameters[0]->schema->enum[] = 'invitation_issuance';
+    $baseline->components->schemas->Form->properties->form_name->enum[] = 'invitation_issuance';
     $expected = operations($baseline, true);
     $actual = operations($current, false);
     // WF-005 and TASK-00019: these admitted failures clear credentials without asserting revocation.

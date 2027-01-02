@@ -13,6 +13,7 @@ use App\Adapter\Http\Action\Api\AccountIdentityAction;
 use App\Adapter\Http\Action\Api\ActivateInvitationAction;
 use App\Adapter\Http\Action\Api\CsrfProofAction;
 use App\Adapter\Http\Action\Api\FormSchemaAction;
+use App\Adapter\Http\Action\Api\InvitePendingUserAction;
 use App\Adapter\Http\Action\Api\LoginAction;
 use App\Adapter\Http\Action\Api\LogoutAction;
 use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
@@ -25,6 +26,7 @@ use App\Adapter\Http\Middleware\Account\PasswordChangeAdmission;
 use App\Adapter\Http\Middleware\ApiBoundary;
 use App\Adapter\Http\Responder\Api\AccountReadResponder;
 use App\Adapter\Http\Responder\Api\AccountSessionResponder;
+use App\Adapter\Http\Responder\Api\InvitationResponder;
 use App\Adapter\Http\Responder\Web\AccountShellResponder;
 use App\Adapter\Persistence\Account\AccountAttemptBudget;
 use App\Adapter\Persistence\Account\AccountSql;
@@ -48,8 +50,10 @@ use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycl
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\TokenIssuer;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
+use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
 use Fight\AccessControl\Application\AccessControl\User\Security\AuthenticationTokenPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\Common\Adapter\Auth\Security\JwtDecoder;
@@ -64,6 +68,7 @@ use Fight\Common\Adapter\Persistence\Yii\YiiTransactionalUnitOfWork;
 use Fight\Common\Adapter\Templating\TwigEngine;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Templating\TemplateEngine;
 use LogicException;
@@ -112,12 +117,12 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
     public function getDefinitions(): array
     {
         return [
-            Psr17Factory::class             => Psr17Factory::class,
-            ResponseFactoryInterface::class => fn (Psr17Factory $factory): ResponseFactoryInterface => $factory,
-            StreamFactoryInterface::class   => fn (Psr17Factory $factory): StreamFactoryInterface => $factory,
-            JSendResponseFactory::class     => JSendResponseFactory::class,
-            JsonRequestMiddleware::class    => JsonRequestMiddleware::class,
-            SafeJSendErrorMiddleware::class => static fn (
+            Psr17Factory::class                   => Psr17Factory::class,
+            ResponseFactoryInterface::class       => fn (Psr17Factory $factory): ResponseFactoryInterface => $factory,
+            StreamFactoryInterface::class         => fn (Psr17Factory $factory): StreamFactoryInterface => $factory,
+            JSendResponseFactory::class           => JSendResponseFactory::class,
+            JsonRequestMiddleware::class          => JsonRequestMiddleware::class,
+            SafeJSendErrorMiddleware::class       => static fn (
                 JSendResponseFactory $responses,
                 ContainerInterface $container
             ): SafeJSendErrorMiddleware => new SafeJSendErrorMiddleware(
@@ -140,8 +145,8 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                     }
                 }
             ),
-            ConsoleDocumentAction::class    => ConsoleDocumentAction::class,
-            AccountShellResponder::class    => fn (
+            ConsoleDocumentAction::class          => ConsoleDocumentAction::class,
+            AccountShellResponder::class          => fn (
                 TemplateEngine $templates,
                 ResponseFactoryInterface $responses,
                 StreamFactoryInterface $streams
@@ -157,13 +162,13 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                     return is_file($path) ? file_get_contents($path) : false;
                 }
             ),
-            AccountTransport::class         => fn (): AccountTransport => new AccountTransport(
+            AccountTransport::class               => fn (): AccountTransport => new AccountTransport(
                 $this->context->parameters['app.browser_origin'],
                 $this->context->parameters['app.account_csrf_key']
             ),
-            AccountReadResponder::class     => AccountReadResponder::class,
-            CsrfProofAction::class          => CsrfProofAction::class,
-            FormSchemaAction::class         => fn (
+            AccountReadResponder::class           => AccountReadResponder::class,
+            CsrfProofAction::class                => CsrfProofAction::class,
+            FormSchemaAction::class               => fn (
                 JSendResponseFactory $responses,
                 CurrentRoute $route
             ): FormSchemaAction => new FormSchemaAction(
@@ -171,7 +176,7 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
                 $route,
                 require $this->context->root.'/config/validations.php'
             ),
-            AccountIdentityAction::class    => fn (
+            AccountIdentityAction::class          => fn (
                 AccountReadResponder $responder
             ): AccountIdentityAction => new AccountIdentityAction(
                 $responder,
@@ -181,22 +186,51 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
             ),
             ...$this->accountMutationDefinitions(),
             ...$this->passwordDefinitions(),
-            ApiBoundary::class              => fn (ContainerInterface $container): ApiBoundary =>
+            ...SynchronousMessagingProvider::commandDefinitions([
+                RequestPasswordResetHandler::commandRegistration() => RequestPasswordResetHandler::class,
+                InvitePendingUserHandler::commandRegistration()    => InvitePendingUserHandler::class
+            ]),
+            AuthoritativePrincipalResolver::class => $this->principalResolver(...),
+            InvitationResponder::class            => InvitationResponder::class,
+            InvitePendingUserAction::class        => fn (
+                Clock $clock,
+                AuthoritativePrincipalResolver $principalResolver,
+                AccountMutationInput $input,
+                CommandBus $commands,
+                InvitationResponder $responder
+            ): InvitePendingUserAction => new InvitePendingUserAction(
+                $clock,
+                $this->accountTokenDecoder(),
+                $principalResolver,
+                $input,
+                $commands,
+                $responder
+            ),
+            SqlPermissionRepository::class        => SqlPermissionRepository::class,
+            SqlRoleRepository::class              => SqlRoleRepository::class,
+            SqlUserRepository::class              => static fn (
+                AccountSql $sql,
+                SqlRoleRepository $roles
+            ): SqlUserRepository => new SqlUserRepository($sql, $roles),
+            SqlActivationGrantRepository::class   => SqlActivationGrantRepository::class,
+            SqlAuditEvidenceRepository::class     => SqlAuditEvidenceRepository::class,
+            InvitePendingUserHandler::class       => $this->invitePendingUserHandler(...),
+            ApiBoundary::class                    => fn (ContainerInterface $container): ApiBoundary =>
                 new ApiBoundary(
                     $this->context->parameters['app.browser_origin'],
                     $container->get(JSendResponseFactory::class),
                     $container->has(LoggerInterface::class) ? $container->get(LoggerInterface::class) : new NullLogger()
                 ),
-            UrlMatcherInterface::class      => fn (RouteCollection $routes): UrlMatcherInterface =>
+            UrlMatcherInterface::class            => fn (RouteCollection $routes): UrlMatcherInterface =>
                 new NativeUrlMatcher($routes),
-            CurrentRoute::class             => CurrentRoute::class,
-            MiddlewareDispatcher::class     => fn (ContainerInterface $container): MiddlewareDispatcher =>
+            CurrentRoute::class                   => CurrentRoute::class,
+            MiddlewareDispatcher::class           => fn (ContainerInterface $container): MiddlewareDispatcher =>
                 new MiddlewareDispatcher(new MiddlewareFactory($container))->withMiddlewares([
                     SafeJSendErrorMiddleware::class,
                     ApiBoundary::class,
                     Router::class
                 ]),
-            Application::class              => fn (ContainerInterface $container): Application =>
+            Application::class                    => fn (ContainerInterface $container): Application =>
                 new Application(
                     $container->get(MiddlewareDispatcher::class),
                     null,
@@ -378,9 +412,6 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
             ),
             LocalInvitationCredentials::class   => fn (): LocalInvitationCredentials =>
                 new LocalInvitationCredentials(fn (): string|false => $this->readFile('var/password-reset.key')),
-            ...SynchronousMessagingProvider::commandDefinitions([
-                RequestPasswordResetHandler::commandRegistration() => RequestPasswordResetHandler::class
-            ]),
             RequestPasswordResetHandler::class  => $this->resetRequestHandler(...)
         ];
     }
@@ -410,25 +441,65 @@ final readonly class HttpApplicationProvider implements ServiceProviderInterface
         AccountMutationInput $input,
         AccountAttemptBudget $budget,
         Clock $clock,
-        ContainerInterface $container
+        ContainerInterface $container,
+        AuthoritativePrincipalResolver $principalResolver
     ): PasswordChangeAdmission {
-        $accountWriter = $this->deferService($container, AccountSql::class);
-        $permissionRepository = new SqlPermissionRepository($accountWriter);
-
         return new PasswordChangeAdmission(
             $transport,
             $input,
             $budget,
             $clock,
             $this->accountTokenDecoder(),
-            $accountWriter,
-            new AuthoritativePrincipalResolver(
-                new SqlUserRepository($accountWriter),
-                new SqlRefreshSessionRepository($accountWriter),
-                new SqlRoleRepository($accountWriter, $permissionRepository),
-                $permissionRepository,
-                $clock
-            )
+            $this->deferService($container, AccountSql::class),
+            $principalResolver
+        );
+    }
+
+    /**
+     * Resolves live account authority without opening the writer before bearer admission
+     */
+    private function principalResolver(Clock $clock, ContainerInterface $container): AuthoritativePrincipalResolver
+    {
+        $writer = $this->deferService($container, AccountSql::class);
+        $permissions = new SqlPermissionRepository($writer);
+
+        return new AuthoritativePrincipalResolver(
+            new SqlUserRepository($writer),
+            new SqlRefreshSessionRepository($writer),
+            new SqlRoleRepository($writer, $permissions),
+            $permissions,
+            $clock
+        );
+    }
+
+    /**
+     * Composes ordinary issuance on the same writer and delivery key used for account setup
+     */
+    private function invitePendingUserHandler(
+        SqlUserRepository $users,
+        SqlActivationGrantRepository $grants,
+        PolicyTransaction $transaction,
+        Clock $clock,
+        EventDispatcher $events,
+        SqlAuditEvidenceRepository $audit,
+        SqlRoleRepository $roles
+    ): InvitePendingUserHandler {
+        $policy = (string) $this->readFile('config/account-policy.json');
+        $definition = json_decode($policy, true, flags: JSON_THROW_ON_ERROR);
+        $credentials = new LocalInvitationCredentials(fn (): string|false => $this->readFile('var/invitation.key'));
+        $credentials->requireKey();
+
+        return new InvitePendingUserHandler(
+            $users,
+            $grants,
+            $transaction,
+            $credentials,
+            $credentials,
+            $clock,
+            $events,
+            $audit,
+            ManagedPolicy::fromArray((array) $definition),
+            $roles
         );
     }
 

@@ -62,6 +62,7 @@ final class DeliverInvitationsCommand extends Command
             $due = $this->activationGrantRepository->findDue($effectiveAt, 25);
             $retired = 0;
             $delivered = 0;
+            $workerActor = SystemId::generate();
             foreach ([...$expired, ...$due] as $item) {
                 $deliveryId = $item->getDeliveryId();
                 $userId = $item->getUserId();
@@ -69,7 +70,8 @@ final class DeliverInvitationsCommand extends Command
                 $actorId = $this->activationGrantRepository->findCommittedActor(
                     $userId,
                     $deliveryId,
-                    $item->getRevision()
+                    $item->getRevision(),
+                    $workerActor
                 );
                 if ($actorId === null) {
                     throw new LogicException('Discovered work does not match a current committed invitation.');

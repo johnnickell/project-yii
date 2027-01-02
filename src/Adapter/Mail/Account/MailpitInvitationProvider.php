@@ -65,9 +65,9 @@ final readonly class MailpitInvitationProvider implements CredentialDeliveryProv
             'user_id'    => $grant->getUserId()->toString(),
             'credential' => $credential->toString()
         ], '', '&', PHP_QUERY_RFC3986);
-        $body = "You have a pending administrator invitation.\n\nOpen this link to choose a password:\n".$link;
+        $body = "You have a pending account invitation.\n\nOpen this link to choose a password:\n".$link;
         $mail = new Email()->from('account@example.test')->to($recipient)
-            ->subject('Your administrator invitation')->text($body);
+            ->subject('Your account invitation')->text($body);
         $mail->getHeaders()->addIdHeader('Message-ID', $invocation->getIdempotencyId().'@example.test');
         $this->mailer->send($mail);
 

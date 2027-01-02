@@ -7,5 +7,5 @@ work and the execution frontier. Standalone bugs/chores may omit a parent TICKET
 | Order | ID | Title | Parent | Status | Blocked by | PR |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [TASK-00057](00057-TASK.md) | Restrict Yii bootstrap to the first User and recover current invitations | — | done | — | https://github.com/johnnickell/project-yii/pull/90 |
-| — | [TASK-00058](00058-TASK.md) | Adopt ordinary User invitation issuance in Yii | — | needs-info | — | — |
+| — | [TASK-00058](00058-TASK.md) | Adopt ordinary User invitation issuance in Yii | — | in-progress | — | — |
 <!-- /planning:records -->

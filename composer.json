@@ -7,7 +7,7 @@
         "php": ">=8.5",
         "dragonmantank/cron-expression": "^3.0",
         "guzzlehttp/guzzle": "^7.10",
-        "johnnickell/fight-access-control": "0.13.0",
+        "johnnickell/fight-access-control": "0.14.0",
         "johnnickell/fight-common": "~2.2.0",
         "lcobucci/jwt": "^5.6",
         "league/flysystem": "^3.36",

@@ -24,8 +24,8 @@ request metadata and serves only the packaged public fields. It does not load ac
 
 CSRF bootstrap checks browser request metadata and issues a nonce-bound proof. `GET /api/v1/me` reads the live User,
 session, and current Role and Permission names through the released AccessControl provider. Each request constructs
-a new provider with trusted bearer context and the authoritative resolver. No route in this slice requires a named
-Permission. Account API requests do not use the legacy eager JSON parser. Cookie mutations check the nonce-bound
+a new provider with trusted bearer context and the authoritative resolver. `POST /invitations` uses that live
+bearer authority and requires `INVITE_USERS`. Account API requests do not use the legacy eager JSON parser. Cookie mutations check the nonce-bound
 CSRF proof before Common decodes the body and checks the receiving Action's `Validation` rules once. They apply the operation and native-peer
 limits, then call the released authentication or session lifecycle on one fenced PostgreSQL writer with restricted
 audit. The login email limit commits on a separate connection, so a rejected password still counts. Successful
@@ -53,8 +53,8 @@ Yii admits the trusted Console operator through a mailbox and `--confirm`. Its p
 and composes the released bootstrap handler on the shared PostgreSQL writer. AccessControl owns eligibility and
 staged writes; Yii owns the fence, storage and permanent evidence read. Private Mailpit transport stays separate
 from the invitation repository. Each account API operation has a single handler method and a responder. Reset
-issuance dispatches the published command on the web container's synchronous bus; the other mutation actions
-use typed AccessControl lifecycles where no equivalent message exists. The console shares one command bus and
+and ordinary invitation issuance dispatch published commands on the web container's synchronous bus; the other
+mutation actions use typed AccessControl lifecycles where no equivalent message exists. The console shares one command bus and
 one query bus for policy preview and invitation inspection.
 See [native route decisions and bootstrap responsibilities](docs/engineering/account-routing-and-bootstrap.md)
 for the source-pinned views.

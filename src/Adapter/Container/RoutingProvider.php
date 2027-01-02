@@ -8,6 +8,7 @@ use App\Adapter\Http\Action\Api\AccountIdentityAction;
 use App\Adapter\Http\Action\Api\ActivateInvitationAction;
 use App\Adapter\Http\Action\Api\CsrfProofAction;
 use App\Adapter\Http\Action\Api\FormSchemaAction;
+use App\Adapter\Http\Action\Api\InvitePendingUserAction;
 use App\Adapter\Http\Action\Api\LoginAction;
 use App\Adapter\Http\Action\Api\LogoutAction;
 use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
@@ -91,6 +92,8 @@ final readonly class RoutingProvider implements ServiceProviderInterface
         }
         $collector->addRoute(Route::post('/api/v1/auth/password/change')->name('account_password_change')
             ->middleware($admit, PasswordChangeAdmission::class)->action([ChangePasswordAction::class, 'handle']));
+        $collector->addRoute(Route::post('/invitations')->name('account_invite_pending_user')
+            ->middleware($admit)->action([InvitePendingUserAction::class, 'handle']));
         $routes = new RouteCollection($collector);
 
         return [

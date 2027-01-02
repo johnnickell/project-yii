@@ -7,6 +7,7 @@ namespace App\Adapter\Http\Middleware\Account;
 use App\Adapter\Http\Account\AccountFormRules;
 use App\Adapter\Http\Account\AccountTransport;
 use App\Adapter\Http\Action\Api\ActivateInvitationAction;
+use App\Adapter\Http\Action\Api\InvitePendingUserAction;
 use App\Adapter\Http\Action\Api\LoginAction;
 use App\Adapter\Http\Action\Api\Password\ChangePasswordAction;
 use App\Adapter\Http\Action\Api\Password\CompletePasswordResetAction;
@@ -54,7 +55,9 @@ final readonly class AccountMutationInput
         $metadata = new ReflectionMethod($action, 'handle')->getAttributes(Validation::class);
         $declaration = ($metadata[0] ?? throw new LogicException('Account mutation validation is not configured.'))
             ->newInstance();
-        if ($action !== ChangePasswordAction::class) {
+        if ($action === InvitePendingUserAction::class) {
+            $this->transport->assertJsonMutation($request);
+        } elseif ($action !== ChangePasswordAction::class) {
             $this->transport->assertMutation($request, $this->clock->now()->getTimestamp());
         }
 
@@ -77,7 +80,9 @@ final readonly class AccountMutationInput
                     'password' => $checked['password'],
                     'remember' => $checked['remember']
                 ],
-                RequestPasswordResetAction::class => ['email' => $this->canonicalEmail($checked['email'])],
+                InvitePendingUserAction::class, RequestPasswordResetAction::class => [
+                    'email' => $this->canonicalEmail($checked['email'])
+                ],
                 ActivateInvitationAction::class, CompletePasswordResetAction::class => [
                     'user'       => UserId::fromString($checked['user_id']),
                     'credential' => $checked['credential'],

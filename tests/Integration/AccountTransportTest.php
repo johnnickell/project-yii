@@ -78,6 +78,23 @@ final class AccountTransportTest extends TestCase
     }
 
     /**
+     * Exposes issuance only on native POST and does not expose an inspection operation
+     */
+    public function testInvitationRouteDoesNotExposeInspection(): void
+    {
+        $denied = $this->request('POST', '/invitations');
+        self::assertSame(401, $denied->getStatusCode());
+        self::assertSame('Bearer', $denied->getHeaderLine('WWW-Authenticate'));
+        $wrongMethod = $this->request('GET', '/invitations');
+        self::assertSame(405, $wrongMethod->getStatusCode());
+        self::assertSame('POST', $wrongMethod->getHeaderLine('Allow'));
+        $missing = $this->request('GET', '/invitations/648b279a-d4a5-4bd8-8d29-7ff4ea5a0928', [
+            'Accept' => 'application/json'
+        ]);
+        self::assertSame(404, $missing->getStatusCode());
+    }
+
+    /**
      * Proves that each configured mutation checks CSRF before parsing and keeps native method errors
      */
     public function testMutationRoutesAdmitBeforeParsing(): void
